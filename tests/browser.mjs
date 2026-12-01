@@ -41,10 +41,11 @@ try {
  for(const [key,hidden] of [['Enter',false],['Enter',true]]){await call('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Enter',text:'\r',windowsVirtualKeyCode:13});await call('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Enter',windowsVirtualKeyCode:13});assert.equal(await run('document.getElementById("'+helpId+'").hidden'),hidden); }
  assert.equal(await run('document.getElementById("'+helpId+'").hidden'),true);
 // Cuaderno de margen: ambas vistas usan la misma preferencia y el bloqueo de captura.
-await run('document.getElementById("dictRetention").click()');
 assert.equal(await run('document.getElementById("saveAudio").checked'),true);
-await run('document.getElementById("saveAudio").click()');
+await run('document.getElementById("dictRetention").click()');
 assert.equal(await run('document.getElementById("saveAudio").checked'),false);
+await run('document.getElementById("saveAudio").click()');
+assert.equal(await run('document.getElementById("saveAudio").checked'),true);
 await run('lockUI(true)');
 assert.equal(await run('document.getElementById("saveAudio").disabled'),true);
 assert.equal(await run('document.getElementById("dictRetention").disabled'),true);
