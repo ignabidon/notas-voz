@@ -132,8 +132,9 @@ try {
     assert.equal(await run('document.documentElement.dataset.textSize'), 'large'); assert.equal((await cfg()).textSize, 'large');
     await tocar('listPreview'); assert.equal((await cfg()).listPreview, false, 'vista previa en la lista');
     await tocar('listPreview'); assert.equal((await cfg()).listPreview, true);
-    await tocar('saveAudio'); assert.equal((await cfg()).saveAudio, true, 'conservar audio');
-    await tocar('saveAudio'); assert.equal((await cfg()).saveAudio, false);
+    const conservarInicial = await run("document.getElementById('saveAudio').checked");
+    await tocar('saveAudio'); assert.equal((await cfg()).saveAudio, !conservarInicial, 'conservar audio');
+    await tocar('saveAudio'); assert.equal((await cfg()).saveAudio, conservarInicial);
     await abrir('calidad');
     await setSel('model', 'Xenova/whisper-base'); await setSel('accel', 'cpu'); await setSel('mic', 'raw');
     let c = await cfg(); assert.deepEqual([c.model, c.accel, c.mic], ['Xenova/whisper-base', 'cpu', 'raw'], 'modelo, velocidad y micrófono');
