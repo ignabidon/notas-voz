@@ -1103,6 +1103,13 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
   body[data-view="transcripcion"] .conv-menu button{min-height:48px;text-align:left}
 }
 </style>
+<style>
+.note-audio {padding:0; border:0; background:transparent; margin-bottom:4px; gap:4px 8px}
+.note-audio:not(.playing) input,.note-audio:not(.playing) .note-audio-time,.note-audio-status:empty {display:none}
+.note-audio button {font-size:0; width:48px; padding:0}
+.note-audio button::before {content:'▶'; font-size:18px}
+.note-audio button[aria-label^="Pausar"]::before {content:'Ⅱ'}
+</style>
 </head>
 <body data-view="grabacion">
 <div class="wrap">
@@ -1211,12 +1218,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
     <div class="warn" id="lvTxt"></div>
     <input type="checkbox" id="liveAnon" hidden>
 
-    <details>
-      <summary>Detalles técnicos de la última grabación</summary>
-      <pre id="diag" class="warn" style="white-space:pre-wrap;margin:8px 0"></pre>
-      <div class="warn">No incluye nada de lo que dijiste: solo duraciones, tiempos y errores.</div>
-      <div class="row"><button id="copyDiag">Copiar detalles</button></div>
-    </details>
+    <button type="button" id="diagFailure" hidden>Ver diagnóstico de la grabación</button>
   </section>
 
   <!-- 3 · Ajustes de transcripción -->
@@ -1257,7 +1259,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       </section>
       <h3 class="aj-group">Dictado</h3>
       <section class="settings-module aj-list" id="settingsAudio">
-                <label class="chk aj-switch-row"><input type="checkbox" id="saveAudio" class="aj-sw">
+                <label class="chk aj-switch-row"><input type="checkbox" id="saveAudio" class="aj-sw" checked>
         <span><b>Conservar audio</b><small>Guarda la grabación original junto a la nota para reproducirla desde Cuadernos. Con protección, cifrada; sin protección, sin cifrar. La voz original nunca está anonimizada.</small></span></label>
         <button type="button" class="aj-row" data-aj-open="calidad" id="ajRow-calidad"><span class="aj-row-t"><b>Calidad de transcripción</b><small id="ajCalidadNow">Modelo, micrófono y cómo transcribir</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
         <button type="button" class="aj-row" data-aj-open="diccionario" id="ajRow-diccionario"><span class="aj-row-t"><b>Diccionario y correcciones</b><small>Palabras que se corrigen solas</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
@@ -1440,7 +1442,12 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <h3 class="aj-title" id="ajT-diagnostico" tabindex="-1">Diagnóstico</h3>
         <p class="hint">Información técnica para quien te ayude a resolver un problema. No incluye nada de lo que dijiste.</p>
       <details class="settings-inner" open><summary>Diagnóstico del dictado del navegador</summary><pre id="nativeDiag" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-        <button type="button" class="ghost" data-go-view="grabacion">Ver detalles técnicos de la última grabación</button>
+            <details open>
+      <summary>Detalles técnicos de la última grabación</summary>
+      <pre id="diag" class="warn" style="white-space:pre-wrap;margin:8px 0"></pre>
+      <div class="warn">No incluye nada de lo que dijiste: solo duraciones, tiempos y errores.</div>
+      <div class="row"><button id="copyDiag">Copiar detalles</button></div>
+    </details>
     </section>
     <section class="aj-screen aj-sub" id="ajSub-borrar" data-aj-sub="borrar" aria-labelledby="ajT-borrar" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
@@ -1479,7 +1486,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <p id="convMsg" class="warn conv-msg" role="alert"></p>
       <div id="convListView">
         <div class="conv-heading"><h3 class="conv-h vh">Cuadernos guardados</h3><button type="button" class="p" id="convNewNote">+ Nota en cuaderno nuevo</button></div>
-        <div id="convList"></div>
+        <input type="search" id="convSearch" aria-label="Buscar cuaderno" placeholder="Buscar por nombre o código" hidden><div id="convList"></div>
       </div>
       <div id="convOpenView" hidden>
         <div class="conv-heading"><button type="button" class="ghost conv-back" id="convBack">← Cuadernos</button><button type="button" id="convNewFromSheet">+ Nueva nota</button></div>
@@ -1492,7 +1499,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
           <button type="button" class="ghost danger" id="convDeleteEmpty" hidden>Borrar cuaderno vacío</button>
         </div>
         </details></div>
-        <div id="convBubbles" class="conv-bubbles"></div>
+        <button type="button" id="convNamePrompt" hidden>Poner nombre al cuaderno</button><div id="convBubbles" class="conv-bubbles"></div>
       </div>
       <div id="convUndoRow" class="conv-undo" role="status" hidden><span id="convUndoText"></span><button type="button" id="convUndo">Deshacer</button></div>
     </div>
@@ -1519,7 +1526,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 
     <div class="group privacy-group" id="privacidad">
       <p class="anon-preview-label" id="anonPreviewLabel">Así queda tu nota <span class="opt">(solo lectura; se edita en Cuadernos)</span></p>
-      <div id="anonPreview" class="anon-preview" tabindex="0" role="region" aria-labelledby="anonPreviewLabel"></div>
+      <button type="button" id="anonChoose" hidden>Elegí una nota</button><div id="anonPreview" class="anon-preview" tabindex="0" role="region" aria-labelledby="anonPreviewLabel"></div>
       <div class="studio-anon-actions" id="anonActions"><button class="p" id="anon" title="Reemplaza nombres y datos por etiquetas. Se puede deshacer.">Anonimizar nota</button><div class="studio-anon-secondary"><button id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Deshacer</span></button><button type="button" id="studioAnonSettings" aria-expanded="false" aria-controls="studioAnonConfig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Más opciones</span></button></div></div>
       <div class="warn" id="anonRes" role="status" style="margin-top:8px"></div>
       <div id="susBox"></div>
@@ -3071,6 +3078,9 @@ function refreshAnonPreview(){
   const anchor = $('undo').disabled ? $('anonVoiceNotice') : $('anonActions');
   if (edit.nextElementSibling !== anchor) anchor.before(edit);
   const box = $('anonPreview'), txt = $('text').value, re = /\[[^\[\]\n]{1,60}\]/g;
+  const empty = !txt.trim();
+  $('anonChoose').hidden = !empty;
+  $('anon').disabled = empty || !!anonBackup;
   box.textContent = '';
   let last = 0, m;
   while ((m = re.exec(txt))) {
@@ -3281,7 +3291,11 @@ function renderConv(){
     const sums = data ? convSummaries(data) : [];
     if (!sums.length && !data) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Los cuadernos no están disponibles.'; list.append(p); }
     if (!sums.length && data) list.append(convEmptyState());
-    sums.forEach(x => {
+    const search = $('convSearch');
+    search.hidden = !sums.length;
+    const matches = sums.filter(x => norm(x.title || '').includes(norm(search.value.trim())));
+    if (sums.length && !matches.length) list.textContent = 'Ningún cuaderno coincide con la búsqueda.';
+    matches.forEach(x => {
       const b = convButton('', () => convOpen(x.id), 'conv-item');
       const t = document.createElement('span'); t.textContent = x.title || 'Sin título';
       // B3: cantidad y fecha corta, sin repetir la fecha del título; y una línea con el comienzo de la última nota (se puede apagar en Ajustes).
@@ -3300,6 +3314,7 @@ function renderConv(){
   convMenuOpen = null;   // las burbujas se vuelven a dibujar: ningún menú queda abierto
   const es = convEntriesOf(data, convOpenId);
   if (!es.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Este cuaderno está vacío.'; box.append(p); }
+  $('convNamePrompt').hidden = es.length !== 1 || convTitleOf(convOpenId) !== convStamp(es[0].savedAt);
   let previousDay;
   es.forEach(e => {
     const d = document.createElement('div'); d.className = 'conv-bubble' + (e.id === convEditingId ? ' editing' : '');
@@ -3332,7 +3347,7 @@ function renderConv(){
     more.setAttribute('aria-label', 'Más acciones de esta nota'); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-controls', menu.id);
     const item = (label, fn, cls) => { const b = convButton(label, () => { convCloseMenu(false); fn(); }, cls); b.setAttribute('role', 'menuitem'); return b; };
     // Revisión 22/11: la burbuja muestra solo el texto, la hora y «⋯»; todas las acciones de la nota viven en ese menú.
-    menu.append(item('Copiar', () => convCopy(e.text)), item('Editar', () => convEdit(e.id)), item('Mover a otro cuaderno', () => convAskMove('one', e.id)), item('Borrar esta nota', () => convDelete(e.id), 'ghost danger'));
+    menu.append(item('Copiar', () => convCopy(e.text)), item('Editar', () => convEdit(e.id)), ...(e.text.trim() ? [item('Anonimizar esta nota', () => convAnon(e.id))] : []), item('Mover a otro cuaderno', () => convAskMove('one', e.id)), item('Borrar esta nota', () => convDelete(e.id), 'ghost danger'));
     // U14: una nota con audio y sin texto (la transcripción falló o se cortó) ofrece volver a transcribir en lugar de «Copiar».
     const sinTexto = !!e.audioId && !e.text.trim();
     acts.append(sinTexto ? convButton('Transcribir audio', () => void convRetranscribe(e.id)) : convButton('Copiar', () => convCopy(e.text)), more);
@@ -3367,6 +3382,17 @@ async function convCopy(text){
   if (!text.trim()) return flash('No hay texto para copiar.');
   try { await navigator.clipboard.writeText(text); flash('Copiado (' + nWords(text) + ' palabras).'); }
   catch (e) { flash('No se pudo copiar. Abrí la nota con «Editar» y copiá desde el editor.'); }
+}
+$('convSearch').oninput = renderConv;
+$('convNamePrompt').onclick = () => $('convRename').click();
+$('anonChoose').onclick = () => {
+  document.querySelector('[data-delta-view="transcripcion"]').click();
+  flash('Abrí las opciones de la nota y elegí «Anonimizar esta nota».');
+};
+function convAnon(id){
+  if (convAudioWork()) return flash('Esperá a que termine la grabación o el guardado.');
+  convEdit(id);
+  if (convEditingId === id) document.querySelector('[data-delta-view="anonimizar"]').click();
 }
 function convEdit(id){
   const e = convEntry(id); if (!e) return;
@@ -4726,7 +4752,12 @@ function maybeDone(){
   if (oddParts) { setStatus('Terminó, pero ' + oddParts + ' parte(s) tienen texto repetitivo o casi solo números: revisalo con cuidado. Mirá los detalles técnicos de la grabación.'); return; }
   setStatus(gotText ? 'Transcripción completa. Revisá el texto antes de copiar o guardar.' : 'No se detectó voz. Probá hablar más cerca del micrófono.');
 }
+$('diagFailure').onclick = () => {
+  document.querySelector('[data-delta-view="ajustes"]').click();
+  $('ajRow-diagnostico').click();
+};
 function fail(e){
+  $('diagFailure').hidden = false;
   dead = true; jobs.length = 0; outstanding = 0; busy = false; feeding = false;
   logDiag('Se detuvo la transcripción de esta grabación' + (e && e.stage ? ' (etapa: ' + e.stage + ')' : '') + '. El audio guardado se puede transcribir de nuevo.');
   setStatus('No se pudo transcribir: ' + (e.message || e) + '. Si es la primera vez, hace falta internet para descargar lo necesario.' +
@@ -5368,6 +5399,7 @@ function e3Stop(){
   const s = e3Current; e3Current = null;
   if (!s) return;
   clearTimeout(s.timer);
+  s.root.classList.remove('playing');
   s.audio.onended = s.audio.onerror = s.audio.ontimeupdate = null;
   s.audio.pause(); s.audio.removeAttribute('src'); s.audio.load();
   if (s.url) URL.revokeObjectURL(s.url);
@@ -5435,6 +5467,7 @@ async function e3Play(root, entry, button, range, status, clock){
   if (convAudioWork() || copiaBusyN) { status.textContent = 'Esperá a que termine la grabación, el guardado o la copia.'; return; }
   const s = e3Current = {root, id: entry.audioId, button, range, status, clock, epoch: e3Epoch, audio: new Audio(), url: null,
     hid: vault.header && vault.header.id, plain:null, part: 0, request: 0, loading: true, timer: null};
+  root.classList.add('playing');
   button.disabled = true; status.textContent = 'Preparando audio…';
   try {
     if (!(await anStoredCount())) throw new Error('no existe');
@@ -5491,7 +5524,7 @@ function e3Player(entry){
   range.setAttribute('aria-label', 'Posición del audio');
   const clock = document.createElement('span'); clock.className = 'note-audio-time'; clock.textContent = e3Time(entry.durationMs);
   const status = document.createElement('small'); status.className = 'note-audio-status'; status.setAttribute('role', 'status');
-  status.textContent = 'La voz original no está anonimizada.';
+  status.textContent = '';
   root.append(button, range, clock, status); return root;
 }
 function e3Used(id){ return convAudioId === id || !!(convStore.data && convAudioInUse(convStore.data, id)); }
