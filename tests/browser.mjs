@@ -29,8 +29,9 @@ try {
  assert.equal(await run('document.getElementById("firstWelcome").hidden'),false);
  await run('document.getElementById("welcomeStart").click()');
  assert.equal(await run('document.getElementById("firstWelcome").hidden && document.activeElement.id==="rec"'),true);
+ await run('window.beforeReload = true');
  await call('Page.reload',{ignoreCache:true});
- for(let i=0;i<100;i++){try{if(await run('document.readyState==="complete" && typeof convStore!=="undefined" && convStore.data!==null'))break;}catch{} await new Promise(r=>setTimeout(r,50));}
+ for(let i=0;i<100;i++){try{if(await run('!window.beforeReload && document.getElementById("firstWelcome") && document.readyState==="complete" && typeof convStore!=="undefined" && convStore.data!==null'))break;}catch{} await new Promise(r=>setTimeout(r,50));}
  assert.equal(await run('document.getElementById("firstWelcome").hidden'),true);
  assert.equal(await run('k2StorageEmpty()'),true,'la bienvenida conserva la restauración en vacío');
  // Native keyboard activation of help controls.
