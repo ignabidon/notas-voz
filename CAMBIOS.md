@@ -1,3 +1,5 @@
+## 1/12/2026 · ChatGPT · Rama `ux/recorrido-cuadernos-diciembre`, implementación `fe1ccc9`. Acceso a anonimización por nota, búsqueda y nombre de cuaderno, conservación inicial de audio, reproductor compacto y diagnóstico desde Ajustes. Probado en Chromium a 320, 360, 390 y 1280 px con datos ficticios. Prueba física en Motorola pendiente.
+
 ## 24/11/2026 · Estado tras unir #77 y #74 (Claude; rama `docs/estado-tras-77-74-2026-11-24`)
 
 - **Qué:** #77 (correcciones de Cuadernos, micrófono y mensajes de transcripción) y #74 (texto de arranque rioplatense de Whisper) se unieron a `main` sin squash, en ese orden, con el CI en verde y 204 pruebas de Node. Los conflictos eran solo de documentación y se resolvieron conservando ambas entradas.
