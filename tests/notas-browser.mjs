@@ -96,7 +96,7 @@ try {
  await run('document.getElementById("convTitle").click()');
  assert.equal(await run('[...document.querySelectorAll("#convBubbles .conv-menu")].every(m=>m.hidden)'),true,'tocar afuera cierra el menú');
  await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-more").click()');
- await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-menu [role=menuitem]:nth-child(3)").click()');
+ await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-menu [role=menuitem]:nth-child(4)").click()');
  assert.equal(await run('document.getElementById("convMoveDialog").open'),true);
  await run('document.getElementById("convMoveForm").requestSubmit()');
  assert.equal(await run('convEntriesOf(convStore.data,'+JSON.stringify(cuaderno)+').length'),1);
