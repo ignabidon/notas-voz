@@ -249,7 +249,8 @@ try {
   // ---- 7) Diagnóstico ----
   await abrir('diagnostico');
   assert.equal(await visible('nativeDiag'), true);
-  await run(`document.querySelector('#ajSub-diagnostico [data-go-view]').click()`); assert.equal(await run('document.body.dataset.view'), 'grabacion');
+  assert.equal(await visible('copyDiag'), true, 'los detalles se consultan dentro de Diagnóstico');
+  assert.equal(await run("document.getElementById('ajSub-diagnostico').contains(document.getElementById('diag'))"),true);
   console.log('U16 · todo OK. Capturas en ' + shots);
 } finally {
   try { ws && ws.close(); } catch (e) {}
