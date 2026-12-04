@@ -1105,7 +1105,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 </style>
 <style>
 .note-audio {padding:0; border:0; background:transparent; margin-bottom:4px; gap:4px 8px}
-.note-audio:not(.playing) input,.note-audio:not(.playing) .note-audio-time,.note-audio-status:empty {display:none}
+.note-audio:not(.playing) .note-audio-privacy,.note-audio:not(.playing) input,.note-audio:not(.playing) .note-audio-time,.note-audio-status:empty {display:none}
 .note-audio button {font-size:0; width:48px; padding:0}
 .note-audio button::before {content:'▶'; font-size:18px}
 .note-audio button[aria-label^="Pausar"]::before {content:'Ⅱ'}
@@ -1260,7 +1260,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <h3 class="aj-group">Dictado</h3>
       <section class="settings-module aj-list" id="settingsAudio">
                 <label class="chk aj-switch-row"><input type="checkbox" id="saveAudio" class="aj-sw" checked>
-        <span><b>Conservar audio</b><small>Guarda la grabación original junto a la nota para reproducirla desde Cuadernos. Con protección, cifrada; sin protección, sin cifrar. La voz original nunca está anonimizada.</small></span></label>
+        <span><b>Conservar audio</b><small>Guarda la grabación original junto a la nota para reproducirla desde Cuadernos. La grabación puede contener nombres de pacientes. Sin protección, se guarda sin cifrar. La voz original nunca está anonimizada.</small></span></label>
         <button type="button" class="aj-row" data-aj-open="calidad" id="ajRow-calidad"><span class="aj-row-t"><b>Calidad de transcripción</b><small id="ajCalidadNow">Modelo, micrófono y cómo transcribir</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
         <button type="button" class="aj-row" data-aj-open="diccionario" id="ajRow-diccionario"><span class="aj-row-t"><b>Diccionario y correcciones</b><small>Palabras que se corrigen solas</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
       </section>
@@ -1486,7 +1486,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <p id="convMsg" class="warn conv-msg" role="alert"></p>
       <div id="convListView">
         <div class="conv-heading"><h3 class="conv-h vh">Cuadernos guardados</h3><button type="button" class="p" id="convNewNote">+ Nota en cuaderno nuevo</button></div>
-        <input type="search" id="convSearch" aria-label="Buscar cuaderno" placeholder="Buscar por nombre o código" hidden><div id="convList"></div>
+        <input type="search" id="convSearch" aria-label="Buscar cuaderno" placeholder="Buscar por nombre" hidden><div id="convList"></div>
       </div>
       <div id="convOpenView" hidden>
         <div class="conv-heading"><button type="button" class="ghost conv-back" id="convBack">← Cuadernos</button><button type="button" id="convNewFromSheet">+ Nueva nota</button></div>
@@ -5525,7 +5525,11 @@ function e3Player(entry){
   const clock = document.createElement('span'); clock.className = 'note-audio-time'; clock.textContent = e3Time(entry.durationMs);
   const status = document.createElement('small'); status.className = 'note-audio-status'; status.setAttribute('role', 'status');
   status.textContent = '';
-  root.append(button, range, clock, status); return root;
+  const privacy = document.createElement('small');
+  privacy.className = 'note-audio-privacy';
+  privacy.style.gridColumn = '1 / -1';
+  privacy.textContent = 'La voz original no está anonimizada.';
+  root.append(button, range, clock, privacy, status); return root;
 }
 function e3Used(id){ return convAudioId === id || !!(convStore.data && convAudioInUse(convStore.data, id)); }
 async function e3Write(next){
