@@ -1,3 +1,11 @@
+## 4/12/2026 · Privacidad del audio y búsqueda por nombre
+
+ChatGPT · PR #82 · `ux/recorrido-cuadernos-diciembre` · `c741611`
+
+- Ajustes advierte junto a «Conservar audio» que la grabación puede contener nombres de pacientes y que se guarda sin cifrar cuando la protección está desactivada (A6).
+- El reproductor muestra «La voz original no está anonimizada» durante la reproducción y la pausa.
+- El buscador indica «Buscar por nombre».
+
 ## 1/12/2026 · ChatGPT · Rama `ux/recorrido-cuadernos-diciembre`, implementación `fe1ccc9`. Acceso a anonimización por nota, búsqueda y nombre de cuaderno, conservación inicial de audio, reproductor compacto y diagnóstico desde Ajustes. Probado en Chromium a 320, 360, 390 y 1280 px con datos ficticios. Prueba física en Motorola pendiente.
 
 ## 24/11/2026 · Estado tras unir #77 y #74 (Claude; rama `docs/estado-tras-77-74-2026-11-24`)
