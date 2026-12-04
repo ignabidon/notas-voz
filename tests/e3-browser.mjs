@@ -142,9 +142,12 @@ try {
   for(const width of [320,360,412,760]){
     await call('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:true});
     const dimensions=await run("({overflow:document.documentElement.scrollWidth>innerWidth,button:document.querySelector('.note-audio button').getBoundingClientRect().height,range:document.querySelector('.note-audio input').getBoundingClientRect().height})");
-    assert.equal(dimensions.overflow,false,'sin desborde '+width);assert.ok(dimensions.button>=48 && dimensions.range>=48);
+    assert.equal(dimensions.overflow,false,'sin desborde '+width);assert.ok(dimensions.button>=48 && dimensions.range===0);
     if(width===360 || width===412){const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(new URL('../e3-'+width+'.png',import.meta.url),Buffer.from(shot.data,'base64'));}
   }
+  await run("document.querySelector('.note-audio button').click()");
+  await waitFor("document.querySelector('.note-audio.playing input').getBoundingClientRect().height>=48",'avance accesible durante la reproducción');
+  await run("e3Stop()");
   // Audio huérfano recuperado con confirmación persistente de la nota.
   const orphan=await run("(async()=>{convClearComposer();await anSaveFile(wav(),5000);const id=convAudioId;convClearComposer();return id})()");
   await run(`document.querySelector('[data-delta-view=ajustes]').click(); true`);

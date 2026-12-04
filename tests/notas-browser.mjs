@@ -84,7 +84,7 @@ try {
  const cuaderno=await run('convOpenId');
  // B3 (revisión 22/11): todas las acciones de la nota viven en el menú «⋯»; Copiar también está junto al texto.
  assert.deepEqual(await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelectorAll(".conv-actions button").length'),2);
- assert.equal(await run('(()=>{const b=[...document.querySelectorAll("#convBubbles .conv-bubble")][1],m=b.querySelector(".conv-more"),menu=b.querySelector(".conv-menu");return [...b.querySelectorAll(".conv-actions button")].map(x=>x.textContent).join("|")+"/"+m.getAttribute("aria-label")+"/"+m.getAttribute("aria-haspopup")+"/"+m.getAttribute("aria-expanded")+"/"+menu.hidden+"/"+[...menu.querySelectorAll("[role=menuitem]")].map(x=>x.textContent).join("|")})()'),'Copiar|⋯/Más acciones de esta nota/menu/false/true/Copiar|Editar|Mover a otro cuaderno|Borrar esta nota');
+ assert.equal(await run('(()=>{const b=[...document.querySelectorAll("#convBubbles .conv-bubble")][1],m=b.querySelector(".conv-more"),menu=b.querySelector(".conv-menu");return [...b.querySelectorAll(".conv-actions button")].map(x=>x.textContent).join("|")+"/"+m.getAttribute("aria-label")+"/"+m.getAttribute("aria-haspopup")+"/"+m.getAttribute("aria-expanded")+"/"+menu.hidden+"/"+[...menu.querySelectorAll("[role=menuitem]")].map(x=>x.textContent).join("|")})()'),'Copiar|⋯/Más acciones de esta nota/menu/false/true/Copiar|Editar|Anonimizar esta nota|Mover a otro cuaderno|Borrar esta nota');
  await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-more").click()');
  assert.equal(await run('(()=>{const b=[...document.querySelectorAll("#convBubbles .conv-bubble")][1],m=b.querySelector(".conv-more"),menu=b.querySelector(".conv-menu");return m.getAttribute("aria-expanded")+"/"+menu.hidden+"/"+(document.activeElement===menu.querySelector("button"))+"/"+[...menu.querySelectorAll("button")].every(x=>x.getBoundingClientRect().height>=48)+"/"+(m.getBoundingClientRect().width>=48&&m.getBoundingClientRect().height>=48)})()'),'true/false/true/true/true','el menú se abre, enfoca su primera acción y respeta 48 px');
  // Abrir el menú de otra nota cierra este; Escape cierra y devuelve el foco; tocar afuera cierra.
@@ -96,7 +96,7 @@ try {
  await run('document.getElementById("convTitle").click()');
  assert.equal(await run('[...document.querySelectorAll("#convBubbles .conv-menu")].every(m=>m.hidden)'),true,'tocar afuera cierra el menú');
  await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-more").click()');
- await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-menu [role=menuitem]:nth-child(3)").click()');
+ await run('[...document.querySelectorAll("#convBubbles .conv-bubble")][1].querySelector(".conv-menu [role=menuitem]:nth-child(4)").click()');
  assert.equal(await run('document.getElementById("convMoveDialog").open'),true);
  await run('document.getElementById("convMoveForm").requestSubmit()');
  assert.equal(await run('convEntriesOf(convStore.data,'+JSON.stringify(cuaderno)+').length'),1);
