@@ -409,7 +409,7 @@ test('Delta 08: ajustes agrupados y privacidad, audio y diccionario intactos', (
   for(const id of ['settingsQuality','settingsAudio','settingsPrivacy','settingsDictionary','settingsAdvanced','model','accel','mic','saveAudio','localPrivacy','clearLocalTexts','dict','nativeNote','nativePrepare'])
     assert.ok(ids.includes(id),'falta #'+id);
   assert.match(html, /<details class="card c-set" id="ajustes" open>/);
-  // U16: los módulos ya no llevan encabezado propio; cada sección es una fila de la lista o una subpantalla (ver tests/ajustes-browser.mjs).
+  // U16: los módulos ya no llevan encabezado propio; cada sección es una fila de la lista o una subpantalla (ver tests/dictavoz-ui-ajustes.mjs).
   assert.match(html, /class="aj-row" data-aj-open="calidad"/);
   assert.match(html, /Micrófono y rendimiento/);
   assert.match(html, /Cómo transcribir y otras opciones/);   // U16: «Otras opciones» pasó a Calidad de transcripción

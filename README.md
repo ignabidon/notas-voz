@@ -1,68 +1,75 @@
 # DictaVoz
 
-> **Antes de editar:** leer [SEGURIDAD.md](SEGURIDAD.md), [AGENTS.md](AGENTS.md), [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/DECISIONES.md](docs/DECISIONES.md).
+> **Antes de editar el proyecto:** leer [SEGURIDAD.md](SEGURIDAD.md), [AGENTS.md](AGENTS.md), [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md), [docs/INDICE.md](docs/INDICE.md) y [docs/DECISIONES.md](docs/DECISIONES.md).
 
-**Aplicación publicada:** https://ignabidon.github.io/notas-voz/  
-**Única versión activa:** [`index.html`](index.html) junto con `css/app.css` y `js/*.js` (sin bundler ni dependencias externas) en la rama `main`.
+**Versión web actual publicada:** `https://ignabidon.github.io/notas-voz/`  
+**Arquitectura actual (`main`):** aplicación web local modular sin bundler (`index.html` + `css/app.css` + `js/*.js`), con CSP estricta sin `'unsafe-inline'`.  
+**Objetivo a mediano plazo:** convertirse en una **aplicación personal instalada en Android**, 100 % independiente de la web, con almacenamiento propio amplio y huella nativa (ver [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).
 
-> **Aviso de seguridad (versión experimental):** hay una revisión de seguridad y correcciones abiertas en curso (ver [SEGURIDAD.md](SEGURIDAD.md)). **No usar con datos reales de pacientes** hasta resolver los hallazgos críticos y completar la validación en el celular.
-
-> **Nombre:** la aplicación se llamaba *DictaNota* y desde el 17/11/2026 se llama **DictaVoz**. Cambió solo lo visible: el repositorio (`ignabidon/notas-voz`), la URL de Pages, las claves internas de almacenamiento y la extensión `.dictanota` de las copias **no cambian** para preservar compatibilidad.
+> **Aviso de seguridad (versión experimental):** **no usar con datos reales de pacientes** hasta completar la validación física en el celular y cerrar los hallazgos pendientes en [SEGURIDAD.md](SEGURIDAD.md).
 
 ---
 
 ## Qué hace DictaVoz
 
-DictaVoz es una aplicación web local pensada para celular que permite dictar notas de voz, transcribirlas en el dispositivo sin enviarlas a un servidor propio, organizarlas en cuadernos, anonimizar datos personales antes de compartir y resguardar todo con cifrado opcional.
+DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositivo sin enviarlas a un servidor propio, organizarlas en cuadernos, anonimizar datos personales antes de compartir y resguardar todo con cifrado opcional.
 
 ### Cuatro pantallas principales
 1. **Dictar:** grabación de voz (iniciar, pausar/reanudar, marcas, cronómetro), carga de archivos de audio (hasta **30 MB** y **15 minutos**) y selector del cuaderno de destino (`Se guarda en: …`).
-2. **Cuadernos:** organización de notas en formato conversacional (burbujas con fecha y hora de guardado inmutables), búsqueda por nombre, menú `⋯` por nota (Copiar, Editar, Anonimizar, Mover, Borrar), reproductor compacto bajo demanda y botón **Transcribir audio** cuando una grabación quedó sin texto.
-3. **Anonimizar:** reemplaza nombres de personas, relaciones familiares, correos, fechas y números por etiquetas (`[Persona 1]`, `[Madre de P-001]`, `[número]`) con vista previa y botón Deshacer. Es automática y puede fallar: **revisar siempre el resultado**.
-4. **Ajustes:** organizado en 7 subpantallas —*Protección y contraseña*, *Copias de seguridad*, *Espacio y audios guardados*, *Calidad de transcripción*, *Diccionario y correcciones*, *Diagnóstico* y *Borrar datos*— más tamaño de texto (*Compacto / Normal / Grande*) y apariencia (*Clara / Nocturna / Automática*).
+2. **Cuadernos:** organización de notas en formato conversacional (burbujas con sello de fecha y hora inmutable), búsqueda por nombre, menú `⋯` por nota (Copiar, Editar, Anonimizar, Mover, Borrar), reproductor compacto bajo demanda y botón **Transcribir audio** cuando una grabación quedó sin texto.
+3. **Anonimizar:** reemplaza nombres de personas, relaciones familiares, correos, fechas y teléfonos por etiquetas (`[Persona 1]`, `[Madre de P-001]`, `[número]`) con vista previa, copia directa anonimizada y botón Deshacer. Es automática y puede fallar: **revisar siempre el resultado**.
+4. **Ajustes:** 7 subpantallas —*Protección y contraseña*, *Copias de seguridad*, *Espacio y audios guardados*, *Calidad de transcripción*, *Diccionario y correcciones*, *Diagnóstico* y *Borrar datos*— más tamaño de texto (*Compacto / Normal / Grande*) y apariencia (*Clara / Nocturna / Automática*).
 
 ### Transcripción y corrección
-- **Whisper local (recomendado):** corre en un Web Worker dentro del navegador con `@huggingface/transformers@3.8.1` (modelos Tiny / Base / Small; solo descarga la librería y los modelos desde internet la primera vez). Incluye texto de arranque rioplatense y diccionario personal con voseo.
-- **Dictado del navegador (solo local):** deshabilitado salvo que el navegador confirme un paquete de español instalado localmente (`processLocally = true`). Nunca activa dictado remoto automáticamente.
-- **Corrección contextual y aprendizaje automático:** permite corregir palabras seleccionadas y opcionalmente recordar correcciones frecuentes en *Ajustes › Diccionario*.
+- **Whisper local (recomendado):** corre en un Web Worker con `@huggingface/transformers@3.8.1` (modelos Tiny / Base / Small; solo descarga la librería y los modelos la primera vez). Incluye texto de arranque rioplatense y diccionario personal con voseo.
+- **Dictado del navegador (solo local, en pausa):** solo se habilita si el dispositivo confirma un paquete de español instalado localmente (`processLocally = true`). Nunca activa servicios remotos.
+- **Corrección contextual y aprendizaje automático:** corrige palabras seleccionadas y puede recordar correcciones frecuentes en *Ajustes › Diccionario* (sin aprender nombres propios con mayúscula ni cifras).
 
 ### Privacidad, cifrado y copias de seguridad
-- **Protección con contraseña y huella (opcional):** cifra notas, borrador, copia para deshacer, personas, diccionario y nuevos audios por nota con AES-GCM de 256 bits, desbloqueo por contraseña (PBKDF2-SHA256, 600.000 iteraciones), código de recuperación único y huella (WebAuthn PRF). Autobloqueo tras 15 minutos de inactividad (nunca mientras graba o transcribe). Detalles en [DISENO-CIFRADO.md](DISENO-CIFRADO.md).
-- **Conservar audio:** activado por defecto en instalaciones nuevas; guarda el audio unido a su nota (cifrado si la bóveda está abierta, o sin cifrar si está apagada, con advertencia en Ajustes). Lo que se descarga (`.txt`, Word, audio) o se copia/comparte sale sin cifrar.
-- **Copias cifradas (`.dictanota`, K1/K2):** permite **crear** copias cifradas (*Completa* o *Solo texto*), **verificar** su integridad y **restaurar** en instalación vacía o reemplazando datos existentes con respaldo previo obligatorio y doble confirmación (*experimental, restauración pendiente de prueba física en el Motorola*).
+- **Protección opcional (AES-GCM 256):** cifra notas, borrador, copia para deshacer, tabla de personas, diccionario y audios por nota. Desbloqueo con contraseña (PBKDF2-SHA256, 600.000 iteraciones), código de recuperación único y huella (WebAuthn PRF en web; previsto `BiometricPrompt` + Keystore en la app Android). Autobloqueo tras 15 minutos de inactividad (nunca mientras graba o transcribe). Detalle en [DISENO-CIFRADO.md](DISENO-CIFRADO.md).
+- **Conservar audio:** activado por defecto en instalaciones nuevas; adjunta el audio a su nota (cifrado con bóveda abierta; sin cifrar y con advertencia si está apagada). Lo que se exporta (`.txt`, Word, portapapeles) sale sin cifrar.
+- **Copias cifradas verificables (K1/K2):** permite crear copias (*Completa* o *Solo texto*), verificar integridad y restaurar en instalación vacía o reemplazando datos con respaldo previo obligatorio y doble confirmación *(restauración experimental, pendiente de prueba física en el Motorola)*.
 
 ---
 
-## Organización del repositorio
+## Organización del proyecto
 
+### Código de la aplicación (en el repositorio `ignabidon/notas-voz`)
 | Ruta | Para qué sirve |
 |---|---|
-| `index.html` | Punto de entrada HTML de la aplicación oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
-| `css/app.css` | Hoja de estilos unificada (variables de tema claro/nocturno, diseño móvil y accesibilidad). |
-| `js/` | Módulos locales sin bundler cargados en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
-| `CONTINUAR-AQUI.md` | Estado vigente en una página, PRs abiertos y próximos pasos. |
-| `docs/DECISIONES.md` | Registro único de decisiones del propietario. |
-| `docs/INDICE.md` | Mapa de documentos y reglas de jerarquía. |
-| `AGENTS.md` / `CLAUDE.md` | Reglas permanentes para editar el código y trabajar entre IA. |
-| `SEGURIDAD.md` | Reglas de seguridad, política CSP, orígenes permitidos y hallazgos abiertos. |
-| `DISENO-CIFRADO.md` | Especificación de la bóveda cifrada. |
-| `CAMBIOS.md` | Bitácora técnica cronológica. |
-| `tests/` | 5 suites unitarias en Node (206 pruebas), 22 suites de navegador en Chrome y utilidades `load-app.mjs`/`serve.mjs`. |
-| `.github/workflows/verificar-delta.yml` | Flujo de CI en GitHub Actions. |
+| `index.html` | Entrada HTML oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
+| `css/app.css` | Hoja de estilos unificada (variables claro/nocturno, diseño móvil y accesibilidad). |
+| `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
+| `tests/` | 5 suites unitarias en Node (**207 pruebas**) y 22 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
+| `.github/workflows/dictavoz-ci.yml` | Flujo de CI en GitHub Actions (check obligatorio `prueba-estatica`). |
 
-> Prototipos antiguos y respaldos históricos se conservan intactos en las ramas `archivo-antes-de-delta-2026-11-15` y `respaldo-delta-07-antes-de-delta-08`.
+### Documentación esencial
+Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados en [docs/INDICE.md](docs/INDICE.md).
+
+- [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) — Estado vigente de hoy y próximos pasos.
+- [docs/DECISIONES.md](docs/DECISIONES.md) — Registro único de decisiones de Ignacio.
+- [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md) — Plan a mediano plazo hacia la app personal Android.
+- [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md) — Mapa para unificar los nombres de pruebas y CI bajo `dictavoz-*`.
+- [AGENTS.md](AGENTS.md) · [SEGURIDAD.md](SEGURIDAD.md) — Reglas permanentes de desarrollo y seguridad.
+- [DISENO-CIFRADO.md](DISENO-CIFRADO.md) — Especificación de la bóveda cifrada.
+- [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md) — Tablero de hitos técnicos.
+- [docs/PEDIDOS.md](docs/PEDIDOS.md) — Plantillas de pedidos para trabajar con IA.
+- [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md) — Guía corta de pruebas físicas en el Motorola G56 5G.
+- [CAMBIOS.md](CAMBIOS.md) — Bitácora técnica cronológica.
+
+> Los respaldos históricos del repositorio se conservan en las ramas `archivo-antes-de-delta-2026-11-15` y `respaldo-delta-07-antes-de-delta-08`.
 
 ---
 
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (206 pruebas; compatible con Windows y Linux)
-node --test tests/delta.test.mjs tests/entrega2.test.mjs tests/k2-reemplazo.test.mjs tests/p2-correcciones.test.mjs tests/capa-registros.test.mjs
+# Pruebas unitarias en Node (207 pruebas; Windows y Linux)
+node --test tests/dictavoz-core.test.mjs tests/dictavoz-borradores-audio.test.mjs tests/dictavoz-restauracion.test.mjs tests/dictavoz-audio-integridad.test.mjs tests/dictavoz-registros.test.mjs
 
-# Pruebas de interfaz en Chrome (ejemplo; en Windows podés definir CHROME_BIN)
-node tests/browser.mjs
-node tests/dictar-simple-browser.mjs
+# Ejemplos de pruebas de interfaz en Chrome (en Windows se puede definir CHROME_BIN)
+node tests/dictavoz-ui-general.mjs
+node tests/dictavoz-ui-dictar-simple.mjs
 ```
 
-El CI de GitHub Actions ejecuta las 5 suites de Node y las 22 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado de pruebas físicas en el Motorola G56 5G, consultar [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).
+El CI de GitHub Actions ejecuta las 5 suites de Node y las 22 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado real de pruebas físicas en el Motorola G56 5G, ver [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).

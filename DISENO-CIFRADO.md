@@ -1,65 +1,65 @@
-# Protección cifrada de DictaNota: diseño y plan para Android
+# Protección cifrada de DictaVoz: diseño y puente a Android
 
-Fecha: 16/11/2026. Rama: `seguridad-02-cifrado-2026-11-16`. Reemplaza la propuesta de «bóveda opcional por nota» (rama `docs/optional-vault-design`, sin implementar).
+> **Última actualización documental:** 8/12/2026 (unificado bajo **DictaVoz** y sincronizado con el estado real de `main` y con [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).  
+> **Nota de compatibilidad (`M2`):** el formato criptográfico publicado v1 (claves `notasvoz.boveda.v1*`, AAD `dictanota|v1|…` y extensión `.dictanota`) se mantiene congelado en la versión web para no romper compatibilidad. Ver tabla completa en [docs/INDICE.md](docs/INDICE.md) §4.
 
-## Decisiones del usuario (16/11/2026)
+---
 
-| Tema | Decisión |
-| --- | --- |
-| Qué se cifra | **Toda la app:** notas, borrador, copia para deshacer, tabla de personas y diccionario. No hay notas «comunes» sin cifrar mientras la protección esté activa. |
-| Cómo se desbloquea | **Huella** para el uso diario y **contraseña** de respaldo. Además, un **código de recuperación** para anotar en papel. |
-| Autobloqueo | A los **15 minutos** sin uso. Nunca mientras se graba o transcribe (eso cuenta como uso). |
-| Audios | En una **segunda etapa**. Mientras tanto se avisa que «Conservar audio» guarda la voz sin cifrar. |
-| A futuro | Una app de DictaNota para Android, que se desbloquee con la huella. El formato tiene que servirle. |
+## 1. Decisiones base de privacidad (16/11/2026, actualizadas el 19/11 y 8/12)
 
-## Cómo funciona (versión web)
+| Tema | Criterio vigente |
+|---|---|
+| Qué se cifra con bóveda activa | **Toda la app:** cuadernos/notas, borrador, copia para deshacer, tabla de personas, diccionario y nuevos audios por nota. |
+| Cómo se desbloquea | **Huella** para el uso diario, **contraseña** de respaldo (mínimo 8 caracteres, `A10`) y **código de recuperación** único para anotar en papel (`D10`). |
+| Autobloqueo | A los **15 minutos** sin uso. Nunca mientras se graba, transcribe, cifra un archivo, exporta o restaura. **Sí bloquea** aunque esté sonando un audio (`D11`). |
+| Audios por nota | Con bóveda abierta se guardan **cifrados**; con bóveda apagada se guardan **sin cifrar** con aviso explícito en Ajustes (`A13`/`C1`). |
+| App personal en Android | Objetivo a mediano plazo (`M1`): resolver el almacenamiento amplio y el desbloqueo biométrico nativo directamente en la app instalada en el celular. |
 
-1. **Una clave de datos** aleatoria de 256 bits cifra cada parte por separado con AES-GCM: notas, borrador, deshacer, personas y diccionario. Se usa un IV aleatorio de 96 bits en cada escritura y un AAD que ata el registro a esta protección y a su nombre: `dictanota|v1|<id>|registro|<nombre>`.
-2. **La clave de datos nunca se guarda en claro.** Se guarda «envuelta» (cifrada) tres veces:
-   - **Contraseña:** PBKDF2-SHA256 con 600.000 iteraciones y sal de 16 bytes.
-   - **Código de recuperación:** 120 bits aleatorios en 24 caracteres (alfabeto sin I, L, O ni U) pasados por HKDF-SHA256.
-   - **Huella (opcional):** una llave de acceso (*passkey*) del dispositivo con la extensión **PRF de WebAuthn**. El autenticador devuelve 32 bytes secretos solo después de verificar la huella; esos bytes, pasados por HKDF-SHA256, envuelven la clave. No hay servidor: el sitio no verifica firmas, solo usa la salida PRF.
-3. **Dónde queda cada cosa** (localStorage del sitio):
-   - `notasvoz.boveda.v1`: la cabecera, con versión, id, parámetros y las tres envolturas.
-   - `notasvoz.boveda.v1.r.<nombre>`: los registros cifrados.
-   - Las claves históricas `notasvoz.gamma.*` protegidas quedan **vacías** mientras la protección está activa. La configuración (`cfg`) y el generador de códigos no son sensibles y siguen sin cifrar.
-   - **Audios por nota (E2), en IndexedDB `notasvoz-dictanota-audio`:** fragmentos cifrados con una clave propia por audio; esa clave va envuelta con `K_audio` = HKDF-SHA256(clave de datos, sal = id de la cabecera, `dictanota audio v1`). `K_audio` no se guarda: se deriva al desbloquear. La cabecera no cambia.
-4. **En la app:** `vaultStore` tiene la misma forma que `localStorage`. Sin protección pasa directo a `localStorage`, igual que antes. Con la protección abierta, lee y escribe sobre una copia en memoria y cifra en segundo plano. Bloqueada, no lee ni escribe nada protegido. Los datos se cargan recién al desbloquear (`vaultWhenReady`).
-5. **Bloquear** guarda el borrador, espera a que termine el cifrado pendiente y **recarga la página**, que es la forma más simple de sacar el texto de la memoria y de la pantalla.
+---
 
-### Casos difíciles contemplados
+## 2. Cómo funciona la bóveda criptográfica (formato v1)
 
-- **Activar:** se cifra, se verifica descifrando y recién entonces se borran las copias en claro. Si no hay espacio, se deshace y no se cambia nada.
-- **Contraseña incorrecta, código equivocado o huella distinta:** AES-GCM rechaza el intento y no se modifica nada.
-- **Registro alterado, dañado o intercambiado:** no se usa ni se sobrescribe. Se aparta intacto como `….danado.<fecha>` y se avisa en Ajustes.
-- **Copias en claro que quedaron** (activación interrumpida o una pestaña vieja abierta): al desbloquear, si falta la versión cifrada se cifran y se borran. Si coinciden con la cifrada, se borran. Si son distintas, **no se borran** y se avisa.
-- **Cabecera dañada o con parámetros abusivos** (más de 5 millones de iteraciones, por ejemplo): la app queda bloqueada con un aviso y **nunca vuelve a mostrar texto en claro**.
-- **Quitar la protección:** exige la contraseña, escribe y verifica las copias en claro y después borra lo cifrado.
+1. **Clave de datos (DEK):** clave aleatoria de 256 bits que cifra cada registro por separado con **AES-GCM 256**, IV aleatorio de 96 bits en cada escritura y AAD que ata el registro a esta instalación y a su nombre: `dictanota|v1|<id>|registro|<nombre>`.
+2. **La DEK nunca se guarda en claro.** Se almacena envuelta (cifrada) en tres vías independientes:
+   - **Contraseña (`pw`):** PBKDF2-SHA256 con **600.000 iteraciones** y sal de 16 bytes.
+   - **Código de recuperación (`rec`):** 120 bits aleatorios en 24 caracteres (alfabeto sin I, L, O ni U) derivados con HKDF-SHA256.
+   - **Huella web (`bio`, opcional):** passkey del dispositivo con la extensión **WebAuthn PRF** (32 bytes secretos derivados con HKDF-SHA256; sin servidor).
+3. **Dónde se guarda en la versión web:**
+   - `notasvoz.boveda.v1`: cabecera (versión, id, parámetros y envolturas).
+   - `notasvoz.boveda.v1.r.<nombre>`: registros cifrados, accedidos exclusivamente a través de la capa única **`vault.records`** (`js/vault.js`).
+   - Mientras la bóveda está activa, las claves en claro (`notasvoz.gamma.*` protegidas y `notasvoz.dictanota.v2`) quedan vacías. Configuración (`cfg`) y generador de códigos no contienen datos clínicos y viajan cifrados dentro de las copias.
+   - **Audios por nota (IndexedDB `notasvoz-dictanota-audio`):** cada audio tiene su propia clave aleatoria (CEK), envuelta con `K_audio = HKDF-SHA256(DEK, sal = header.id, "dictanota audio v1")`. `K_audio` no se guarda: se deriva al desbloquear y la DEK en bruto se pone en cero (`dek.fill(0)`). Todo fragmento cifrado pasa por `anSealChunk`.
+4. **En memoria y al bloquear:**
+   - `vaultStore` expone una interfaz sincrónica sobre memoria y persiste cifrado en segundo plano (`flush`). El código que lee datos al arrancar espera a `vaultWhenReady(...)`.
+   - **Bloquear** cierra cualquier `<dialog open>`, espera el `flush` y **recarga la página** (`location.reload()`) para limpiar el DOM, claves y URLs `blob:` de la memoria.
 
-### Límites (no prometer más de esto)
+### Casos de error contemplados
+- **Activación atómica:** cifra, verifica descifrando y recién entonces borra las copias en claro. Si falla por cuota, revierte sin perder datos.
+- **Integridad:** contraseña/código/huella incorrectos son rechazados por AES-GCM sin tocar disco. Un registro alterado o dañado no se sobrescribe: se aparta intacto en cuarentena (`….danado.<fecha>`) y se avisa en Ajustes.
+- **Cabecera corrupta o abusiva** (ej. iteraciones excesivas): la app permanece bloqueada y **jamás muestra texto en claro**.
+- **Concurrencia entre pestañas:** bloqueo universal vía `navigator.locks` antes de escribir cabecera o datos; una segunda pestaña queda en solo lectura (`vault.readOnly`).
+- **Quitar la protección:** exige contraseña; mientras existan audios protegidos queda impedido (`vault.disableGuard`) hasta implementar el flujo completo de `D3` en `AO`.
 
-- Protege los datos **guardados** frente a quien tenga el celular o una copia del almacenamiento sin la contraseña ni la huella. **No** protege una sesión desbloqueada, capturas de pantalla, el portapapeles, el teclado, el malware ni código comprometido de la app o de sus librerías (ver el hallazgo 2 en SEGURIDAD.md).
-- Una contraseña débil se puede adivinar fuera de línea: se piden 8 caracteres como mínimo y se recomienda una frase.
-- Los **TXT o Word descargados**, lo que se copia y lo que se comparte salen **sin cifrar**.
-- No es un borrado forense: el navegador puede conservar restos de las copias en claro anteriores en su disco interno.
-- Si se cierra la app de golpe justo después de escribir, se puede perder lo último que no llegó a guardarse cifrado. El cifrado tarda milisegundos.
-- **Audios:** desde el paso E2 (16/11/2026), los audios nuevos guardados con «Conservar audio» y la protección abierta van cifrados y unidos a su nota (detalle en `docs/DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md`, 2.4). Los guardados sin protección, o antes de E2, siguen sin cifrar en la base vieja. **Mientras haya audios por nota guardados, no se puede quitar la protección** (su clave sale de ella); el recorrido completo (copia + borrar audios, D3) llega con AO. Solo una pestaña escribe datos protegidos a la vez.
-- **Huella en Brave/Android:** depende de que la llave de acceso quede en el Administrador de contraseñas de Google, que admite PRF. Brave usa el mismo código WebAuthn que Chromium, pero **no está probado en el Motorola**. Si no funciona, la app lo dice y se sigue usando la contraseña.
-- Si se borran los «datos del sitio» en Brave, se pierden las notas, como pasa hoy. La protección no es una copia de seguridad.
-- **Copia cifrada (K1, 17/11/2026):** Ajustes → Privacidad permite crear un archivo `.dictanota` cifrado y verificarlo. **Todavía no se puede restaurar** (K2). Formato en `docs/DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md`, 2.6.
+### Límites reales (no prometer más de esto)
+- Protege los datos **en reposo** frente a acceso al almacenamiento sin credenciales. **No** protege una sesión ya desbloqueada, capturas de pantalla, portapapeles, teclado, malware ni dependencias comprometidas (ver Hallazgo 2 en [SEGURIDAD.md](SEGURIDAD.md)).
+- Todo lo exportado (`.txt`, Word, portapapeles, compartir) sale **sin cifrar**.
+- En navegador, el texto cifrado aún vive en `localStorage` (cupo chico ~5 MB) y depende de no borrar «datos del sitio». Por decisión **M1**, el almacenamiento amplio definitivo se resolverá directamente en la **app móvil personal**.
+- **Copias cifradas y restauración (K1/K2):** desde *Ajustes › Copias de seguridad* ya se puede crear (formatos 1 y 2), verificar y restaurar copias (instalación vacía o reemplazo con respaldo previo obligatorio y doble confirmación; restauración experimental aún pendiente de prueba física en Motorola).
 
-## Plan para la app de Android
+---
 
-**Recomendación:** empaquetar esta misma web como app nativa con **Capacitor**. Se reutiliza todo `index.html` (Whisper, interfaz, anonimización) y se suma una pequeña capa nativa para la huella.
+## 3. Puente hacia la app personal de DictaVoz en Android
 
-- **Huella nativa:** `BiometricPrompt` más una clave del **Android Keystore** que solo se habilita con huella (`setUserAuthenticationRequired(true)`, con invalidación si se agregan huellas nuevas). Esa clave **envuelve la misma clave de datos**: se agrega a la cabecera como una cuarta envoltura (`android`), sin cambiar el formato de los registros.
-- **Por qué no usar la passkey dentro de la app:** en el WebView de Android, WebAuthn todavía es limitado. El Keystore es la vía estándar, no depende de Google Password Manager y la clave nunca sale del chip seguro del teléfono.
-- **Migración desde la web:** el almacenamiento de la app nativa es otro y no comparte datos con Brave. Hace falta una **copia cifrada exportable**: un archivo con la cabecera y los registros, abrible con la contraseña o con el código de recuperación. Es la próxima pieza que conviene construir, porque también sirve como copia de seguridad.
-- **Audios:** en la app nativa conviene cifrarlos con la misma clave de datos, por partes (por ejemplo, de 1 MB), para no cargar audios largos enteros en memoria.
-- **Alternativa más liviana:** una TWA (Trusted Web Activity), que es Chrome en pantalla completa. Mantiene la passkey web y el mismo almacenamiento de Chrome (no el de Brave), pero no permite el Keystore ni el control fino del micrófono en segundo plano.
+El plan completo por fases está en [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md). A nivel criptográfico, el diseño actual ya está preparado para reutilizarse sin reescribir la app:
 
-## Verificación de esta entrega
+- **Empaquetado con Capacitor:** envuelve la versión modular actual (`index.html` + `css/app.css` + `js/*.js`) en una app Android personal (APK firmado propio, sin Play Store).
+- **Cuarta envoltura nativa (`android`):** en lugar de depender de WebAuthn PRF dentro de WebView, la app nativa usa **`BiometricPrompt` + Android Keystore** (`setUserAuthenticationRequired(true)`, invalidación ante huellas nuevas). Esa clave de hardware envuelve la misma DEK como una cuarta envoltura en la cabecera, sin alterar el formato de los registros cifrados.
+- **Almacenamiento amplio sin `localStorage`:** la capa única `vault.records` (`js/vault.js`) permite reemplazar el backend de `localStorage` por almacenamiento nativo persistente de la app sin reescribir la lógica de negocio.
+- **Migración / portabilidad:** las copias cifradas verificables (K1/K2) funcionan como puente entre cualquier instalación web y la app móvil; como hoy no existen datos clínicos reales comprometidos (`W4`, `M2`), la app móvil puede nacer con espacio de almacenamiento limpio bajo el nombre **DictaVoz**.
 
-- `node --test tests/delta.test.mjs`: 109 pruebas, de las cuales 10 son nuevas de cifrado. Cubren activar, bloqueo, contraseña incorrecta, recuperación, huella con salida PRF simulada, registros alterados o intercambiados, copias en claro sobrantes, quitar la protección, cabecera abusiva y que la app no lea lo protegido por fuera del almacén cifrado.
-- `node tests/cifrado-browser.mjs`: Chrome real a 412 px con un **autenticador virtual con PRF**. Recorre activar, código, huella, recargar bloqueada, desbloquear con huella, bloqueo manual, contraseña incorrecta, autobloqueo (y que no se bloquee grabando), recuperación y quitar la protección. En cada paso verifica que el texto ficticio no quede en claro.
-- **Sin probar en el Motorola:** la huella real en Brave, el tiempo de desbloqueo con 600.000 iteraciones en el teléfono y el autobloqueo con la pantalla apagada.
+---
+
+## 4. Verificación técnica vigente
+
+- **Pruebas unitarias y de navegador:** la bóveda, la capa `vault.records`, el cifrado de audios por nota, las copias K1 y la restauración K2 están cubiertos dentro de las **207 pruebas Node** y las **22 suites de Chrome** del CI (ver [README.md](README.md) y [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)).
+- **Pendiente de validación física en Motorola G56 5G:** huella real (o validación directa de huella nativa en la app Android), tiempo de desbloqueo con 600.000 iteraciones, autobloqueo con pantalla apagada y restauración K2 completa.

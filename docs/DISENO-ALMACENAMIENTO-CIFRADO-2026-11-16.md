@@ -1,12 +1,10 @@
-# DictaNota · Diseño del almacenamiento cifrado (Etapa E + anonimización con original recuperable)
+# DictaVoz (antes DictaNota) · Diseño técnico del almacenamiento cifrado [Referencia congelada]
 
-> **Qué es esto:** un plan, solo en documento. **No se programó nada ni se tocó `index.html`.**
-> **Responsable:** Claude (Fable 5.2), 16/11/2026. Rama `docs-diseno-almacenamiento-cifrado-2026-11-16`, base `main` = `3383584`.
-> **Estado en tres niveles:** código guardado: **ninguno** (solo este documento) · pruebas técnicas: **ninguna** · probado en el Motorola: **nada**.
-> **Condición:** toca almacenamiento. No se programa nada de esto sin **permiso explícito de Ignacio**, y recién cuando le toque a la Etapa E (orden vigente: N → B → E → C → D). La Etapa N (ChatGPT, PR #43) se unió a `main` el 16/11 a las 18:30, después de escrito este diseño: en la interfaz «hoja» ahora se llama «cuaderno»; ids, claves y funciones no cambiaron.
-> **Para saber qué paso toca y cómo pedirlo: [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md)** (tablero, nombre fijo).
-> **Decisiones de Ignacio (16/11/2026, 17:30–17:50): las trece están tomadas** (tabla de la Parte 1). Dos difieren de lo recomendado: el código de recuperación **no** cambia solo (D10) y la app **sí** se bloquea aunque esté sonando un audio (D11). Se sumó una decisión nueva: mudar el texto al depósito grande (D13).
-> Todo lo afirmado sobre el código se verificó leyendo `index.html` de `main` (`3383584`). Donde algo no se pudo comprobar, lo dice.
+> **Nota documental (8/12/2026):** este documento es la **especificación técnica de referencia original** escrita el 16/11/2026; se conserva intacto por su valor técnico y no se reescribe. Para el estado actual ver [../CONTINUAR-AQUI.md](../CONTINUAR-AQUI.md), [DECISIONES.md](DECISIONES.md) y [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md).
+> **Equivalencias respecto al texto original de abajo:** *DictaNota* = **DictaVoz** · *hoja* = **cuaderno** · *D2* fue reemplazada por **A13** (se permite audio sin cifrar con aviso) · *D7* (`notasvoz-gamma-audio`) ya fue retirado en **P6** · *D13 / paso T* fue reorientado a resolverse directamente en la **app móvil personal** (**M1**).
+>
+> **Autoría original:** Claude (Fable 5.2), 16/11/2026, base `main` = `3383584`.
+> **Tablero vigente:** [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md).
 
 ---
 

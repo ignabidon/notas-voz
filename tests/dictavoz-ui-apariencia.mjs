@@ -329,7 +329,7 @@ try {
   if (process.env.TABLA_CONTRASTES) writeFileSync(process.env.TABLA_CONTRASTES, '| Apariencia | Pantalla | Textos medidos | Peor contraste de texto | Peor borde de control |\n|---|---|---|---|---|\n' + filas.join('\n') + '\n');
   console.log(filas.join('\n'));
   console.log('Capturas en ' + shots);
-  console.log('apariencia-browser.mjs OK');
+  console.log('dictavoz-ui-apariencia.mjs OK');
 } finally {
   try { ws && ws.close(); } catch (e) {}
   chrome.kill('SIGKILL'); server.close();

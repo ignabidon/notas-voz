@@ -1,6 +1,6 @@
 // U19 · Dictar mínimo, destino y audio histórico en Ajustes.
 // Chrome real a 360 px, dos apariencias, únicamente información ficticia.
-// CAPTURA_DIR=/ruta CHROME_BIN=/ruta node tests/dictar-simple-browser.mjs
+// CAPTURA_DIR=/ruta CHROME_BIN=/ruta node tests/dictavoz-ui-dictar-simple.mjs
 import {spawn} from 'node:child_process';
 import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync} from 'node:fs';

@@ -1,7 +1,7 @@
 // Capa única de registros cifrados (paso previo a T). Solo datos inventados.
 // (a) prueba estática: nadie fuera de la capa toca los registros «notasvoz.boveda.v1.r.*».
 // (b) la capa y la bóveda con un almacén falso en memoria: todo registro pasa por la capa y nada llega a localStorage.
-// La parte de copia y restauración con almacén falso va en tests/capa-registros-browser.mjs (necesita Chrome).
+// La parte de copia y restauración con almacén falso va en tests/dictavoz-ui-registros.mjs (necesita Chrome).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
