@@ -2,12 +2,12 @@
 // Chrome real, almacenamiento aislado, ondas sintéticas, sin voz ni datos de pacientes. Whisper se reemplaza por un sustituto: se comprueba que el audio
 // de la nota se LEE y se entrega al proceso de transcripción, y que el texto queda en el editor sin tocar el audio.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 const profile=mkdtempSync(tmpdir()+'/dictavoz-reintento-');
-const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(readFileSync(new URL('../index.html',import.meta.url)));});
+const server = createAppServer();
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://localhost:'+server.address().port+'/';
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required','--remote-debugging-pipe','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','pipe','pipe','pipe','pipe']});

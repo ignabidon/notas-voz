@@ -4,13 +4,13 @@
 // Comprueba que la copia lleva EXACTAMENTE los mismos registros y que, en todo el recorrido, nada lee ni escribe
 // las claves de registros de localStorage (un espía en Storage lo vigila). Datos, contraseñas y textos inventados.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const profile = mkdtempSync(tmpdir() + '/dictavoz-capa-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const PUERTO = server.address().port;
 // «localhost» y «127.0.0.1» son orígenes distintos: cada uno tiene su propio almacenamiento (la segunda instalación nace vacía).

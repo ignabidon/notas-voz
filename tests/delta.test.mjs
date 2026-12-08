@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
-const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+import { loadApp } from './load-app.mjs';
+
+const { rawHtml, html, scripts, scriptFiles, styleFiles } = loadApp();
+const ids = [...rawHtml.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 
 test('título y punto único de entrada', () => {
   assert.match(html, /<title>DictaVoz · Prueba Delta/);
@@ -14,8 +15,8 @@ test('título y punto único de entrada', () => {
 });
 
 test('los scripts se pueden analizar', () => {
-  assert.ok(scripts.length >= 2);
-  scripts.forEach((s,i) => assert.doesNotThrow(() => new Script(s, { filename: 'inline-'+i+'.js' })));
+  assert.ok(scripts.length >= 8, 'deben cargarse los módulos locales en js/');
+  scripts.forEach((s,i) => assert.doesNotThrow(() => new Script(s, { filename: (scriptFiles[i] && scriptFiles[i].path) || ('script-'+i+'.js') })));
 });
 
 test('voseo: «queréis», «podéis» y «tú» se llevan a la forma rioplatense, y el diccionario nuevo ya lo trae', () => {
@@ -935,14 +936,26 @@ test('seguridad: la política CSP existe, va antes de cualquier script y cierra 
   for (const d of ['object-src', 'base-uri', 'form-action', 'frame-src', 'manifest-src']) assert.deepEqual(cspDir(d), ["'none'"], d);
 });
 
-test('seguridad: la CSP no permite eval ni orígenes comodín ni http', () => {
+test('seguridad: la CSP no permite eval, unsafe-inline ni orígenes comodín ni http', () => {
   assert.ok(!csp.includes("'unsafe-eval'"), 'no se debe permitir unsafe-eval (sí wasm-unsafe-eval para el motor)');
+  assert.ok(!csp.includes("'unsafe-inline'"), 'la CSP no debe permitir unsafe-inline ni en script-src ni en style-src');
+  assert.ok(!cspDir('script-src').includes("'unsafe-inline'"), 'script-src sin unsafe-inline');
+  assert.ok(!cspDir('style-src').includes("'unsafe-inline'"), 'style-src sin unsafe-inline');
   for (const d of ['script-src', 'connect-src', 'worker-src']) {
     const v = cspDir(d);
     assert.ok(v.length, 'falta ' + d);
     assert.ok(!v.includes('*') && !v.includes('http:') && !v.includes('https:'), d + ' demasiado abierto');
     v.filter(x => x.startsWith('http')).forEach(o => assert.ok(ORIGENES_PERMITIDOS.includes(o), 'origen no revisado en ' + d + ': ' + o));
   }
+});
+
+test('modularización y CSP: index.html no contiene scripts ni estilos en línea', () => {
+  const inlineScripts = [...rawHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => m[2].trim().length > 0 || !/\bsrc="js\/[^"]+\.js"/.test(m[1]));
+  assert.deepEqual(inlineScripts, [], 'index.html no debe contener scripts en línea');
+  assert.doesNotMatch(rawHtml, /<style\b/i, 'index.html no debe contener bloques <style> en línea');
+  assert.doesNotMatch(rawHtml, /\bstyle\s*=/i, 'index.html no debe contener atributos style= en línea');
+  assert.ok(styleFiles.length >= 1, 'debe existir al menos una hoja CSS externa en css/');
+  assert.ok(scriptFiles.length >= 8, 'deben existir los módulos locales en js/');
 });
 
 test('seguridad: todas las direcciones externas del código están revisadas', () => {

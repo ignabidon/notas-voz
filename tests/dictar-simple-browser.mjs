@@ -2,7 +2,7 @@
 // Chrome real a 360 px, dos apariencias, únicamente información ficticia.
 // CAPTURA_DIR=/ruta CHROME_BIN=/ruta node tests/dictar-simple-browser.mjs
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 const profile=mkdtempSync(join(tmpdir(),'dictavoz-u19-'));
 const shots=process.env.CAPTURA_DIR||mkdtempSync(join(tmpdir(),'dictavoz-u19-capturas-'));
 mkdirSync(shots,{recursive:true});
-const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(readFileSync(new URL('../index.html',import.meta.url)));});
+const server = createAppServer();
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const ORIGIN='http://localhost:'+server.address().port;
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank']);

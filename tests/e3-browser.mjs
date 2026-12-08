@@ -1,13 +1,13 @@
 // Audio por nota, etapa E2 (cifrado), en Chrome real (sin dependencias): CDP por WebSocket nativo de Node 22.
 // Tono sintético en lugar de voz, bytes y nombres inventados. Sin micrófono ni datos reales.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer, resolveAppAsset} from './serve.mjs';
 import {readFileSync, writeFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const profile = mkdtempSync(tmpdir() + '/dictanota-audiocifrado-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 // WebAuthn no acepta direcciones IP como dominio: se usa «localhost», que el navegador trata como contexto seguro.
 const URL_APP = 'http://localhost:' + server.address().port + '/';
@@ -77,8 +77,8 @@ try {
   if(process.env.E3_OFFLINE){
     await call('Fetch.enable',{patterns:[{urlPattern:'*',requestStage:'Request'}]});
     listeners.push(m=>{if(m.method==='Fetch.requestPaused'){
-      const body=m.params.request.url===URL_APP?readFileSync(new URL('../index.html',import.meta.url)).toString('base64'):'';
-      call('Fetch.fulfillRequest',{requestId:m.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/html; charset=utf-8'}],body});
+      const u=new URL(m.params.request.url); const same=m.params.request.url.startsWith(URL_APP); const asset=same?resolveAppAsset(u.pathname):null;
+      call('Fetch.fulfillRequest',{requestId:m.params.requestId,responseCode:asset?asset.status:200,responseHeaders:[{name:'Content-Type',value:asset?asset.contentType:'text/html; charset=utf-8'}],body:asset?asset.body.toString('base64'):''});
     }});
   }
   await load(false);

@@ -3,7 +3,7 @@
 // Cubre: cada fila abre su subpantalla y «‹ Ajustes» vuelve; todos los controles de la lista siguen funcionando; el botón único de
 // restaurar elige vacío o reemplazo; la tarjeta de estado cambia con la protección; la fecha de la última copia se actualiza al crear una.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 const profile = mkdtempSync(tmpdir() + '/dictavoz-u16-');
 const shots = process.env.CAPTURA_DIR || mkdtempSync(tmpdir() + '/dictavoz-u16-capturas-');
 mkdirSync(shots, {recursive: true});
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(process.env.INDEX_HTML || new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const ORIGIN = 'http://localhost:' + server.address().port;
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);

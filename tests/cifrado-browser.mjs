@@ -1,7 +1,7 @@
 // Protección cifrada en Chrome real (sin dependencias): CDP por WebSocket nativo de Node 22.
 // Huella simulada con el autenticador virtual de Chrome (con PRF). Datos ficticios; sin micrófono.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const MARCA = 'PACIENTE-FICTICIO-7Q', MARCA2 = 'ESCRITO-FICTICIO-3Z', PASS = 'frase de prueba larga', PASS2 = 'otra frase nueva';
 const SHOTS = process.env.CIFRADO_SHOTS || '';
 const profile = mkdtempSync(tmpdir() + '/dictanota-cifrado-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 // WebAuthn no acepta direcciones IP como dominio: se usa «localhost», que el navegador trata como contexto seguro.
 const URL_APP = 'http://localhost:' + server.address().port + '/';

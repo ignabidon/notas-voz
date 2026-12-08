@@ -1,13 +1,13 @@
 // Audio por nota, etapa E1, en Chrome real (sin dependencias): CDP por WebSocket nativo de Node 22.
 // Comprueba que la base nueva está apagada, que lo de Delta 11 no cambia y que el bloque anda si se lo llama. Datos inventados; sin micrófono.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const profile = mkdtempSync(tmpdir() + '/dictanota-audionota-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 // WebAuthn no acepta direcciones IP como dominio: se usa «localhost», que el navegador trata como contexto seguro.
 const URL_APP = 'http://localhost:' + server.address().port + '/';

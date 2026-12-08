@@ -1,0 +1,55 @@
+document.addEventListener('DOMContentLoaded',function(){
+  /* Las cuatro pantallas comparten un solo DOM para mantener la grabación activa al cambiar de vista. */
+  const validDeltaViews = ['grabacion','transcripcion','anonimizar','ajustes'];
+  function chooseDeltaView(view, scrollToTop=true) {
+    if (!validDeltaViews.includes(view)) view='grabacion';
+    document.body.dataset.view=view;
+    if (view==='ajustes') document.getElementById('ajustes').open=true;
+    document.querySelectorAll('[data-delta-view]').forEach(link=>{
+      if (link.dataset.deltaView===view) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    });
+    if (scrollToTop) window.scrollTo({top:0,behavior:'auto'});
+    return view;
+  }
+  document.querySelectorAll('[data-delta-view]').forEach(link=>{
+    link.addEventListener('click',event=>{
+      event.preventDefault();
+      const view=chooseDeltaView(link.dataset.deltaView);
+      if (window.location.hash!=='#'+view) history.replaceState(null,'','#'+view);
+    });
+  });
+  function viewFromHash() {
+    const hash=window.location.hash.slice(1);
+    if (hash==='localPrivacy') {
+      chooseDeltaView('ajustes',false);
+      if (window.ajShow) window.ajShow('borrar',false);
+      document.getElementById('localPrivacy').open=true;
+      return;
+    }
+    chooseDeltaView(hash,false);
+  }
+  window.addEventListener('hashchange',viewFromHash);
+  viewFromHash();
+  const startAction=document.getElementById('studioDockStart'),startButton=document.getElementById('rec');
+  const syncStart=()=>{startAction.disabled=startButton.disabled;};
+  new MutationObserver(syncStart).observe(startButton,{attributes:true,attributeFilter:['disabled']});
+  syncStart();
+  if (window.IntersectionObserver) new IntersectionObserver(entries => {
+    document.body.classList.toggle('record-mic-visible', entries[0].isIntersecting && entries[0].intersectionRatio >= .99);
+  }, {threshold:[0,.99,1]}).observe(startButton);
+  startAction.addEventListener('click',()=>startButton.click());
+  /* Atajos entre pantallas (por ejemplo, «Ver audios guardados»): cambian de pantalla y, si corresponde, bajan hasta ese bloque. */
+  document.querySelectorAll('[data-go-view]').forEach(link=>{
+    link.addEventListener('click',()=>{
+      const target=link.dataset.goTarget?document.getElementById(link.dataset.goTarget):null;
+      const spaceTarget=link.dataset.goTarget==='e3Space';
+      const view=chooseDeltaView(spaceTarget?'ajustes':link.dataset.goView,!target);
+      if(spaceTarget && window.ajShow) window.ajShow('espacio',false);
+      if (window.location.hash!=='#'+view) history.replaceState(null,'','#'+view);
+      if (target) requestAnimationFrame(()=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+    });
+  });
+  const btn=document.getElementById('studioAnonSettings'),panel=document.getElementById('studioAnonConfig');
+  if(btn&&panel){btn.addEventListener('click',function(){panel.open=!panel.open;btn.setAttribute('aria-expanded',String(panel.open));});}
+});
