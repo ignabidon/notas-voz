@@ -82,6 +82,9 @@ jobs:
       - name: U5 estética y modo nocturno (Chrome, 360 px, contrastes, datos ficticios)
         run: node tests/apariencia-browser.mjs
         timeout-minutes: 8
+      - name: U19 Dictar simplificado (Chrome, 360 px, claro y nocturno, datos ficticios)
+        run: node tests/dictar-simple-browser.mjs
+        timeout-minutes: 6
       - name: Correcciones PR 60 - inventario, exclusiones, copias mezcladas y cortes (Node)
         run: node --test tests/p2-correcciones.test.mjs
       - name: Correcciones PR 60 en Chrome (guarda, panel, copia 1 con avisos, copia 2 mezclada; datos ficticios)

@@ -1,3 +1,12 @@
+## 8/12/2026 · Orden del proceso, CI y documentación (Antigravity; rama `chore/ordenar-proceso-ci-docs`, base `7542b06`)
+
+- **Sin cambios en `index.html` ni en el comportamiento de la app.** Solo higiene del repositorio, pruebas, CI y documentación.
+- **Compatibilidad Windows / LF:** se agregó `.gitattributes` (`* text=auto eol=lf` + binarios) y se normalizó `\r\n` → `\n` al leer `index.html` en las 5 suites de Node (`delta`, `entrega2`, `k2-reemplazo`, `p2-correcciones`, `capa-registros`). Antes fallaban 21/204 pruebas en Windows por CRLF; ahora pasan **204/204**.
+- **CI completo:** `tests/dictar-simple-browser.mjs` (U19) pasó de `'chromium'` a `'google-chrome'` (igual que las otras 21 suites) y se agregó a `.github/workflows/verificar-delta.yml` (total: 5 suites Node + 22 suites Chrome).
+- **Limpieza de raíz:** se retiraron las capturas accidentales `e3-360.png` y `e3-412.png` de la raíz del repositorio.
+- **Documentación sincronizada con `main` (`7542b06`):** se archivó el estado previo en `docs/historial/CONTINUAR-AQUI-2026-12-01.md` y se actualizaron `CONTINUAR-AQUI.md`, `README.md`, `SEGURIDAD.md` (incluyendo las claves faltantes en Regla 7 y los hallazgos C1–C5 de la auditoría), `docs/DECISIONES.md` (estados de U15, A6, A3/Q1) y `docs/PLAN-ALMACENAMIENTO-CIFRADO.md`.
+- **Tres niveles:** (a) código y docs guardados en rama `chore/ordenar-proceso-ci-docs`; (b) 204/204 pruebas Node en verde localmente en Windows, CI completo de GitHub Actions por confirmar en el PR; (c) no aplica prueba física en Motorola (sin cambios en `index.html`).
+
 ## 4/12/2026 · Privacidad del audio y búsqueda por nombre
 
 ChatGPT · PR #82 · `ux/recorrido-cuadernos-diciembre` · `c741611`

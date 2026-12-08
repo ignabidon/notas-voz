@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const k2 = html.slice(html.indexOf('/*K2-START*/'), html.indexOf('/*K2-END*/'));
 const fn = name => { const a = k2.indexOf('async function ' + name + '('); assert.ok(a >= 0, name); const b = k2.indexOf('\nasync function ', a + 10); return k2.slice(a, b < 0 ? undefined : b); };
 

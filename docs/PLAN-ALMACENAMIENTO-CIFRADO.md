@@ -3,7 +3,7 @@
 > **Este archivo no cambia de nombre.** Los pedidos que Ignacio copia y pega apuntan acá. Es el tablero: dice qué paso toca, qué hay que hacer en cada uno y en qué estado está.
 > **Lo que Ignacio decidió** está en [DECISIONES.md](DECISIONES.md) (no se repite acá). **Los pedidos para copiar y pegar** están en [PEDIDOS.md](PEDIDOS.md). **El mapa de documentos**, en [INDICE.md](INDICE.md).
 > **El diseño completo** (el porqué de cada cosa) está en [DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md](DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md). Si este tablero y el diseño no coinciden, vale el diseño; si el diseño y el código no coinciden, vale el código, y avisale a Ignacio.
-> Última actualización: 17/11/2026, mediodía (Claude, solo documentación). **E1, E2, K1 y E3 unidos a `main`; la Etapa B quedó completa con B3.** **K2 quedó autorizado por Ignacio el 17/11** (ensayo y reemplazo; `DECISIONES.md`, A4 y A5); hoy existe solo el ensayo, en borrador (PR #61, de ChatGPT). **T sigue exigiendo su permiso explícito.**
+> Última actualización: 8/12/2026 (orden documental sobre `main` en `7542b06`, PR #82). **E1, E2, K1, E3, K2 (vacía y reemplazo), Capa, U12, U16, U5/U18, U19, U20 y PR #82 están unidos a `main`.** **T sigue exigiendo permiso explícito de Ignacio antes de programar y antes de unir.** Ver `CONTINUAR-AQUI.md` para los hallazgos críticos abiertos (Fase 1) antes de avanzar con T/AO.
 
 ## Si sos la IA a la que le pidieron un paso, empezá acá
 
@@ -52,29 +52,30 @@ Orden decidido por Ignacio: **E1 → E2 → K1 → E3 → K2 → T → AO**. **D
 | **E2** | Cifrado de audios y guardado por nota | E1 | Claude (Opus 5.5); revisó ChatGPT | Opus 5.5 / el más capaz | Unido a `main` (PR #50, que integra el #47; 17/11). Sin probar en el Motorola |
 | **K1** | Copia cifrada: exportar y verificar | E2 | Claude | Opus 5.5 / el más capaz | Unido a `main` (PR #51; 17/11). Sin probar en el Motorola |
 | **E3** | Reproductor en la burbuja, espacio en Ajustes | E2, K1, B3 | ChatGPT (código, #54); Claude (cierre, #55) | Sonnet 5.5 / estándar | Unido a `main` (PR #55; 17/11). Motorola: reproducir, quitar audio y panel de espacio probados por Ignacio; adelantar/pausar y «Ver nota» sin probar |
-| **K2** | Restaurar una copia cifrada | K1 | **ChatGPT: ensayo en instalación vacía (#61, unido). Claude: reemplazo, programado el 18/11 y PR #65** | Opus 5.5 / el más capaz | **Autorizado por Ignacio el 17/11 (ensayo y reemplazo).** Hoy solo existe el ensayo en el PR #61 (borrador, bloqueado por el candado universal sin bóveda). Se une con revisión cruzada sin hallazgos graves y CI en verde (A5) |
-| **Capa** | Capa única de lectura y escritura de los registros cifrados (`vault.records`). Refactor sin cambio de comportamiento; el almacenamiento sigue en `localStorage` | K1 y K2 | Claude (Sonnet 5.5), desde un fork propio | Opus 5.5 / el más capaz | PR #64 contra `main` (base `9d47b99`). Sin probar en el Motorola: no cambia nada visible. Sin ella, una copia posterior a T saldría sin notas |
-| **U5 / U18** | Estética «Clínica serena» pulida + modo nocturno opcional (Clara, Nocturna, Automática en Ajustes › Lectura; solo presentación: no toca funciones, textos, ids, datos, cifrado, copias ni K2) | U16 | Claude (Sonnet 5.5), desde un fork propio | Sonnet 5.5 / cualquiera | PR #69 (18/11). Sin probar en el Motorola |
-| **U16** | Rediseño de Ajustes: lista de secciones con subpantallas, tarjeta de estado, fecha de la última copia y botón único de restaurar (solo cambia cómo se llega a cada cosa; no toca formatos, claves, cifrado ni la lógica de K2) | U12 | Claude (Sonnet 5.5), desde un fork propio | Sonnet 5.5 / cualquiera | PR #68 (18/11). Sin probar en el Motorola |
-| **U12** | Elegir cuaderno y nombre desde Dictar (selector «Guardar en» + nombre opcional; no toca formatos, claves ni cifrado) | — | Claude (Sonnet 5.5), desde un fork propio | Sonnet 5.5 / cualquiera | PR #67 (18/11). Sin probar en el Motorola. Independiente de T |
-| **U19** | Simplificar Dictar y llevar gestión de audios antiguos a Ajustes › Espacio (solo interfaz, sin tocar datos) | U12, U16, U5/U18 | ChatGPT (parche local; sin PR) | Intermedio / estándar | **Parche preparado sobre main #69; pruebas y capturas pendientes** |
+| **K2** | Restaurar una copia cifrada | K1 | ChatGPT (vacía, #61); Claude (reemplazo, #65) | Opus 5.5 / el más capaz | Unido a `main` (#61 y #65; experimental). Sin probar restauración en el Motorola; hallazgo abierto de formulario oculto en `vaultNewCode` tras recargar |
+| **Capa** | Capa única de lectura y escritura de los registros cifrados (`vault.records`). Refactor sin cambio de comportamiento; el almacenamiento sigue en `localStorage` | K1 y K2 | Claude (Sonnet 5.5) | Opus 5.5 / el más capaz | Unido a `main` (PR #64) |
+| **U5 / U18** | Estética «Clínica serena» pulida + modo nocturno opcional (Clara, Nocturna, Automática en Ajustes › Lectura; afinada luego por U20 «Cuaderno de margen») | U16 | Claude (Sonnet 5.5) | Sonnet 5.5 / cualquiera | Unido a `main` (PR #69; afinado en #75/#76). Modo nocturno sin probar en el Motorola |
+| **U16** | Rediseño de Ajustes: lista de secciones con subpantallas, tarjeta de estado, fecha de la última copia y botón único de restaurar | U12 | Claude (Sonnet 5.5) | Sonnet 5.5 / cualquiera | Unido a `main` (PR #68). Sin probar completo en el Motorola |
+| **U12** | Elegir cuaderno y nombre desde Dictar (selector «Guardar en» + nombre opcional) | — | Claude (Sonnet 5.5) | Sonnet 5.5 / cualquiera | Unido a `main` (PR #67). Sin probar en el Motorola |
+| **U19** | Simplificar Dictar y llevar gestión de audios antiguos a Ajustes › Espacio | U12, U16, U5/U18 | ChatGPT / revisión Claude | Intermedio / estándar | Unido a `main` (suite `dictar-simple-browser.mjs` sumada al CI el 8/12). Sin probar en el Motorola |
 | **T** | Mudar el texto al depósito grande | K1, K2 y Capa | Sin dueño | Opus 5.5 / el más capaz | Pendiente. **Permiso explícito de Ignacio antes de programar.** Texto en la misma base que los audios (A9). Antes: K2 terminado |
 | **AO** | Anonimización con original recuperable | T y Etapa C1 | Sin dueño | Sonnet 5.5 u Opus 5.5 / cualquiera | Pendiente. Antes: T y reglas de AO (Q2) |
 
 Estados posibles: Pendiente · Plan aprobado · PR abierto (n.º) · Unido a `main` (commit) · Probado en el Motorola (fecha).
 
-### Entrega 2 · arquitectura B (trabajo de ChatGPT, 17/11; **ninguno unido**)
+### Entrega 2 · arquitectura B (trabajo de ChatGPT; P1–P5 ya unidos a `main`)
 
 Viene de la auditoría del PR #58 y de la decisión A1 de `DECISIONES.md`. Usa fases P0–P7. **No reemplaza** el tablero de arriba: lo cruza.
 
 | Fase (auditoría §9) | Qué es | PR | Dueño | Estado | Equivale a |
 |---|---|---|---|---|---|
-| P0 | Aprobar la arquitectura B y la política de audio sin bóveda | #58 | Ignacio | Aprobada según PR #59 (A1, A2) | — |
-| P1 | Confirmar y recuperar borradores | #59 | ChatGPT | PR abierto, borrador, con correcciones tras revisión | — |
-| P4 (parcial) | Nota de solo audio; Whisper fallido conserva el borrador | #59 | ChatGPT | PR abierto, borrador | U14 |
-| P2 | Biblioteca única de audio, sin activar; copia formato 2 (ensayo) | #60 (sobre #59) | ChatGPT | PR abierto, borrador, CI verde en su rama | Formato 2 de copia |
-| P3 | Completar K2 | #61 (sobre #60) | ChatGPT | PR abierto, borrador, **bloqueado**: falta el candado de escritura universal sin bóveda. K2 autorizado (A4) | **K2** del tablero |
-| P5, P6 | «Conservar audio» por defecto; retirar rutas históricas | — | Sin dueño | Pendiente. Autorizados por Ignacio (A6, A7, A8); dependen de A2 y de las copias | — |
+| P0 | Aprobar la arquitectura B y la política de audio sin bóveda | #58 | Ignacio | Aprobada (A1, A2, A13) | — |
+| P1 | Confirmar y recuperar borradores | #59 | ChatGPT | Unido a `main` | — |
+| P4 | Nota de solo audio; Whisper fallido conserva borrador; reintento «Transcribir audio» | #59, #80 | ChatGPT / Claude | Unido a `main` (#59 y #80) | U14 |
+| P2 | Biblioteca única de audio y copia formato 2 | #60, #71 | ChatGPT | Unido a `main` (#60 y #71) | Formato 2 de copia |
+| P3 | Completar K2 | #61, #65 | ChatGPT / Claude | Unido a `main` (experimental; falta prueba en Motorola) | **K2** del tablero |
+| P5 | «Conservar audio» activado de entrada en instalaciones nuevas | #82 | ChatGPT | Unido a `main` (A6) | A6 |
+| P6 | Retirar rutas y datos históricos de audio suelto | — | Sin dueño | Pendiente (autorizado en A7, A8, A14) | A7/A8 |
 | P7 | T, AO y Android, por etapas separadas | — | Sin dueño | Pendiente | **T** y **AO** del tablero |
 
 **Orden obligatorio:** #59 → #60 → #61. Están apilados: si se une uno fuera de orden, los siguientes se rehacen. Hasta que se unan, valen como **trabajo en curso**, no como reglas.
