@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 
 import { loadApp } from './load-app.mjs';
@@ -689,15 +690,18 @@ test('compatibilidad: Firefox usa CPU y un hilo sin aislamiento; Android conserv
   const source=html.slice(html.indexOf('function workerBody(){'),html.indexOf('let engine = null'));
   for(const firefox of [true,false]){
     const messages=[],options=[];
-    const wasm={numThreads:4,proxy:true};
-    const lib={env:{backends:{onnx:{wasm}}},pipeline:async(task,model,opts)=>{options.push(opts);return async()=>({text:'Prueba ficticia.'});}};
+    const wasm={numThreads:4,proxy:true,wasmPaths:'https://cdn.jsdelivr.net/inicial/'};
+    const seenWasm=[];
+    const lib={env:{backends:{onnx:{wasm}}},pipeline:async(task,model,opts)=>{seenWasm.push(wasm.wasmPaths);options.push(opts);return async()=>({text:'Prueba ficticia.'});}};
     const self={postMessage:m=>messages.push(m)};
     const global={crossOriginIsolated:false,navigator:{userAgent:firefox?'Firefox/153.0':'Chrome/142 Android',gpu:{requestAdapter:async()=>({info:{}})}}};
-    const code=source.replace("import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1')",'Promise.resolve(testLib)');
+    const code=source.replace("import(base + 'transformers.min.js')",'Promise.resolve(testLib)');
     new Function('self','globalThis','testLib',code+';workerBody();')(self,global,lib);
-    await self.onmessage({data:{type:'load',id:1,model:'tiny',accel:'auto'}});
+    await self.onmessage({data:{type:'load',id:1,model:'tiny',accel:'auto',vendorBase:'http://127.0.0.1:9999/vendor/transformers/'}});
     assert.equal(messages.at(-1).type,'ready');
     assert.equal(messages.at(-1).backend,firefox?'CPU':'GPU');
+    assert.equal(wasm.wasmPaths,'http://127.0.0.1:9999/vendor/transformers/');
+    assert.deepEqual(seenWasm,['http://127.0.0.1:9999/vendor/transformers/']);
     assert.equal(wasm.numThreads,firefox?1:4);assert.equal(wasm.proxy,!firefox);
     await self.onmessage({data:{type:'run',id:2,audio:new Float32Array(1600)}});
     assert.equal(messages.at(-1).text,'Prueba ficticia.');
@@ -927,7 +931,7 @@ test('ergonomía: guardar tamaño conserva configuración anterior y comunica fa
 /* ---- Seguridad (revisión de seguridad 15/11/2026; ver SEGURIDAD.md) ---- */
 const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
 const cspDir = name => ((csp.split(';').map(s => s.trim()).find(s => s.startsWith(name + ' ')) || '').split(/\s+/).slice(1));
-const ORIGENES_PERMITIDOS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co'];
+const ORIGENES_PERMITIDOS = ['https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co'];
 
 test('seguridad: la política CSP existe, va antes de cualquier script y cierra lo innecesario', () => {
   assert.ok(csp, 'falta la política Content-Security-Policy');
@@ -960,8 +964,28 @@ test('modularización y CSP: index.html no contiene scripts ni estilos en línea
 
 test('seguridad: todas las direcciones externas del código están revisadas', () => {
   const hosts = new Set([...html.replace(csp, '').matchAll(/https?:\/\/[^'"\s)<>]+/g)].map(m => new URL(m[0]).origin));
-  const ok = new Set(['https://cdn.jsdelivr.net', 'http://www.w3.org', 'https://www.w3.org']);   // w3.org solo en espacios de nombres XML de la exportación Word
+  const ok = new Set(['http://www.w3.org', 'https://www.w3.org']);   // w3.org solo en espacios de nombres XML de la exportación Word
   for (const h of hosts) assert.ok(ok.has(h), 'dirección externa nueva sin revisar: ' + h + ' (documentar en SEGURIDAD.md y en la CSP)');
+});
+
+test('seguridad (U10): Whisper empaquetado localmente sin jsDelivr y con integridad SHA-256 verificada', () => {
+  assert.doesNotMatch(csp, /jsdelivr/i, 'la CSP no debe permitir jsDelivr');
+  assert.doesNotMatch(html, /cdn\.jsdelivr\.net/i, 'el código de la app no debe referenciar jsDelivr');
+  for (const d of ['script-src', 'worker-src']) {
+    const ext = cspDir(d).filter(x => /^https?:/i.test(x));
+    assert.deepEqual(ext, [], d + ' no debe autorizar orígenes externos');
+  }
+  const manifest = JSON.parse(readFileSync(new URL('../vendor/transformers/SHA256SUMS.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.package, '@huggingface/transformers');
+  assert.equal(manifest.version, '3.8.1');
+  const required = ['transformers.min.js', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm', 'LICENSE'];
+  for (const name of required) {
+    assert.ok(manifest.files[name], 'falta entrada en SHA256SUMS.json: ' + name);
+    const buf = readFileSync(new URL('../vendor/transformers/' + name, import.meta.url));
+    assert.equal(buf.length, manifest.files[name].bytes, 'tamaño distinto para ' + name);
+    const digest = createHash('sha256').update(buf).digest('hex');
+    assert.equal(digest, manifest.files[name].sha256, 'SHA-256 distinto para ' + name);
+  }
 });
 
 test('seguridad: ya no se carga la librería externa de MP3 (lamejs retirada en P6)', () => {

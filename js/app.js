@@ -1390,7 +1390,7 @@ function pauseNative(p){
 
 /* ---------- Whisper local: motor en segundo plano (Worker) ---------- */
 function workerBody(){
-  let asr = null, key = '', be = 'CPU', lib = null, model = '', stage = '';
+  let asr = null, key = '', be = 'CPU', lib = null, model = '', stage = '', vendorBase = '';
   let promptCacheKey = '', promptCacheIds = null, promptUnsupported = false;
   const PROMPT_AR = 'Bueno, contame vos cómo estás. ¿Querés que lo charlemos? Dale, tenés razón, sentate.';
   const PROMPT_ECHOES = [
@@ -1411,13 +1411,20 @@ function workerBody(){
   const say = m => self.postMessage(m);
   const note = t => say({type:'note', text:t});
   async function getLib(){
-    stage = 'descarga de la librería';
-    if (!lib) { lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1'); lib.env.allowLocalModels = false;
+    stage = 'carga de la librería local';
+    if (!lib) {
+      const base = vendorBase || (globalThis.location && /^https?:/.test(globalThis.location.href) ? new URL('vendor/transformers/', globalThis.location.href).href : './vendor/transformers/');
+      lib = await import(base + 'transformers.min.js');
+      lib.env.allowLocalModels = false;
+      if (lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
+        lib.env.backends.onnx.wasm.wasmPaths = base;
+      }
       // Firefox: evitar hilos WASM sin aislamiento y WebGPU experimental.
       if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) {
         if (!globalThis.crossOriginIsolated) lib.env.backends.onnx.wasm.numThreads = 1;
         lib.env.backends.onnx.wasm.proxy = false;
-      } }
+      }
+    }
     return lib;
   }
   async function build(m, gpu){
@@ -1455,7 +1462,7 @@ function workerBody(){
   }
   self.onmessage = async ({data: m}) => {
     try {
-      if (m.type === 'load') { await load(m.model, m.accel); say({type:'ready', id:m.id, backend:be}); }
+      if (m.type === 'load') { if (m.vendorBase) vendorBase = String(m.vendorBase); await load(m.model, m.accel); say({type:'ready', id:m.id, backend:be}); }
       else if (m.type === 'run') {
         const opt = {language:'spanish', task:'transcribe'};
         // Texto de arranque rioplatense (cacheado por modelo): orienta a Whisper hacia el voseo («querés», no «queréis»).
@@ -1551,7 +1558,10 @@ function ensureModel(){
   const model = $('model').value, accel = $('accel').value, key = model + '|' + accel;
   if (ready && readyKey === key) return ready;
   readyKey = key; modelLoading = true; modelErr = ''; $('bar').style.display = 'block'; $('barI').style.width = '0';
-  const p = call({type:'load', model, accel}).then(r => { backend = r.backend; return r; });
+  const vendorBase = (globalThis.location && globalThis.location.href && globalThis.location.href !== 'about:blank')
+    ? new URL('vendor/transformers/', globalThis.location.href).href
+    : 'vendor/transformers/';
+  const p = call({type:'load', model, accel, vendorBase}).then(r => { backend = r.backend; return r; });
   p.then(() => { if (ready === p) { modelLoading = false; $('bar').style.display = 'none'; } },
          e => { if (ready === p) { ready = null; modelLoading = false; modelErr = e.message || String(e); $('bar').style.display = 'none'; logDiag('No se pudo preparar el modelo' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + modelErr); } });
   return ready = p;

@@ -34,9 +34,10 @@ A partir del 8/12/2026, Ignacio definió que:
 | **P6** | Retiro definitivo de `notasvoz-gamma-audio` (`purgeLegacyAudioDb`), `#audioBox` y `lamejs` (`A7`/`A8`/`A14`) | Fase 2 | Antigravity | **Unido a `main`** (#86) |
 | **Modularización + CSP** | `index.html` + `css/app.css` + `js/*.js` sin bundler y CSP sin `'unsafe-inline'` | P6 | Antigravity | **Unido a `main`** (#87) · **Confirmado en Motorola (8/12)** |
 | **Fix paso 5** | Teléfonos con comas/palabras, aviso al copiar sin anonimizar y Deshacer persistente | #87 | Antigravity | **Unido a `main`** (#88, `70f020c`) · Falta re-probar en Motorola |
-| **Higiene `M3`** | Renombrar 27 suites `tests/dictavoz-*`, flujo `dictavoz-ci.yml` y reorganizar documentación | #88 | Antigravity | **En curso** (`chore/renombrar-pruebas-dictavoz`, ver [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md)) |
+| **Higiene `M3`** | Renombrar 27 suites `tests/dictavoz-*`, flujo `dictavoz-ci.yml` y reorganizar documentación | #88 | Antigravity | **Unido a `main`** (#89, `bdfc6bc`) |
 | **T (web)** | Migrar texto de `localStorage` a IndexedDB en el navegador | Capa | — | **Reorientado a app móvil (`M1`)** — no se programa en web salvo cambio de decisión |
-| **App Móvil (Fases 1–4)** | Offline Whisper (`U10`), Capacitor Android, almacenamiento propio amplio y huella nativa (`BiometricPrompt` + Keystore) | Fix paso 5, `M3` | Sin dueño | **Próximo foco estratégico** ([HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md)) |
+| **App Móvil · Fase 1 (`U10`)** | Empaquetar Whisper (`@huggingface/transformers@3.8.1`) + ONNX WASM en `vendor/transformers/` con SHA-256 y retirar `cdn.jsdelivr.net` de la CSP | #89 | Antigravity | **En curso** (`feat/whisper-local-offline`, PR 1 de `M4`) |
+| **App Móvil · Fases 2–4 (`M4`)** | PR 2: Capacitor Android + APK en CI (`allowBackup="false"`, Base en APK + Tiny/Small descargables); PR 3: SQLite/archivos detrás de `vault.records` + copias; PR 4: huella nativa (`BiometricPrompt` + Keystore) y prueba física integral | Fase 1 | Antigravity / rev. ChatGPT | **Plan aprobado (`M4`)** ([HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md)) |
 | **AO** | Anonimización con original recuperable cifrado (`D1`, `D3`, `D9`, `U8`) | App Móvil (Fase 2) y `Q2` | Sin dueño | **Pendiente** (después de definir `Q2` y contar con almacenamiento amplio en la app) |
 
 ---

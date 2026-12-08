@@ -95,3 +95,6 @@ jobs:
       - name: DictaVoz UI · Reintentar transcripción desde audio guardado (Chrome)
         run: node tests/dictavoz-ui-retranscribir.mjs
         timeout-minutes: 4
+      - name: DictaVoz UI · Whisper empaquetado local sin jsDelivr (Chrome)
+        run: node tests/dictavoz-ui-whisper-local.mjs
+        timeout-minutes: 4
