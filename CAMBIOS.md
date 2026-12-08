@@ -1,3 +1,16 @@
+## 8/12/2026 · Fase 1: privacidad, borrado de cuadernos, K2 y bóveda (Antigravity; rama `fix/fase1-privacidad-datos-boveda`, base `dc61aef`)
+
+- **C1 (consentimiento al subir audio):** `loadAudioFile` y `#loadAudioHint` ahora diferencian guardado cifrado, guardado **sin cifrar** (con aviso explícito cuando la bóveda está apagada) y no guardado, alineando el diálogo con lo que `anSaveFile()` realmente persiste.
+- **C2 (borrar datos locales):** `TEXT_STORAGE_KEYS` incluye `CONV_KEY` (`notasvoz.dictanota.v2`); `#clearLocalTexts` borra cuadernos, notas legadas y borradores, limpia el estado en memoria (`convStore.data = convEmpty()`), fuerza `vault.flush()` si la bóveda está abierta, respeta `convSaving`/`anBusyN`/`vault.readOnly` y actualiza el conteo real en `#localTextInfo`.
+- **C3 (aprendizaje automático sin fuga de nombres/cifras):** `suggest()`/`autoLearn()` conservan el texto original (`prevOrig`/`nextOrig`) y excluyen palabras con mayúsculas o dígitos del contexto; sin contexto seguro en minúscula no se aprenden reglas de una sola palabra no unidas.
+- **C4 (advertencia al exportar desde Cuadernos):** `anonOk(src)` acepta texto explícito y se invoca desde `convCopy()` y `#convTxt` antes de copiar o descargar `.txt`.
+- **C5 (top layer sobre pantalla de bloqueo):** `vaultShowLock()` cierra cualquier `<dialog open>` antes de mostrar `#vaultLock`.
+- **A4 (K2 post-reemplazo):** al aceptar generar un nuevo código tras recargar, la app navega a `Ajustes → Protección` antes de accionar `vaultNewCode` para que el formulario sea visible.
+- **A5 y A6 (guardado y grabación):** `convSave()` bloquea `#text` (`readOnly = true`) desde el inicio en `try/finally` antes de verificar audio y mantiene `convSaving` activo hasta finalizar; `#rec` verifica `anBusyN > 0`; `anDeleteAudio()` quita el id de `anDamaged` y `vaultAfterUnlock()` limpia `anDamaged`.
+- **A8 (bóveda):** `v.flush()` verifica `v.state === 'open'`; `v.disable()` bloquea si hay registros `frozen` y limpia `frozen`/`damaged`/`leftovers`/`error`; `dek` y verificaciones de huella/recuperación se ponen en cero en `finally`; `vaultLockNow()` y la recuperación de `vaultPrivacyHold` notifican también con `flash()`.
+- **Protección de `main` y limpieza de GitHub:** a pedido de Ignacio se cerraron los 7 PRs viejos (#1, #22, #37, #49, #52, #58, #72), se borraron 52 ramas remotas ya fusionadas y se activó la protección de `main` (`U11`).
+- **Tres niveles:** (a) código, pruebas y docs guardados en rama `fix/fase1-privacidad-datos-boveda`; (b) **207/207 pruebas Node** en verde localmente en Windows, CI completo de GitHub Actions por confirmar en el PR; (c) **no probado en el Motorola**.
+
 ## 8/12/2026 · Orden del proceso, CI y documentación (Antigravity; rama `chore/ordenar-proceso-ci-docs`, base `7542b06`)
 
 - **Sin cambios en `index.html` ni en el comportamiento de la app.** Solo higiene del repositorio, pruebas, CI y documentación.

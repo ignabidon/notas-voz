@@ -1,13 +1,14 @@
 ## 8/12/2026 · Auditoría de código en `main` (`7542b06`) y orden documental
 
 - **Estado de PRs previos mencionados abajo como «sin fusionar»:** los PR #59, #60, #61, #65, #71 (`8ccc08ac`) y #73 (`4211a02`, formulario visible en Copias) **ya están unidos a `main`**. Las secciones fechadas de noviembre se conservan como registro histórico.
-- **Nuevos hallazgos críticos abiertos (Fase 1, pendientes de corrección en código):**
-  - **C1 (consentimiento al subir audio):** `loadAudioFile` decide el texto de confirmación con `anUsable() && saveAudio.checked` y promete *«El archivo no se guarda en DictaVoz»* con bóveda apagada, pero `anSaveFile()` igualmente guarda el archivo sin cifrar en `notasvoz-dictanota-audio` cuando `saveAudio` está activo (activo por defecto desde PR #82).
-  - **C2 (borrado local incompleto):** `#clearLocalTexts` borra solo `notasvoz.gamma.v1`, borrador y deshacer, omitiendo `notasvoz.dictanota.v2` (`CONV_KEY`), donde viven los cuadernos y notas actuales.
-  - **C3 (fuga en aprendizaje automático):** `suggest()`/`autoLearn()` filtra mayúsculas y números en palabras modificadas, pero no en las palabras de contexto (`prev`/`next`), pudiendo guardar nombres propios o números en el diccionario.
-  - **C4 (exportación sin advertencia):** `convCopy()` y `#convTxt` en Cuadernos no pasan por `anonOk()`.
-  - **C5 (top layer sobre pantalla de bloqueo):** `#correctionDialog` y `#convMoveDialog` (`<dialog>`) pueden quedar visibles encima de `#vaultLock` si se dispara `vaultHoldPrivate()` con un diálogo abierto.
-- **No usar datos reales de pacientes** hasta corregir C1–C5 y completar la validación en el Motorola.
+- **Hallazgos críticos de la auditoría del 8/12/2026 (Fase 1, corregidos en `fix/fase1-privacidad-datos-boveda` · `[código + prueba técnica]`, sin probar en el Motorola):**
+  - **C1 (consentimiento al subir audio):** `loadAudioFile` y `#loadAudioHint` ahora distinguen con claridad guardado cifrado, guardado **sin cifrar** (con advertencia explícita) y no guardado.
+  - **C2 (borrado local completo):** `TEXT_STORAGE_KEYS` incluye `CONV_KEY` (`notasvoz.dictanota.v2`); `#clearLocalTexts` borra cuadernos, notas y borradores, limpia el estado en memoria y respeta `convSaving`/`anBusyN`/`vault.readOnly`.
+  - **C3 (aprendizaje automático):** `suggest()`/`autoLearn()` comprueban las palabras originales (`prevOrig`/`nextOrig`) y nunca incluyen palabras con mayúsculas ni cifras como contexto del diccionario.
+  - **C4 (advertencia al exportar en Cuadernos):** `convCopy()` y `#convTxt` llaman a `anonOk(texto)` antes de copiar o descargar `.txt`.
+  - **C5 (top layer sobre pantalla de bloqueo):** `vaultShowLock()` cierra cualquier `<dialog open>` antes de mostrar `#vaultLock`.
+  - **Además en Fase 1:** K2 abre `Ajustes → Protección` antes de `vaultNewCode.click()` (A4), `convSave()` bloquea `#text` durante todo el guardado y no suelta `convSaving` antes de tiempo (A5), `#rec` espera a `anBusyN === 0` y `anDamaged` se limpia al borrar/desbloquear (A6), `v.disable()` protege registros `frozen` y limpia estado, `v.flush()` verifica `v.state === 'open'`, `vaultLockNow()` notifica también con `flash` y se completa la puesta a cero de `dek` en `finally` (A8).
+- **No usar datos reales de pacientes** hasta unir las correcciones de Fase 1/Fase 2 y completar la validación en el Motorola.
 
 ## 21/11/2026 · Copia cifrada verificada en Motorola y corrección de interfaz (unida en PR #73)
 
@@ -167,10 +168,10 @@ Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]
 | 1 | Notas, tabla de personas, borrador, deshacer y audio se guardan **sin cifrar** en el navegador; los TXT descargados tampoco están protegidos. Quien use el celular desbloqueado puede leerlos. | Alta si se usan datos reales | **MITIGADO EN PARTE (16/11/2026, sin validar en el Motorola).** Protección cifrada opcional para todo el texto (ver `DISENO-CIFRADO.md`) y, desde E2, para los audios nuevos guardados con su nota. Siguen abiertos: audios guardados **sin la protección** o antes de E2 (base vieja, sin cifrar), archivos descargados, y la prueba física de la huella. Hasta validarla en el teléfono: no usar datos reales. |
 | 2 | Librerías de internet sin verificación: motor Whisper (jsDelivr) y librería MP3. Si jsDelivr fuera vulnerado, ese código podría leer las notas. | Media | **MITIGADO EN PARTE.** MP3 con huella. Whisper: versión fija y la CSP limita orígenes, pero no hay huella posible con `import()`. Riesgo residual: aceptado hasta decidir si se aloja una copia propia (más pesada y con mantenimiento). |
 | 3 | Sin política de seguridad del navegador. | Media | **HECHO** (CSP en `<meta>`), pendiente de prueba en el Motorola. Limitación: permite scripts en línea (`'unsafe-inline'`) porque la aplicación tiene tres scripts embebidos; mejora futura: huellas o nonce. Un `<meta>` no puede impedir que otro sitio incruste la página (`frame-ancestors`); GitHub Pages no permite cabeceras propias. |
-| 4 | La rama `main` no está protegida: se puede publicar aunque las pruebas fallen. | Baja/Media | **ABIERTO. Decisión del usuario** (configuración de GitHub: exigir que pasen las pruebas antes de unir). Ninguna IA debe cambiarla sin pedido. |
+| 4 | La rama `main` no está protegida: se puede publicar aunque las pruebas fallen. | Baja/Media | **HECHO (8/12/2026).** Protección activada en GitHub a pedido de Ignacio (`U11`): exige PR, `prueba-estatica` en verde, `enforce_admins`, sin force push ni borrado. |
 | 5 | Todas las páginas bajo `ignabidon.github.io` comparten el almacenamiento del navegador. Hoy solo existe esta; si se publicara otra, podría leer las notas. | Baja hoy | **VIGILAR.** No publicar otra página en esa cuenta sin aislar (dominio propio) o sin revisar este punto. |
 | 6 | El flujo de GitHub Actions usa `actions/checkout@v4` y `setup-node@v4` por etiqueta, no por huella; permisos ya limitados a lectura. | Baja | Abierto, menor. |
-| 7 | Auditoría 8/12/2026: **C1** (`loadAudioFile` promete no guardar y guarda sin cifrar sin bóveda), **C2** (`#clearLocalTexts` omite `CONV_KEY`), **C3** (`autoLearn` puede guardar nombres/cifras en palabras de contexto), **C4** (`convCopy`/`#convTxt` saltean `anonOk()`), **C5** (`<dialog>` sobre `#vaultLock`). | Alta | **ABIERTO (Fase 1).** Bloqueante para uso con datos reales. |
+| 7 | Auditoría 8/12/2026: **C1** (`loadAudioFile` promete no guardar y guarda sin cifrar sin bóveda), **C2** (`#clearLocalTexts` omite `CONV_KEY`), **C3** (`autoLearn` puede guardar nombres/cifras en palabras de contexto), **C4** (`convCopy`/`#convTxt` saltean `anonOk()`), **C5** (`<dialog>` sobre `#vaultLock`). | Alta | **CORREGIDO EN CÓDIGO + PRUEBA TÉCNICA (8/12/2026, Fase 1).** Falta prueba física en el Motorola. |
 
 ## Orígenes permitidos (CSP)
 
@@ -206,13 +207,13 @@ Todo lo demás está en `default-src 'none'` (sin objetos, sin marcos, sin formu
 - [ ] Probar en Firefox.
 - [ ] Revisar permisos del micrófono y audios dañados o muy grandes (comportamiento ante errores).
 - [ ] Revisar las otras ramas y el historial por datos sensibles o claves.
-- [ ] Decisión del usuario sobre proteger `main` (punto 4) y sobre alojar copia propia del motor (punto 2).
+- [x] Proteger `main` en GitHub (punto 4, `U11`, activado el 8/12/2026). Pendiente decisión del usuario sobre alojar copia propia del motor (punto 2).
 - [x] Decisión del usuario sobre el cifrado (punto 1): **toda la app**, huella + contraseña + código de recuperación, autobloqueo de 15 minutos y audios en una segunda etapa (16/11/2026). Implementado en `seguridad-02-cifrado-2026-11-16`.
 - [ ] Probar la protección cifrada en Brave del Motorola con datos ficticios: activar, anotar el código, registrar la huella, recargar, desbloquear con huella y con contraseña, autobloqueo con la pantalla apagada y tiempo de desbloqueo. **Confirmación del usuario necesaria.**
 - [x] Cifrar los audios guardados (segunda etapa): **hecho en E2 para los audios nuevos por nota** (16/11/2026, sin probar en el Motorola). El audio suelto viejo no se migra (D7).
 - [x] Copia cifrada exportable, **crear y verificar** (K1, 17/11/2026; prueba técnica, sin probar en el Motorola).
-- [x] Copia cifrada: **restaurar** (K2, instalación vacía #61 y reemplazo #65; experimental en `main`, **sin probar en el Motorola**). Pendiente corregir el formulario oculto tras recargar al ofrecer nuevo código de recuperación (`vaultNewCode`).
-- [ ] Corregir hallazgos críticos C1–C5 de la auditoría del 8/12/2026 (punto 7).
+- [x] Copia cifrada: **restaurar** (K2, instalación vacía #61 y reemplazo #65; experimental en `main`, **sin probar en el Motorola**). Formulario de nuevo código tras recargar corregido en Fase 1 (A4).
+- [x] Corregir hallazgos críticos C1–C5 de la auditoría del 8/12/2026 (punto 7; `[código + prueba técnica]`, sin probar en el Motorola).
 - [ ] Evaluar CSP más estricta (huellas/nonce en lugar de `'unsafe-inline'`) cuando el código se estabilice.
 - [ ] Agregar fecha y resultado a este archivo cuando se complete cada punto.
 

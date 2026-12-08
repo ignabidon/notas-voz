@@ -378,7 +378,7 @@ test('Delta 06a: jamás se borra automáticamente al iniciar o guardar notas', (
   const calls = html.match(/removeLocalTextKeys\(/g) || [];
   assert.equal(calls.length, 2, 'la utilidad debe ser definida y usada solo en la acción explícita');
   assert.match(html, /\$\('clearLocalTexts'\)\.onclick/);
-  assert.match(html, /const TEXT_STORAGE_KEYS = \[KEY, DRAFT, UNDO\]/);
+  assert.match(html, /const TEXT_STORAGE_KEYS = \[KEY, CONV_KEY, DRAFT, UNDO\]/);
 });
 
 
@@ -1093,8 +1093,13 @@ test('Aprendizaje: aprende errores de transcripción parecidos y nada más', () 
   // una frase partida que se une en una palabra: regla sin contexto
   assert.deepEqual(autoLearn('Hablamos de la contra transferencia hoy.', 'Hablamos de la contratransferencia hoy.', []),
     [{a: 'contra transferencia', b: 'contratransferencia'}]);
-  // error de ortografía: regla con la palabra anterior como contexto (no cambia el resto del texto)
-  assert.deepEqual(autoLearn('Sentía tenes ganas.', 'Sentía tenés ganas.', []), [{a: 'sentía tenes', b: 'sentía tenés'}]);
+  // error de ortografía: usa palabra segura en minúscula como contexto (nunca mayúsculas ni cifras)
+  assert.deepEqual(autoLearn('hoy sentía tenes ganas.', 'hoy sentía tenés ganas.', []), [{a: 'sentía tenes', b: 'sentía tenés'}]);
+  assert.deepEqual(autoLearn('Sentía tenes ganas.', 'Sentía tenés ganas.', []), [{a: 'tenes ganas', b: 'tenés ganas'}]);
+  // privacidad (C3): nombres propios y cifras jamás entran al diccionario como contexto
+  assert.deepEqual(autoLearn('Hablé con Juan tenes ganas.', 'Hablé con Juan tenés ganas.', []), [{a: 'tenes ganas', b: 'tenés ganas'}]);
+  assert.deepEqual(autoLearn('Teléfono 1155551234 tenes ganas.', 'Teléfono 1155551234 tenés ganas.', []), [{a: 'tenes ganas', b: 'tenés ganas'}]);
+  assert.deepEqual(autoLearn('Juan tenes.', 'Juan tenés.', []), []);
   // no aprende: cambio de contenido, palabras cortas, nombres con mayúscula, cifras, agregados y borrados
   assert.deepEqual(autoLearn('Dijo que estaba cansado.', 'Mencionó que estaba cansado.', []), []);
   assert.deepEqual(autoLearn('Llegó con el niño.', 'Llegó con la niña.', []), []);
@@ -1178,7 +1183,9 @@ test('Audio cargado: se transcribe y solo se guarda cifrado (E2), con límites c
   assert.match(html, /transcribeBlob\(\(\) => withDeadline\(audioGetBlob\(m\)/);
   const loader = html.match(/\$\('loadAudioFile'\)\.addEventListener\('change'[\s\S]*?\n\}\);/)[0];
   assert.doesNotMatch(loader, /audioPut|audioClear|IndexedDB|localStorage|anPut|anSave/, 'el cargador no guarda nada por su cuenta');
-  assert.match(loader, /const guarda = anUsable\(\) && \$\('saveAudio'\)\.checked;/, 'el aviso dice si se guarda o no');
+  assert.match(loader, /const guardaCifrado = anUsable\(\) && \$\('saveAudio'\)\.checked;/, 'el aviso distingue guardado cifrado');
+  assert.match(loader, /const guardaClaro = !guardaCifrado && anAudioReady\(\) && \$\('saveAudio'\)\.checked;/, 'el aviso distingue guardado sin cifrar');
+  assert.match(loader, /sin cifrar/, 'advierte expresamente si se guarda sin cifrar');
   assert.match(html, /if \(imported\) anSaveFile\(blob, ms\);/, 'solo se guarda a través del bloque cifrado');
   assert.match(html, /const LOAD_MAX_SEC = 90 \* 60;/);
   assert.doesNotMatch(html, /LOAD_MAX_BYTES|200 MB/, 'el tope viejo de 200 MB ya no aparece');
@@ -2310,4 +2317,83 @@ test('Revisión estética y de marketing 22/11: marca, encabezado, Dictar y hone
   assert.doesNotMatch(html, /screen-overline">(CUADERNOS|PRIVACIDAD|PERSONALIZACIÓN)/, 'G5: un título por pantalla');
   const empty = html.match(/function convEmptyState\(\)\{[\s\S]*?\n\}/)[0], av = html.match(/function convAvatar\([\s\S]*?\n\}/)[0];
   for (const f of [empty, av]) assert.doesNotMatch(f, /innerHTML|insertAdjacentHTML|outerHTML/);
+});
+
+/* ---- Fase 1 · Auditoría 8/12/2026 (C1–C5, A4, A5, A6, A8) ---- */
+test('Fase 1 (C2): borrar textos locales también elimina los cuadernos (CONV_KEY) y preserva diccionario, personas y configuración', () => {
+  const fnMatch = html.match(/function removeLocalTextKeys\(store, keys\) \{[\s\S]*?\n\}/);
+  assert.ok(fnMatch);
+  const store = new Map([
+    ['notasvoz.gamma.v1', '[]'],
+    ['notasvoz.dictanota.v2', '{"v":2,"conversations":[{"id":"c1"}],"entries":[{"id":"e1"}]}'],
+    ['notasvoz.gamma.draft.v1', 'borrador'],
+    ['notasvoz.gamma.undo.v1', 'deshacer'],
+    ['notasvoz.gamma.dict.v1', 'a => b'],
+    ['notasvoz.gamma.people.v1', '[]'],
+    ['notasvoz.gamma.cfg.v1', '{}']
+  ]);
+  const api = {removeItem: k => store.delete(k)};
+  const ok = new Function('store', 'keys', fnMatch[0] + ';return removeLocalTextKeys(store, keys);')(
+    api, ['notasvoz.gamma.v1', 'notasvoz.dictanota.v2', 'notasvoz.gamma.draft.v1', 'notasvoz.gamma.undo.v1']
+  );
+  assert.equal(ok, true);
+  assert.equal(store.has('notasvoz.dictanota.v2'), false, 'los cuadernos deben borrarse');
+  assert.equal(store.has('notasvoz.gamma.v1'), false);
+  assert.equal(store.has('notasvoz.gamma.draft.v1'), false);
+  assert.equal(store.has('notasvoz.gamma.undo.v1'), false);
+  assert.equal(store.has('notasvoz.gamma.dict.v1'), true);
+  assert.equal(store.has('notasvoz.gamma.people.v1'), true);
+  assert.equal(store.has('notasvoz.gamma.cfg.v1'), true);
+  const m = html.match(/\$\('clearLocalTexts'\)\.onclick = \(\) => \{([\s\S]*?)\n\};/);
+  assert.match(m[1], /convStore\.data = convEmpty\(\)/);
+  assert.match(m[1], /renderConv\(\)/);
+});
+
+test('Fase 1 (C4, C5, A4, A5, A6): anonOk en Cuadernos, cierre de <dialog> al bloquear, K2 visible y guardas de grabación/guardado', () => {
+  // C4: copiar y descargar TXT desde Cuadernos revisan anonOk sobre el texto real
+  const copyFn = html.match(/async function convCopy\(text\)\{[\s\S]*?\n\}/)[0];
+  assert.match(copyFn, /if \(!anonOk\(text\)\) return;/);
+  const txtFn = html.match(/\$\('convTxt'\)\.onclick = \(\) => \{[\s\S]*?\n\};/)[0];
+  assert.match(txtFn, /if \(!anonOk\(body\)\) return;/);
+  assert.match(html, /function anonOk\(src\)\{/);
+  // C5: vaultShowLock cierra cualquier <dialog open> para que no quede sobre #vaultLock
+  const showLock = html.match(/function vaultShowLock\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(showLock, /querySelectorAll\('dialog\[open\]'\)/);
+  // A4: oferta de código nuevo tras K2 navega a Ajustes -> Protección antes de abrir el formulario
+  const offer = html.match(/vaultWhenReady\(\(\) => \{\n  let offer = null;[\s\S]*?\n\}\);/)[0];
+  assert.match(offer, /chooseDeltaView\('ajustes'\)/);
+  assert.match(offer, /ajShow\('proteccion', false\)/);
+  // A5: convSave bloquea #text antes de verificar el audio y no apaga convSaving antes de terminar
+  const saveFn = html.match(/async function convSave\(\)\{([\s\S]*?)\n\}\nfunction convInit/)[1];
+  assert.ok(saveFn.indexOf("$('text').readOnly = true;") > 0 && saveFn.indexOf("$('text').readOnly = true;") < saveFn.indexOf('anVerifyLinkedAudio('));
+  assert.doesNotMatch(saveFn, /convSaving = false/);
+  // A6: #rec exige anBusyN === 0 y anDamaged se limpia al borrar/desbloquear
+  const recFn = html.match(/\$\('rec'\)\.onclick = async \(\) => \{[\s\S]*?\n\};/)[0];
+  assert.match(recFn, /if \(anBusyN > 0\)/);
+  assert.match(html, /anDamaged\.delete\(id\)/);
+  assert.match(html, /anDamaged\.clear\(\)/);
+});
+
+test('Fase 1 (A8): v.disable no borra registros congelados, limpia estado y v.flush ignora llamadas con bóveda cerrada', async () => {
+  const {createVault} = vaultFns();
+  const st = memStorage(datosFicticios());
+  const v = createVault(st, conCandado());
+  const {dek} = await v.enable('frase de prueba larga'); dek.fill(0);
+  v.frozen.add('notasvoz.gamma.v1');
+  await assert.rejects(v.disable('frase de prueba larga'), /dañados/);
+  assert.equal(v.state, 'open', 'sigue activa para no perder registros congelados');
+  v.frozen.clear();
+  v.damaged = ['ejemplo']; v.leftovers = ['ejemplo']; v.setError('aviso previo');
+  await v.disable('frase de prueba larga');
+  assert.equal(v.state, 'off');
+  assert.equal(v.frozen.size, 0);
+  assert.deepEqual(v.damaged, []);
+  assert.deepEqual(v.leftovers, []);
+  assert.equal(v.error, '');
+  // v.flush con bóveda cerrada no lanza error aunque hubiera pendientes
+  v.pending.add('notasvoz.gamma.v1');
+  await assert.doesNotReject(() => v.flush());
+  // vaultLockNow avisa también con flash para que el candado superior no quede mudo
+  const lockFn = html.match(/async function vaultLockNow\(auto = false\)\{[\s\S]*?\n\}/)[0];
+  assert.match(lockFn, /flash\(msg\)/);
 });

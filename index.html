@@ -1177,7 +1177,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <p class="hint" id="audioShortcut">Mis grabaciones</p>
       <button type="button" id="loadAudioBtn">Cargar un audio para transcribir</button>
       <input type="file" id="loadAudioFile" accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.amr,.webm" hidden>
-      <p class="hint" id="loadAudioHint">Se transcribe en este celular. Con «Conservar audio» y la protección activados, el archivo se guarda cifrado con su nota; si no, <b>no se guarda</b>. Máximo 30 MB y 15 minutos por archivo. Los audios largos tardan más que su duración.</p>
+      <p class="hint" id="loadAudioHint">Se transcribe en este celular. Con «Conservar audio» activado, el archivo se guarda unido a su nota (cifrado si la protección está activada; sin cifrar si está apagada); si no, <b>no se guarda</b>. Máximo 30 MB y 15 minutos por archivo. Los audios largos tardan más que su duración.</p>
     </div>
     <div class="record-save-audio" id="recordDownloadCard" hidden>
 
@@ -2002,7 +2002,7 @@ function createVault(storage, opts){
   v.saved = k => !v.pending.has(k) && !v.frozen.has(k);
   v.flush = () => {
     v.queue = v.queue.then(async () => {
-      if (v.readOnly) return;
+      if (v.readOnly || v.state !== 'open' || !v.key || !v.header) return;
       const keys = [...v.pending]; v.pending.clear();
       for (const k of keys) {
         if (v.frozen.has(k)) { v.setError('Hay datos cifrados dañados que no se pueden reemplazar sin espacio libre; los cambios de esa parte no se guardan.'); continue; }
@@ -2074,51 +2074,66 @@ function createVault(storage, opts){
     // Otra pestaña pudo activarla mientras esta seguía sin protección: nunca reemplazar su cabecera (perdería sus datos y audios).
     if (storage.getItem(VAULT_HEADER) !== null) throw new Error('La protección ya se activó en otra pestaña. Recargá esta página.');
     const {header, dek, recovery} = await vaultCreate(password);
-    const key = await vaultImportDataKey(dek), audioKey = await vaultDeriveAudioKey(dek, header.id);
-    const cache = new Map(), records = new Map();
-    for (const [k, name] of Object.entries(VAULT_KEYS)) {
-      const plain = storage.getItem(k);
-      if (plain === null) continue;
-      const rec = await vaultSealRecord(key, header.id, name, plain);
-      if (await vaultOpenRecord(key, header.id, name, rec) !== plain) throw new Error('La verificación del cifrado falló; no se cambió nada.');
-      cache.set(k, plain); records.set(name, rec);
-    }
     try {
-      for (const [name, rec] of records) v.records.set(name, rec);
-      storage.setItem(VAULT_HEADER, JSON.stringify(header));
-      for (const [name, rec] of records) if (v.records.get(name) !== rec) throw new Error('relectura distinta');
+      const key = await vaultImportDataKey(dek), audioKey = await vaultDeriveAudioKey(dek, header.id);
+      const cache = new Map(), records = new Map();
+      for (const [k, name] of Object.entries(VAULT_KEYS)) {
+        const plain = storage.getItem(k);
+        if (plain === null) continue;
+        const rec = await vaultSealRecord(key, header.id, name, plain);
+        if (await vaultOpenRecord(key, header.id, name, rec) !== plain) throw new Error('La verificación del cifrado falló; no se cambió nada.');
+        cache.set(k, plain); records.set(name, rec);
+      }
+      try {
+        for (const [name, rec] of records) v.records.set(name, rec);
+        storage.setItem(VAULT_HEADER, JSON.stringify(header));
+        for (const [name, rec] of records) if (v.records.get(name) !== rec) throw new Error('relectura distinta');
+      } catch (e) {
+        for (const name of records.keys()) try { v.records.remove(name); } catch (e2) {}
+        try { storage.removeItem(VAULT_HEADER); } catch (e2) {}
+        throw new Error('No hay espacio para guardar la copia cifrada; no se cambió nada.');
+      }
+      for (const k of cache.keys()) storage.removeItem(k);
+      v.header = header; v.key = key; v.audioKey = audioKey; v.cache = cache; v.state = 'open'; v.leftovers = []; v.damaged = [];
+      return {recovery, dek};
     } catch (e) {
-      for (const name of records.keys()) try { v.records.remove(name); } catch (e2) {}
-      try { storage.removeItem(VAULT_HEADER); } catch (e2) {}
-      throw new Error('No hay espacio para guardar la copia cifrada; no se cambió nada.');
+      dek.fill(0);
+      throw e;
     }
-    for (const k of cache.keys()) storage.removeItem(k);
-    v.header = header; v.key = key; v.audioKey = audioKey; v.cache = cache; v.state = 'open'; v.leftovers = []; v.damaged = [];
-    return {recovery, dek};
   };
   v.checkPassword = password => vaultUnwrapPassword(v.header, password);
   // Copia cifrada (K1): los registros cifrados tal como están guardados, sin descifrarlos ni tocarlos, con v.records.all(). Solo lectura.
   v.changePassword = async (current, next) => {
     assertWritable();
     const dek = await vaultUnwrapPassword(v.header, current);
-    const header = await vaultWithPassword(v.header, dek, next); dek.fill(0);
-    storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+    try {
+      const header = await vaultWithPassword(v.header, dek, next);
+      storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+    } finally { dek.fill(0); }
   };
   v.addBio = async (dek, credId, prfSalt, prfOutput) => {
     assertWritable();
     const header = await vaultWithBio(v.header, dek, credId, prfSalt, prfOutput);
-    if (!(await vaultUnwrapBio(header, prfOutput)).every((x, i) => x === dek[i])) throw new Error('La verificación de la huella falló.');
+    const check = await vaultUnwrapBio(header, prfOutput);
+    const same = check.length === dek.length && check.every((x, i) => x === dek[i]);
+    check.fill(0);
+    if (!same) throw new Error('La verificación de la huella falló.');
     storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
   };
   v.newRecovery = async password => {
     assertWritable();
     const dek = await vaultUnwrapPassword(v.header, password);
-    const recovery = vaultNewRecoveryCode(), salt = vaultRandom(16);
-    const kek = await vaultKekFromSecret(vaultEnc.encode(vaultNormalizeRecovery(recovery)), salt, 'dictanota recuperacion v1');
-    const header = {...v.header, rec: {kdf: 'HKDF-SHA256', salt: vb64(salt), box: await vaultSeal(kek, dek, vaultAad(v.header.id, 'clave-recuperacion'))}};
-    if (!(await vaultUnwrapRecovery(header, recovery)).every((x, i) => x === dek[i])) throw new Error('La verificación del código nuevo falló; se conserva el anterior.');
-    dek.fill(0); storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
-    return recovery;
+    try {
+      const recovery = vaultNewRecoveryCode(), salt = vaultRandom(16);
+      const kek = await vaultKekFromSecret(vaultEnc.encode(vaultNormalizeRecovery(recovery)), salt, 'dictanota recuperacion v1');
+      const header = {...v.header, rec: {kdf: 'HKDF-SHA256', salt: vb64(salt), box: await vaultSeal(kek, dek, vaultAad(v.header.id, 'clave-recuperacion'))}};
+      const check = await vaultUnwrapRecovery(header, recovery);
+      const same = check.length === dek.length && check.every((x, i) => x === dek[i]);
+      check.fill(0);
+      if (!same) throw new Error('La verificación del código nuevo falló; se conserva el anterior.');
+      storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+      return recovery;
+    } finally { dek.fill(0); }
   };
   v.removeBio = () => { assertWritable(); const header = {...v.header, bio: null}; storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header; };
   /* Quitar la protección borra la cabecera, y con ella la única forma de abrir los audios cifrados por nota.
@@ -2130,6 +2145,7 @@ function createVault(storage, opts){
     (await vaultUnwrapPassword(v.header, password)).fill(0);
     await v.flush();
     if (v.pending.size) throw new Error('Hay cambios sin guardar; no se quitó la protección.');
+    if (v.frozen.size) throw new Error('Hay datos cifrados dañados sin respaldar; no se quitó la protección para no borrarlos.');
     // Si una escritura o la relectura falla (por ejemplo, almacenamiento lleno), se deshace lo ya escrito en claro
     // antes de avisar: la protección sigue activa y no queda texto clínico legible (revisión externa, 17/11).
     const previous = new Map();
@@ -2143,6 +2159,7 @@ function createVault(storage, opts){
     v.records.clear();
     storage.removeItem(VAULT_HEADER);
     v.state = 'off'; v.header = null; v.key = null; v.audioKey = null; v.cache = new Map();
+    v.frozen = new Set(); v.damaged = []; v.leftovers = []; v.setError('');
   };
   return v;
 }
@@ -2172,6 +2189,8 @@ function vaultFriendly(e){
 }
 function vaultSetInert(on){ document.querySelectorAll('body > *:not(#vaultLock):not(script)').forEach(el => { el.inert = on; }); }
 function vaultShowLock(){
+  // Cerrar diálogos nativos (<dialog>) que viven en el top layer y podrían quedar por encima de la pantalla de bloqueo.
+  document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
   const box = vaultEl('vaultLock'); box.hidden = false; vaultSetInert(true);
   vaultEl('vaultLockTitle').textContent = vaultPrivacyHold ? 'DictaVoz está oculta' : 'DictaVoz está bloqueada';
   const broken = vault.state === 'broken';
@@ -2203,6 +2222,7 @@ function vaultTakeTabLock(){
 }
 async function vaultAfterUnlock(){
   await vaultTakeTabLock();
+  if (typeof anDamaged !== 'undefined') anDamaged.clear();
   vaultEl('vaultLock').hidden = true; vaultSetInert(false);
   vaultEl('vaultLockPass').value = ''; vaultEl('vaultRecCode').value = ''; vaultEl('vaultRecNew').value = ''; vaultEl('vaultRecNew2').value = '';
   vaultLastActivity = Date.now();
@@ -2220,26 +2240,27 @@ function vaultHoldPrivate(){
   vaultEl('vaultLockMsg').textContent = 'No se pudo guardar el borrador. Se ocultó la pantalla por privacidad, pero la bóveda sigue abierta en memoria para no perderlo. Ingresá la contraseña para recuperarlo, liberá espacio y guardá antes de cerrar.';
 }
 async function vaultLockNow(auto = false){
+  const notify = msg => { vaultPanelMsg(msg); if (msg && typeof flash === 'function') flash(msg); };
   if (vault.state !== 'open') return false;
-  if (vaultBusy()) { vaultPanelMsg('No se bloquea mientras grabás o transcribís.'); return false; }
+  if (vaultBusy()) { notify('No se bloquea mientras grabás o transcribís.'); return false; }
   e3Stop();
   // No descartar el texto visible si el borrador todavía no llegó a disco.
   let draftReady = false;
   try { draftReady = await vaultBeforeLock(); } catch (e) {}
   if (!draftReady) {
     if (auto) vaultHoldPrivate();
-    else vaultPanelMsg('No se bloqueó: el borrador no pudo guardarse. Liberá espacio o cerrá la otra pestaña y volvé a intentar.');
+    else notify('No se bloqueó: el borrador no pudo guardarse. Liberá espacio o cerrá la otra pestaña y volvé a intentar.');
     return false;
   }
   try { await vault.flush(); }
   catch (e) {
     if (auto) vaultHoldPrivate();
-    else vaultPanelMsg('No se pudo completar el guardado cifrado. No se bloqueó para no perder el borrador.');
+    else notify('No se pudo completar el guardado cifrado. No se bloqueó para no perder el borrador.');
     return false;
   }
   if (vault.pending.size) {
     if (auto) vaultHoldPrivate();
-    else vaultPanelMsg('No se pudo guardar todo cifrado; no se bloqueó para no perder texto.');
+    else notify('No se pudo guardar todo cifrado; no se bloqueó para no perder texto.');
     return false;
   }
   vault.state = 'locked'; vault.cache = new Map(); vault.key = null; vault.audioKey = null;
@@ -2350,7 +2371,8 @@ function vaultInitUI(){
         const dek = await vault.checkPassword(vaultEl('vaultLockPass').value); dek.fill(0);
         vaultPrivacyHold = false; vaultEl('vaultLock').hidden = true; vaultSetInert(false);
         vaultEl('vaultLockPass').value = ''; vaultLastActivity = Date.now();
-        vaultPanelMsg('La pantalla estaba oculta porque el borrador no pudo guardarse. Liberá espacio y volvé a intentar antes de salir.');
+        const holdMsg = 'La pantalla estaba oculta porque el borrador no pudo guardarse. Liberá espacio y volvé a intentar antes de salir.';
+        vaultPanelMsg(holdMsg); if (typeof flash === 'function') flash(holdMsg);
       } else { await vault.unlockPassword(vaultEl('vaultLockPass').value); await vaultAfterUnlock(); }
     }
     catch (e) { vaultEl('vaultLockMsg').textContent = vaultFriendly(e); vaultEl('vaultLockPass').select(); }
@@ -2555,26 +2577,26 @@ function suggest(base, edited, known) {
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
     L[i * W + j] = al[i] === bl[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
   const hunks = []; let i = 0, j = 0, rem = [], add = [], pi = -1;
-  const flush = nextWord => {
-    if (rem.length && add.length) hunks.push({rem, add, prev: pi >= 0 ? al[pi] : null, next: nextWord});
+  const flush = (nextWord, nextOrig) => {
+    if (rem.length && add.length) hunks.push({rem, add, prev: pi >= 0 ? al[pi] : null, prevOrig: pi >= 0 ? A[pi] : null, next: nextWord, nextOrig});
     rem = []; add = [];
   };
   while (i < n || j < m) {
-    if (i < n && j < m && al[i] === bl[j]) { flush(al[i]); pi = i; i++; j++; }
+    if (i < n && j < m && al[i] === bl[j]) { flush(al[i], A[i]); pi = i; i++; j++; }
     else if (i < n && (j >= m || L[(i + 1) * W + j] >= L[i * W + j + 1])) rem.push(A[i++]);
     else add.push(B[j++]);
   }
-  flush(null);
-  const seen = new Set(known || []), out = [];
+  flush(null, null);
+  const seen = new Set(known || []), out = [], safeCtx = w => !!w && !/\p{Lu}|\p{N}/u.test(w);
   for (const h of hunks) {
     if (h.rem.length > 3 || h.add.length > 3) continue;
     const bad = h.rem.concat(h.add).some(t => /\p{Lu}|\p{N}/u.test(t));
     if (bad) continue;
-    const ctxP = h.prev ? [h.prev] : [], ctxN = !h.prev && h.next ? [h.next] : [];
+    const ctxP = safeCtx(h.prevOrig) ? [h.prev] : [], ctxN = !ctxP.length && safeCtx(h.nextOrig) ? [h.next] : [];
     const a = ctxP.concat(h.rem.map(t => t.toLowerCase()), ctxN).join(' ');
     const b = ctxP.concat(h.add.map(t => t.toLowerCase()), ctxN).join(' ');
     if (a === b || seen.has(a)) continue;
-    seen.add(a); out.push({a, b, rem: h.rem.map(t => t.toLowerCase()), add: h.add.map(t => t.toLowerCase()), prev: h.prev});
+    seen.add(a); out.push({a, b, rem: h.rem.map(t => t.toLowerCase()), add: h.add.map(t => t.toLowerCase()), prev: ctxP[0] || null, hasCtx: ctxP.length + ctxN.length > 0});
     if (out.length >= 8) break;
   }
   return out;
@@ -2609,6 +2631,7 @@ function autoLearn(base, edited, known) {
     if (!learnable(s.rem, s.add)) continue;
     // Una frase partida que se une en una palabra es un error típico de Whisper: la regla no necesita contexto.
     const joined = s.rem.length > 1 && phon(s.rem.join('')) === phon(s.add.join(''));
+    if (!joined && !s.hasCtx) continue;
     const a = joined ? s.rem.join(' ') : s.a, b = joined ? s.add.join(' ') : s.b;
     if (have.has(a) || have.has(s.rem.join(' '))) continue;
     have.add(a); out.push({a, b});
@@ -3380,6 +3403,7 @@ $('convUndo').onclick = () => {
 };
 async function convCopy(text){
   if (!text.trim()) return flash('No hay texto para copiar.');
+  if (!anonOk(text)) return;
   try { await navigator.clipboard.writeText(text); flash('Copiado (' + nWords(text) + ' palabras).'); }
   catch (e) { flash('No se pudo copiar. Abrí la nota con «Editar» y copiá desde el editor.'); }
 }
@@ -3498,8 +3522,10 @@ $('convRename').onclick = () => {
 $('convCopyAll').onclick = () => { if (convStore.data && convOpenId) convCopy(convCopyText(convStore.data, convOpenId)); };
 $('convTxt').onclick = () => {
   if (!convStore.data || !convOpenId) return;
+  const body = convCopyText(convStore.data, convOpenId);
+  if (!anonOk(body)) return;
   const name = (convTitleOf(convOpenId).replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '').trim().replace(/\s+/g, '_') || 'cuaderno') + '.txt';
-  try { download(new File([convCopyText(convStore.data, convOpenId)], name, {type: 'text/plain;charset=utf-8'})); flash('Descarga solicitada. El archivo sale sin cifrar.'); }
+  try { download(new File([body], name, {type: 'text/plain;charset=utf-8'})); flash('Descarga solicitada. El archivo sale sin cifrar.'); }
   catch (e) { flash('No se pudo iniciar la descarga.'); }
 };
 $('convDeleteEmpty').onclick = () => {
@@ -3572,59 +3598,61 @@ async function convSave(){
   if (!pendingOk()) return;
   if (!convStore.data) return flash('No se guardó: los cuadernos no están disponibles. ' + ($('convMsg').textContent || 'Desbloqueá la app y volvé a intentar.'));
   if (vault.readOnly) return flash('No se guardó: DictaVoz está abierta en otra pestaña. El texto sigue en el editor; cerrá la otra pestaña y recargá esta.');
-  const now = Date.now(), editing = convEditingId && convEntry(convEditingId);
-  // Cuántas partes tiene el audio que se va a confirmar. Queda escrito en la nota: así, un borrador viejo que sobreviva a un corte
-  // nunca puede hacer que «Cancelar» recorte partes ya confirmadas.
-  let audioParts = null;
-  if (convAudioId && anAudioReady()) {
-    try { const m = await anGetMeta(await anDb(), convAudioId); audioParts = m && anValidMeta(m) && m.state === 'cerrado' && m.parts >= 1 ? m.parts : null; }
-    catch (e) { return flash('No se guardó: no se pudo comprobar el audio guardado (' + anErrName(e) + '). El texto y su audio siguen en el editor.'); }
-  }
-  // Toda nota con audio (con texto o sin texto) exige integridad completa antes de confirmar el vínculo.
-  if (convAudioId) {
-    if (!anAudioReady() || !audioParts) return flash('No se guardó: todavía no hay un audio por nota confirmado. El texto y el borrador siguen disponibles.');
-    try {
-      const health = await anVerifyLinkedAudio(await anDb(), convAudioId);
-      if (!health.ok) return flash('No se guardó: el audio está incompleto o dañado (' + health.why + '). Se conserva sin modificar para recuperarlo.');
-    } catch (e) { return flash('No se guardó: no se pudo verificar el audio (' + anErrName(e) + '). Se conserva sin modificar.'); }
-  }
-  // Un audio pendiente solo se une a SU nota: nunca a otra que ya tiene audio ni a uno que use otra nota.
-  if (convAudioId && (convAudioInUse(convStore.data, convAudioId, editing ? editing.id : null) || (editing && editing.audioId && editing.audioId !== convAudioId)))
-    return flash('No se guardó: el audio pendiente pertenece a otra nota. El texto sigue en el editor; copialo y cancelá o descartá.');
-  let next, dest, savedAt;
+  $('text').readOnly = true;
   try {
-    if (editing) {
-      next = convEditText(convStore.data, editing.id, text, now); dest = editing.conversationId; savedAt = editing.savedAt;
-      if (convAudioId) next = convSetAudio(next, editing.id, convAudioId, convAudioMs, audioParts);
-    } else {
-      const newName = convDictar && !convDest() ? dictDestName : '';   // el nombre solo vale para un cuaderno nuevo que nació en Dictar
-      const r = convAddEntry(convStore.data, {conversationId: convDest(), kind: convFromAudio ? 'audio' : 'texto', savedAt: now,
-        tzOffsetMin: new Date(now).getTimezoneOffset(), recordedAt: convRecordedAt, text, audioId: convAudioId, durationMs: convAudioMs, audioParts,
-        transcriptionStatus: convFromAudio ? ((dead || failedParts) ? 'error' : text.trim() ? 'listo' : 'pendiente') : 'listo'}, {title: newName});
-      next = r.data; dest = r.conversation.id; savedAt = now;
+    const now = Date.now(), editing = convEditingId && convEntry(convEditingId);
+    // Cuántas partes tiene el audio que se va a confirmar. Queda escrito en la nota: así, un borrador viejo que sobreviva a un corte
+    // nunca puede hacer que «Cancelar» recorte partes ya confirmadas.
+    let audioParts = null;
+    if (convAudioId && anAudioReady()) {
+      try { const m = await anGetMeta(await anDb(), convAudioId); audioParts = m && anValidMeta(m) && m.state === 'cerrado' && m.parts >= 1 ? m.parts : null; }
+      catch (e) { return flash('No se guardó: no se pudo comprobar el audio guardado (' + anErrName(e) + '). El texto y su audio siguen en el editor.'); }
     }
-  } catch (e) { return flash('No se guardó: ' + e.message); }
-  const before = convStore.data;
-  let prevRaw = null; try { prevRaw = vaultStore.getItem(CONV_KEY); } catch (e) {}
-  const w = convStore.save(next);
-  if (!w.ok) return flash('No se guardó: ' + w.error + ' El texto sigue en el editor.');
-  // Recién se da por guardado cuando llegó cifrado al almacenamiento (2.5, paso 4). Mientras, el editor no cambia.
-  if (vault.state === 'open') {
-    convSaving = true; $('text').readOnly = true;
-    let ok = false;
-    try { await vault.flush(); ok = vault.saved(CONV_KEY); } finally { convSaving = false; $('text').readOnly = false; }
-    if (!ok) {
-      convStore.revert(before, prevRaw); renderConv();
-      return flash('No se guardó: no hay espacio para guardar cifrado. El texto' + (convAudioId ? ' y su audio siguen' : ' sigue') + ' en el editor; liberá espacio y tocá Guardar de nuevo.');
+    // Toda nota con audio (con texto o sin texto) exige integridad completa antes de confirmar el vínculo.
+    if (convAudioId) {
+      if (!anAudioReady() || !audioParts) return flash('No se guardó: todavía no hay un audio por nota confirmado. El texto y el borrador siguen disponibles.');
+      try {
+        const health = await anVerifyLinkedAudio(await anDb(), convAudioId);
+        if (!health.ok) return flash('No se guardó: el audio está incompleto o dañado (' + health.why + '). Se conserva sin modificar para recuperarlo.');
+      } catch (e) { return flash('No se guardó: no se pudo verificar el audio (' + anErrName(e) + '). Se conserva sin modificar.'); }
     }
-  }
-  if ($('learnAuto').checked) learnFromEdits();
-  else { showSuggestions(suggest(baseline, text, D.rules.map(r => r.a.toLowerCase()))); baseline = text; }
-  convComposeNew = false; convOpenId = dest; dictDestName = ''; $('dictName').value = ''; convClearComposer();
-  const draftCleared = await saveDraft();
-  const when = convStamp(savedAt), where = convTitleOf(dest);
-  const msg = editing ? 'Cambios guardados. La fecha no cambió.' : (where === when ? 'Guardado como cuaderno nuevo · ' + when : 'Guardado en «' + where + '» · ' + when);
-  flash(msg + (draftCleared ? '' : ' Atención: no se pudo confirmar la limpieza del borrador; podría reaparecer al abrir. La nota sí quedó guardada.'));
+    // Un audio pendiente solo se une a SU nota: nunca a otra que ya tiene audio ni a uno que use otra nota.
+    if (convAudioId && (convAudioInUse(convStore.data, convAudioId, editing ? editing.id : null) || (editing && editing.audioId && editing.audioId !== convAudioId)))
+      return flash('No se guardó: el audio pendiente pertenece a otra nota. El texto sigue en el editor; copialo y cancelá o descartá.');
+    let next, dest, savedAt;
+    try {
+      if (editing) {
+        next = convEditText(convStore.data, editing.id, text, now); dest = editing.conversationId; savedAt = editing.savedAt;
+        if (convAudioId) next = convSetAudio(next, editing.id, convAudioId, convAudioMs, audioParts);
+      } else {
+        const newName = convDictar && !convDest() ? dictDestName : '';   // el nombre solo vale para un cuaderno nuevo que nació en Dictar
+        const r = convAddEntry(convStore.data, {conversationId: convDest(), kind: convFromAudio ? 'audio' : 'texto', savedAt: now,
+          tzOffsetMin: new Date(now).getTimezoneOffset(), recordedAt: convRecordedAt, text, audioId: convAudioId, durationMs: convAudioMs, audioParts,
+          transcriptionStatus: convFromAudio ? ((dead || failedParts) ? 'error' : text.trim() ? 'listo' : 'pendiente') : 'listo'}, {title: newName});
+        next = r.data; dest = r.conversation.id; savedAt = now;
+      }
+    } catch (e) { return flash('No se guardó: ' + e.message); }
+    const before = convStore.data;
+    let prevRaw = null; try { prevRaw = vaultStore.getItem(CONV_KEY); } catch (e) {}
+    const w = convStore.save(next);
+    if (!w.ok) return flash('No se guardó: ' + w.error + ' El texto sigue en el editor.');
+    // Recién se da por guardado cuando llegó cifrado al almacenamiento (2.5, paso 4). Mientras, el editor no cambia.
+    if (vault.state === 'open') {
+      let ok = false;
+      await vault.flush(); ok = vault.saved(CONV_KEY);
+      if (!ok) {
+        convStore.revert(before, prevRaw); renderConv();
+        return flash('No se guardó: no hay espacio para guardar cifrado. El texto' + (convAudioId ? ' y su audio siguen' : ' sigue') + ' en el editor; liberá espacio y tocá Guardar de nuevo.');
+      }
+    }
+    if ($('learnAuto').checked) learnFromEdits();
+    else { showSuggestions(suggest(baseline, text, D.rules.map(r => r.a.toLowerCase()))); baseline = text; }
+    convComposeNew = false; convOpenId = dest; dictDestName = ''; $('dictName').value = ''; convClearComposer();
+    const draftCleared = await saveDraft();
+    const when = convStamp(savedAt), where = convTitleOf(dest);
+    const msg = editing ? 'Cambios guardados. La fecha no cambió.' : (where === when ? 'Guardado como cuaderno nuevo · ' + when : 'Guardado en «' + where + '» · ' + when);
+    flash(msg + (draftCleared ? '' : ' Atención: no se pudo confirmar la limpieza del borrador; podría reaparecer al abrir. La nota sí quedó guardada.'));
+  } finally { $('text').readOnly = false; }
 }
 function convInit(){
   const r = convStore.load();
@@ -3954,8 +3982,8 @@ function scanLeft(text){
   (text.match(/\b\d{2}\.?\d{3}\.?\d{3}\b/g) || []).forEach(x => res.push(x));
   return [...new Set(res)];
 }
-function anonOk(){
-  const t = $('text').value;
+function anonOk(src){
+  const t = src === undefined ? $('text').value : String(src);
   if (!t.trim() || t === ackTxt) return true;
   const left = scanLeft(t); if (!left.length) return true;
   if (confirm('Ojo: el texto parece tener datos que podrían identificar a alguien (' + left.slice(0, 6).join(', ') + '). ¿Seguir igual? Podés cancelar y usar «Anonimizar».')) { ackTxt = t; return true; }
@@ -6030,7 +6058,7 @@ async function anSaveFile(f, ms){
 /* Borrar el audio de una nota borrada o descartada. Si no se puede, queda «sin nota»: nunca se pierde nada más. */
 async function anDeleteAudio(id){
   if (typeof id !== 'string' || !id) return false;
-  try { if (!(await anLockOk())) return false; await anDelete(await anDb(), id); return true; }
+  try { if (!(await anLockOk())) return false; await anDelete(await anDb(), id); anDamaged.delete(id); return true; }
   catch (e) { logDiag('Audio cifrado: no se pudo borrar (' + anErrName(e) + ')'); return false; }
 }
 /* Cancelar una edición: el audio de la nota vuelve a tener solo las partes que tenía antes de editar. */
@@ -7324,7 +7352,11 @@ if (localStorage.getItem(K2R_JOURNAL) !== null) {
 }
 vaultWhenReady(() => {
   let offer = null; try { offer = sessionStorage.getItem(K2R_OFFER); sessionStorage.removeItem(K2R_OFFER); } catch (e) {}
-  if (offer && vault.state === 'open' && confirm('La copia se restauró. Su código de recuperación puede haberse compartido o guardado en otro lado. ¿Querés generar uno nuevo ahora? (el anterior dejará de servir)')) vaultEl('vaultNewCode').click();
+  if (offer && vault.state === 'open' && confirm('La copia se restauró. Su código de recuperación puede haberse compartido o guardado en otro lado. ¿Querés generar uno nuevo ahora? (el anterior dejará de servir)')) {
+    chooseDeltaView('ajustes');
+    if (window.ajShow) window.ajShow('proteccion', false);
+    vaultEl('vaultNewCode').click();
+  }
 });
 
 /*K2-UI-END*/
@@ -7738,8 +7770,14 @@ $('loadAudioFile').addEventListener('change', () => {
   if (audioBusy()) return flash('Esperá a que termine lo que se está haciendo.');
   if (f.size > IMPORT_MAX_BYTES) return flash('Ese archivo supera 30 MB. Cortalo en partes.');
   if (f.type && !/^(audio|video)\//.test(f.type)) return flash('Ese archivo no parece un audio. Elegí un archivo de sonido (MP3, M4A, WAV, OGG…).');
-  const guarda = anUsable() && $('saveAudio').checked;
-  if (!confirm('¿Transcribir «' + f.name + '» (' + mb(f.size) + ')? ' + (guarda ? 'El archivo se guarda cifrado en DictaVoz, unido a la nota.' : 'El archivo no se guarda en DictaVoz.') + ' Guardá antes las correcciones del editor: el texto actual se reemplaza si «Empezar de cero al grabar» está activado.')) return;
+  const guardaCifrado = anUsable() && $('saveAudio').checked;
+  const guardaClaro = !guardaCifrado && anAudioReady() && $('saveAudio').checked;
+  const avisoGuardado = guardaCifrado
+    ? 'El archivo se guarda cifrado en DictaVoz, unido a la nota.'
+    : guardaClaro
+      ? 'El archivo se guarda sin cifrar en DictaVoz, unido a la nota (activá la protección en Ajustes para cifrarlo).'
+      : 'El archivo no se guarda en DictaVoz.';
+  if (!confirm('¿Transcribir «' + f.name + '» (' + mb(f.size) + ')? ' + avisoGuardado + ' Guardá antes las correcciones del editor: el texto actual se reemplaza si «Empezar de cero al grabar» está activado.')) return;
   // El usuario inició la carga en Ajustes: la transcripción y sus errores siguen en Dictar.
   if(document.body.dataset.view==='ajustes')document.querySelector('[data-delta-view="grabacion"]').click();
   transcribeBlob(() => f, null, 'el audio cargado', true);
@@ -7776,6 +7814,7 @@ $('rec').onclick = async () => {
     if (k2ReplaceMark()) {setStatus('Terminá la restauración antes de comenzar una grabación.');return;}
     if (!window.isSecureContext || !navigator.mediaDevices) { setStatus('El navegador no deja usar el micrófono con la página abierta de esta forma (' + location.protocol + '). Abrila desde una dirección que empiece con https.'); return; }
     if (feeding || busy || outstanding > 0) { setStatus('Todavía se está transcribiendo: esperá a que termine para grabar de nuevo.'); return; }
+    if (anBusyN > 0) { setStatus('Esperá unos segundos: se está terminando de guardar el audio anterior.'); return; }
     if (convSaving) { setStatus('Esperá a que termine de guardarse la nota.'); return; }
     if (copiaBusyN > 0) { setStatus('Esperá a que termine la copia cifrada.'); return; }
     recEng = eng(); $('rec').disabled = true; audioOk = false;
@@ -8024,7 +8063,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => { void saveDraft(); });
 
 /* Borrado optativo y limitado a copias de texto; no se eliminan audios ni diccionarios. */
-const TEXT_STORAGE_KEYS = [KEY, DRAFT, UNDO];
+const TEXT_STORAGE_KEYS = [KEY, CONV_KEY, DRAFT, UNDO];
 function removeLocalTextKeys(store, keys) {
   try { for (const k of keys) store.removeItem(k); return true; }
   catch (e) { return false; }
@@ -8032,18 +8071,25 @@ function removeLocalTextKeys(store, keys) {
 function refreshLocalTextInfo() {
   let draft = false, undo = false;
   try { draft = vaultStore.getItem(DRAFT) !== null; undo = vaultStore.getItem(UNDO) !== null; } catch (e) {}
-  $('localTextInfo').textContent = notes.length + ' nota(s) guardada(s) · ' + (draft ? 'borrador almacenado' : 'sin borrador almacenado') + ' · ' + (undo ? 'copia para deshacer almacenada' : 'sin copia para deshacer');
+  const nConv = convStore.data ? convStore.data.entries.length : 0;
+  const total = nConv || notes.length;
+  $('localTextInfo').textContent = total + ' nota(s) guardada(s) · ' + (draft ? 'borrador almacenado' : 'sin borrador almacenado') + ' · ' + (undo ? 'copia para deshacer almacenada' : 'sin copia para deshacer');
 }
 $('localPrivacy').addEventListener('toggle', () => { if ($('localPrivacy').open) refreshLocalTextInfo(); });
 $('clearLocalTexts').onclick = () => {
   if (recording || busy || outstanding > 0 || feeding) { flash('Primero detené y terminá de transcribir antes de borrar los textos locales.'); return; }
-  if (!confirm('¿Eliminar las notas y borradores de Brave, incluido el texto visible y la opción de deshacer? No se puede revertir. Las descargas y los audios no se borrarán.')) return;
-  if (!removeLocalTextKeys(vaultStore, TEXT_STORAGE_KEYS)) { flash('No se pudieron eliminar todos los textos locales. Revisá la configuración de Brave.'); return; }
+  if (convSaving || anBusyN > 0) { flash('Esperá a que termine el guardado actual antes de borrar los textos locales.'); return; }
+  if (vault.readOnly) { flash('No se borraron los textos: DictaVoz está abierta en otra pestaña.'); return; }
+  if (!confirm('¿Eliminar los cuadernos, notas y borradores de este navegador, incluido el texto visible y la opción de deshacer? No se puede revertir. Las descargas y los audios no se borrarán.')) return;
+  if (!removeLocalTextKeys(vaultStore, TEXT_STORAGE_KEYS)) { flash('No se pudieron eliminar todos los textos locales. Revisá la configuración del navegador.'); return; }
   notes = []; cur = null; tags = []; baseline = ''; clearBackup = null;
+  convStore.data = convEmpty(); convOpenId = null; convComposeNew = false; convEditingId = null;
+  convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++; convResetPending();
   $('title').value = ''; $('text').value = ''; $('undoClear').style.display = 'none';
-  renderChips(); renderList(); resetEdit(); resetLive();
+  renderChips(); renderList(); renderConv(); resetEdit(); resetLive();
   lastDraft = snap(); updWC(); refreshLocalTextInfo();
-  flash('Se borraron las notas y los borradores locales. No se borraron descargas, audios ni configuraciones.');
+  if (vault.state === 'open') void vault.flush();
+  flash('Se borraron los cuadernos, las notas y los borradores locales. No se borraron descargas, audios ni configuraciones.');
 };
 
 let lastWC = null;

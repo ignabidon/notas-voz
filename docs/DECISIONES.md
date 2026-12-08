@@ -45,7 +45,7 @@ Una línea con ID nuevo, fecha, la frase de Ignacio lo más literal posible y la
 | U8 | Anonimización: el original se guarda junto a la versión anonimizada y se recupera fácil (mantener apretada la burbuja); al exportar se elige cada vez | 16/11 | PR #37 (sin unir) | Pendiente (AO) |
 | U9 | Autoría visible solo en Ajustes: «Psicólogo Ignacio Lasarte · creador de la aplicación». Sin nombres de IA en la interfaz | 16/11 | PR #37 (sin unir) | Hecho (aparece en Ajustes; verificado en `index.html` el 24/11) |
 | U10 | Motor Whisper y lamejs dentro del repositorio (sacar jsDelivr de la CSP). Modelos dentro o descargados una vez: **sin decidir** | 16/11 | PR #37 (sin unir) | Pendiente |
-| U11 | Proteger `main` en GitHub. Lo activa Ignacio | 16/11 | chat | **Pendiente: `main` sigue sin protección (verificado 17/11)** |
+| U11 | Proteger `main` en GitHub. Lo activa Ignacio | 16/11 | chat | **Hecho (8/12/2026, a pedido de Ignacio):** exige PR, `prueba-estatica` en verde, `enforce_admins`, sin force push ni borrado |
 | U12 | Elegir cuaderno y nombre desde Dictar (por defecto, uno nuevo con fecha y hora) | 17/11 | PR #49 y #52 (sin unir) | Hecho (#67) |
 | U13 | Revisar la transcripción como borrador dentro del cuaderno y confirmar a mano; conservar borradores al volver a la app | 17/11 | PR #52 (sin unir) | Hecho (#59) |
 | U14 | Si Whisper falla y «Conservar audio» estaba activado: mostrar el audio en el cuaderno y permitir «guardar solo audio», reintentar y escribir a mano. Si estaba desactivado: no guardar el audio | 17/11 | PR #52 (sin unir) | Hecho (#59 «guardar solo audio»; #80 «Transcribir audio» para reintentar). Falta probarlo en el Motorola con Whisper real |
