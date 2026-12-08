@@ -48,7 +48,7 @@ try {
   };
   // Todo lo guardado, para comparar antes y después: localStorage completo y la base de audios por nota (fichas y huella de cada fragmento).
   const foto = () => run(`(async () => {
-    // U16: crear una copia anota su fecha (lastBackupAt) en la configuración existente (si no había, la crea). Es lo único que cambia: acá se deja afuera y lo prueba ajustes-browser.mjs.
+    // U16: crear una copia anota su fecha (lastBackupAt) en la configuración existente (si no había, la crea). Es lo único que cambia: acá se deja afuera y lo prueba dictavoz-ui-ajustes.mjs.
     const out = {ls: Object.entries(localStorage).filter(([k]) => k !== CKEY).sort(), bases: (await indexedDB.databases()).map(d => d.name + ':' + d.version).sort(), audio: null};
     if (out.bases.some(n => n.startsWith('notasvoz-dictanota-audio'))) {
       const db = await anDb(), leer = (s, m) => new Promise(res => { const r = db.transaction(s).objectStore(s)[m](); r.onsuccess = () => res(r.result); });

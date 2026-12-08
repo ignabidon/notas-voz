@@ -1,59 +1,65 @@
 # DictaVoz · Índice de documentos (qué es cada uno y cuál manda)
 
-> **Para qué sirve:** que cada documento tenga **un solo rol** y que dos IA que lean el mismo conjunto no reciban órdenes distintas. Lo mantiene quien cambie la estructura de la documentación. Creado el 17/11/2026 (Claude, solo documentación).
+> **Para qué sirve:** que cada documento tenga **un solo rol** y que cualquier persona o IA que lea el proyecto reciba exactamente la misma información, sin contradicciones ni nombres mezclados.  
+> **Última actualización:** 8/12/2026 (reorganización documental integral bajo el nombre **DictaVoz** e incorporación de la hoja de ruta móvil).
 
-## 1. Qué manda sobre qué (de mayor a menor)
+---
 
-1. **El código de `main`** (`/index.html` y `tests/`). Si un documento dice otra cosa, el documento está desactualizado.
-2. **`docs/DECISIONES.md`**: lo que Ignacio decidió. Ninguna IA decide por él; si algo no está acá, es una pregunta, no una decisión.
-3. **`AGENTS.md`** y **`SEGURIDAD.md`**: reglas permanentes para editar el código. Las reglas de seguridad no se saltan por un acuerdo de forma de trabajo.
-4. **`docs/PLAN-ALMACENAMIENTO-CIFRADO.md`**: el tablero (qué paso toca, quién lo tiene, en qué estado).
-5. **`CONTINUAR-AQUI.md`**: el estado de hoy, en una página.
-6. **Diseños, auditorías y propuestas** (el porqué): explican, **no autorizan nada**.
-7. **Histórico**: solo para entender cómo se llegó acá.
+## 1. Jerarquía de autoridad (de mayor a menor)
 
-## 2. Los documentos, uno por uno
+1. **El código en `main`** del repositorio (`index.html`, `css/app.css`, `js/*.js` y `tests/`). Si un documento contradice al código, el documento está desactualizado.
+2. **[DECISIONES.md](DECISIONES.md):** registro único de lo que Ignacio decidió. Si algo no está acá, es una pregunta abierta, no una decisión.
+3. **[../AGENTS.md](../AGENTS.md)** y **[../SEGURIDAD.md](../SEGURIDAD.md):** reglas permanentes de desarrollo y seguridad. Las reglas de seguridad nunca se saltean por acuerdos de flujo de trabajo.
+4. **[HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md)** y **[PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md):** dirección estratégica a mediano plazo (app personal Android) y tablero de pasos técnicos.
+5. **[../CONTINUAR-AQUI.md](../CONTINUAR-AQUI.md):** estado vigente de hoy en una sola página.
+6. **Diseños y especificaciones** ([../DISENO-CIFRADO.md](../DISENO-CIFRADO.md), [DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md](DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md), [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md)): explican el *cómo* y el *porqué*; no autorizan cambios destructivos por sí solos.
+7. **Histórico** ([../CAMBIOS.md](../CAMBIOS.md) y snapshots en `docs/historial/` del repositorio): trazabilidad cronológica; no se reescribe.
 
-| Documento | Rol (una sola cosa) | Estado | Quién lo toca y cuándo |
+---
+
+## 2. Mapa de documentos esenciales (14 archivos)
+
+| Documento | Rol único | Estado | Cuándo se actualiza |
 |---|---|---|---|
-| `CONTINUAR-AQUI.md` | Estado de hoy en una página: qué hay en `main`, qué PR están abiertos y de quién, qué hay que resolver | **Vigente** | Cada IA, **al terminar un paso**: lo **reescribe** (no apila carteles) y manda lo viejo a `docs/historial/` |
-| `docs/DECISIONES.md` | Registro único de decisiones de Ignacio, con fecha, fuente y estado | **Vigente** | Solo cuando Ignacio decide o cambia algo, y con su palabra citada |
-| `docs/PLAN-ALMACENAMIENTO-CIFRADO.md` | Tablero de pasos con dueño y estado | **Vigente** | La IA que toma o termina un paso, en el mismo PR |
-| `docs/PEDIDOS.md` | Pedidos para copiar y pegar, iguales para cualquier IA | **Vigente** | Quien cambie la forma de trabajo |
-| `AGENTS.md` | Reglas permanentes del código (qué preservar, cómo cuidar los datos, cómo probar) | **Vigente** | Solo si cambia una **regla permanente**. No lleva estado ni decisiones |
-| `CLAUDE.md` | Puntero corto para Claude hacia lo de arriba | **Vigente** | Casi nunca |
-| `SEGURIDAD.md` | Reglas y hallazgos de seguridad (CSP, orígenes, huella MP3, pendientes) | **Vigente** | Quien cambie algo de seguridad |
-| `DISENO-CIFRADO.md` | Formato de la bóveda cifrada (del que depende la futura app de Android) | **Vigente** | Solo con versión nueva de formato |
-| `CAMBIOS.md` | Bitácora técnica: qué se hizo, con qué pruebas y qué falta. **Solo se agrega** | **Vigente** | Cada IA, una entrada por entrega, arriba |
-| `README.md` | Qué es la app y cómo se prueba | **Vigente, con textos viejos** (aún dice «Audio / Texto» y «DictaNota» en algunos lugares) | Quien toque la interfaz |
-| `docs/PRUEBA-CORTA-MOTOROLA.md` | Lista corta de lo que **solo** se ve en el celular, para Ignacio | **Vigente** | Quien termine un paso que cambie algo visible |
-| `docs/DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md` | El porqué del almacenamiento cifrado (E, K, T, AO) | **Referencia** | Nadie salvo para corregir errores |
-| `docs/PROPUESTA-ESTETICA-2026-11-16.md` | Propuesta de estética por etapas A–E y N. Su sección 6 se pasó a `DECISIONES.md` | **Referencia** | Nadie (el PR #52 le agrega una sección) |
-| `docs/CORRECCIONES-PR48-2026-11-16.md` | Detalle de las correcciones de la «Clínica editorial» | **Referencia** | Nadie |
-| `docs/REDISENO-CONVERSACIONAL-2026-11-16.md` | Especificación del rediseño en cuadernos y burbujas | **Referencia** (ya implementado en gran parte) | Nadie |
-| `docs/INFORME-CONTINUIDAD-2026-11-16.md` | Informe de la mañana del 16/11 | **Histórico** | Nadie |
-| `docs/TRASPASO-A-CHATGPT-2026-11-16.md` | Traspaso tras la Etapa A | **Histórico** | Nadie |
-| `docs/PRUEBA-MOTOROLA-Y-PENDIENTES-USUARIO-2026-11-16.md` | Prueba larga de 23 pasos y cómo proteger `main` | **Histórico**, salvo su sección 2 (proteger `main`) | Nadie |
-| `docs/PROMPT-SIGUIENTE-IA-2026-11-16.txt`, `docs/PROMPT-CHATGPT-ESTETICA-2026-11-16.txt` | Pedidos viejos. **No usar**: dan órdenes obsoletas | **Histórico** | Nadie. Los pedidos vigentes están en `docs/PEDIDOS.md` |
-| `docs/historial/` | Copias de carteles y estados anteriores | **Histórico** | Solo se agrega |
-| `docs/capturas/` | Capturas de laboratorio (datos inventados) | **Referencia** | Quien haga capturas |
+| [../README.md](../README.md) | Portada del proyecto: qué es DictaVoz, arquitectura modular, pruebas y objetivo móvil | **Vigente** | Al cambiar funciones principales, estructura o comandos de prueba |
+| [../CONTINUAR-AQUI.md](../CONTINUAR-AQUI.md) | Estado de hoy en una página: qué hay en `main`, PRs abiertos, pruebas y próximos pasos | **Vigente** | Al cerrar cada hito (se **reescribe**, no se apilan carteles) |
+| [DECISIONES.md](DECISIONES.md) | Registro único de decisiones de Ignacio (D, U, W, A, M y preguntas Q) | **Vigente** | Solo cuando Ignacio decide o actualiza un criterio |
+| [INDICE.md](INDICE.md) | Mapa documental, jerarquía y tabla de identificadores heredados | **Vigente** | Cuando cambia la estructura de documentos |
+| [../AGENTS.md](../AGENTS.md) | Reglas permanentes para editar el código y preservar comportamiento | **Vigente** | Solo si cambia una regla permanente |
+| [../SEGURIDAD.md](../SEGURIDAD.md) | Reglas de seguridad, CSP, orígenes permitidos, hallazgos y pendientes | **Vigente** | Al cambiar algo de seguridad o confirmar pruebas |
+| [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md) | Plan a mediano plazo para llevar DictaVoz a una app Android personal independiente de la web | **Vigente** | Al avanzar cada fase móvil |
+| [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md) | Mapa exacto del renombrado de pruebas y CI bajo `dictavoz-*` | **Vigente (aplicado en `chore/renombrar-pruebas-dictavoz`)** | Solo si cambia la convención de suites |
+| [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md) | Tablero histórico y vigente de etapas técnicas (E1–E3, K1–K2, P1–P6, T diferido a app, AO) | **Vigente** | Al cambiar el estado de un hito |
+| [PEDIDOS.md](PEDIDOS.md) | Plantillas de pedidos listas para copiar y pegar a cualquier IA | **Vigente** | Cuando cambia el foco de trabajo o las reglas |
+| [PRUEBA-CORTA-MOTOROLA.md](PRUEBA-CORTA-MOTOROLA.md) | Guía breve de verificación física en el Motorola G56 5G (solo datos inventados) | **Vigente** | Al cambiar algo visible o confirmar un paso en el teléfono |
+| [../DISENO-CIFRADO.md](../DISENO-CIFRADO.md) | Especificación de la bóveda cifrada AES-GCM y arquitectura de huella para Android | **Vigente** | Solo ante una versión nueva del formato de cifrado |
+| [DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md](DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md) | Especificación técnica original de referencia (Etapa E, copias formato 1, originales) | **Referencia congelada** | No se edita salvo para aclarar equivalencias o corregir errores |
+| [../CAMBIOS.md](../CAMBIOS.md) | Bitácora técnica cronológica (solo se agregan entradas arriba) | **Vigente (histórico)** | Una entrada nueva arriba en cada entrega |
 
-**Documentos que existen solo en PR abiertos (todavía no están en `main`):** `docs/AUDITORIA-ALMACENAMIENTO-DEFINITIVO-2026-11-17.md` (#58), `docs/VISION-EXPERIENCIA-DICTAVOZ.md` (#52), `docs/ENTREGA2-…`, `docs/K2-…` (#59 a #61), `GUIA-DEL-PROPIETARIO.md` y `docs/FEEDBACK-MOTOROLA-2026-11-16.md` (#49). Mientras no se unan, valen como **propuesta o trabajo en curso**, no como regla.
+> **Otros archivos que viven solo en el repositorio de código (`ignabidon/notas-voz`):** el código de la app (`index.html`, `css/app.css`, `js/*.js`), las suites en `tests/`, el flujo `.github/workflows/`, `CLAUDE.md` y los snapshots archivados en `docs/historial/` y `docs/capturas/`.
 
-## 3. Reglas para que no se superpongan las instrucciones
+---
 
-1. **Cada dato vive en un solo lugar.** Estado → `CONTINUAR-AQUI.md`. Decisiones → `DECISIONES.md`. Reglas del código → `AGENTS.md`. Pasos y dueños → el tablero. Si necesitás mencionarlo en otro lado, **enlazá, no copies**.
-2. **No se apilan carteles de «estado actual».** Quien actualiza reescribe y archiva lo viejo en `docs/historial/`.
-3. **Una decisión nueva de Ignacio** se anota en `DECISIONES.md` con su fecha y la fuente; los demás documentos solo la enlazan por su número (D1, W2, A1…).
-4. **Un documento histórico no se edita** para corregirlo: se agrega arriba un aviso de «histórico» y se enlaza al vigente.
-5. **Un PR de otra IA no se toca.** Si hace falta un cambio, se pide a Ignacio que lo coordine y se anota en el tablero.
-6. **Al terminar un paso, siempre estas cuatro cosas, en el mismo PR:** entrada en `CAMBIOS.md` · fila del tablero · reescritura de `CONTINUAR-AQUI.md` · `DECISIONES.md` solo si hubo una decisión nueva.
-7. **Nombre:** la app se llama **DictaVoz** (antes DictaNota). Las claves internas, el repositorio y la extensión `.dictanota` **no cambian**. En documentos viejos «DictaNota» es la misma app.
-8. **Vocabulario:** nota = cada texto; **cuaderno** = conjunto de notas (antes «hoja»). Los ids internos y funciones `conv…` conservan el nombre viejo.
+## 3. Reglas de orden documental
 
-## 4. Pendientes de orden que no se hicieron en esta entrega (a propósito)
+1. **Cada dato vive en un solo lugar.** Estado → `CONTINUAR-AQUI.md`. Decisiones → `DECISIONES.md`. Reglas del código → `AGENTS.md`. Seguridad → `SEGURIDAD.md`. Si necesitás citarlo en otro lado, **enlazá, no copies**.
+2. **No apilar carteles de estado.** Al cerrar un paso, se reescribe `CONTINUAR-AQUI.md` y se agrega una sola entrada arriba en `CAMBIOS.md`.
+3. **Las decisiones no se borran.** Si Ignacio cambia una decisión, la vieja pasa a «Reemplazada / Reorientada por X» y se suma la nueva con fecha y fuente.
+4. **Cierre estándar de cada entrega (en el mismo PR):** entrada en `CAMBIOS.md` · actualización del tablero correspondiente · reescritura de `CONTINUAR-AQUI.md` · actualización de `DECISIONES.md` solo si Ignacio tomó una nueva decisión.
+5. **Vocabulario oficial de producto:** la aplicación se llama **DictaVoz**; **nota** = cada texto escrito o transcripto; **cuaderno** = conjunto de notas con nombre editable; las 4 pantallas son **Dictar · Cuadernos · Anonimizar · Ajustes**.
 
-- **Mover o renombrar documentos históricos:** se dejaron en su lugar porque el PR #52 edita `PROPUESTA-ESTETICA` y casi todos los demás documentos se enlazan entre sí. Se marcan, no se mueven.
-- **`AGENTS.md`** todavía mezcla reglas permanentes con secciones fechadas del 15/11 (Firefox, dictado del navegador, ergonomía). Conviene separarlas en una segunda vuelta, con el código a la vista, para no perder ninguna regla.
-- **`README.md`** tiene textos de la interfaz vieja.
-- **Ramas:** el repositorio tiene unas 63 ramas. Borrar solo a pedido de Ignacio; conservar `archivo-antes-de-delta-2026-11-15` y `respaldo-delta-07-antes-de-delta-08`.
+---
+
+## 4. Anexo: identificadores heredados congelados (compatibilidad web)
+
+Para evitar repetir esta aclaración en cada documento, se concentra acá todo lo que **mantiene su nombre técnico histórico en la versión web** (decisión **M2**), sin que eso cambie el nombre oficial **DictaVoz**:
+
+| Elemento | Valor técnico congelado en la web | Por qué no se renombra en la web |
+|---|---|---|
+| Repositorio y URL publicada | `ignabidon/notas-voz` · `https://ignabidon.github.io/notas-voz/` | Evita romper el origen de GitHub Pages y enlaces existentes. |
+| Claves de `localStorage` | `notasvoz.gamma.*`, `notasvoz.dictanota.v2`, `notasvoz.boveda.v1`, `notasvoz.boveda.v1.r.*`, `notasvoz.k2.*` | Compatibilidad con la bóveda y las suites existentes. |
+| Base IndexedDB de audios | `notasvoz-dictanota-audio` | Almacenamiento vigente de audios por nota (la antigua `notasvoz-gamma-audio` ya fue retirada en P6). |
+| AAD criptográfico y firma de copia | `dictanota\|v1\|…`, cabecera `DICTANOTA-COPIA\n`, extensión `.dictanota` | Garantiza que los formatos 1 y 2 ya publicados y sus vectores fijos sigan verificando sin cambios. |
+| Nombres de archivos en `tests/` y CI | `tests/dictavoz-*.test.mjs`, `tests/dictavoz-ui-*.mjs`, `.github/workflows/dictavoz-ci.yml` | **Ya renombrados a `dictavoz-*`** (decisión **M3**, ver [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md)). |
+
+> En la futura **app personal Android** (ver [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md)), el almacenamiento propio podrá nacer limpio bajo el nombre **DictaVoz**, conservando capacidad de importar copias `.dictanota` solo si hiciera falta.

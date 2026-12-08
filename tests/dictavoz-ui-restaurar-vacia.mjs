@@ -53,7 +53,7 @@ try{
     '})()'));
   assert.equal(rejected.wrong,'Clave');
   assert.ok(rejected.cut);
-  // La copia formato 2 con audio sin cifrar ya no se rechaza: se restaura cifrada (A11); lo prueba k2-reemplazo-browser.mjs.
+  // La copia formato 2 con audio sin cifrar ya no se rechaza: se restaura cifrada (A11); lo prueba dictavoz-ui-restaurar-reemplazo.mjs.
   assert.match(rejected.occupied,/contiene datos/);
   assert.equal(rejected.empty,true);
   assert.equal(rejected.audios,0);

@@ -1,0 +1,97 @@
+name: DictaVoz · Verificación CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba-estatica:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: DictaVoz · Pruebas unitarias núcleo y seguridad (Node)
+        run: node --test tests/dictavoz-core.test.mjs
+      - name: DictaVoz · Borradores confirmados y notas solo audio (Node)
+        run: node --test tests/dictavoz-borradores-audio.test.mjs
+      - name: DictaVoz · Restauración y reemplazo K2 (Node)
+        run: node --test tests/dictavoz-restauracion.test.mjs
+      - name: DictaVoz · Integridad de audios en claro y copias v2 (Node)
+        run: node --test tests/dictavoz-audio-integridad.test.mjs
+      - name: DictaVoz · Capa única de registros cifrados (Node)
+        run: node --test tests/dictavoz-registros.test.mjs
+      - name: DictaVoz UI · General (Chrome, estados simulados)
+        run: node tests/dictavoz-ui-general.mjs
+        timeout-minutes: 3
+      - name: DictaVoz UI · Protección cifrada y huella simulada (Chrome)
+        run: node tests/dictavoz-ui-cifrado.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Audio por nota base (Chrome, datos ficticios)
+        run: node tests/dictavoz-ui-audio-nota.mjs
+        timeout-minutes: 3
+      - name: DictaVoz UI · Audio cifrado por nota (Chrome, datos ficticios)
+        run: node tests/dictavoz-ui-audio-cifrado.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Audio cifrado y candado entre pestañas (Chrome)
+        run: node tests/dictavoz-ui-audio-candado.mjs
+        timeout-minutes: 5
+      - name: DictaVoz UI · Integridad de audio, borrador viejo y candado (Chrome)
+        run: node tests/dictavoz-ui-audio-integridad.mjs
+        timeout-minutes: 6
+      - name: DictaVoz UI · Copias cifradas crear y verificar (Chrome)
+        run: node tests/dictavoz-ui-copias.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Cuadernos y mensajes (Chrome)
+        run: node tests/dictavoz-ui-cuadernos.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Lectura y edición móvil (Chrome)
+        run: node tests/dictavoz-ui-editor.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Reproductor compacto y almacenamiento (Chrome)
+        run: node tests/dictavoz-ui-reproductor.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Audio sin protección y respaldo completo (Chrome)
+        run: node tests/dictavoz-ui-audio-claro.mjs
+        timeout-minutes: 5
+      - name: DictaVoz UI · Biblioteca unificada y copia formato 2 (Chrome)
+        run: node tests/dictavoz-ui-biblioteca-copia-v2.mjs
+        timeout-minutes: 5
+      - name: DictaVoz UI · Restaurar copia en instalación vacía (Chrome)
+        run: node tests/dictavoz-ui-restaurar-vacia.mjs
+        timeout-minutes: 6
+      - name: DictaVoz UI · Candado universal, cuota y cortes en restauración (Chrome)
+        run: node tests/dictavoz-ui-restaurar-candado.mjs
+        timeout-minutes: 6
+      - name: DictaVoz UI · Restauración con reemplazo y respaldo previo (Chrome)
+        run: node tests/dictavoz-ui-restaurar-reemplazo.mjs
+        timeout-minutes: 10
+      - name: DictaVoz UI · Elegir cuaderno y nombre desde Dictar (Chrome)
+        run: node tests/dictavoz-ui-dictar-destino.mjs
+        timeout-minutes: 6
+      - name: DictaVoz UI · Subpantallas de Ajustes (Chrome)
+        run: node tests/dictavoz-ui-ajustes.mjs
+        timeout-minutes: 8
+      - name: DictaVoz UI · Apariencia clara/nocturna y contrastes (Chrome)
+        run: node tests/dictavoz-ui-apariencia.mjs
+        timeout-minutes: 8
+      - name: DictaVoz UI · Dictar simplificado claro y nocturno (Chrome)
+        run: node tests/dictavoz-ui-dictar-simple.mjs
+        timeout-minutes: 6
+      - name: DictaVoz UI · Audios claros y copias mezcladas (Chrome)
+        run: node tests/dictavoz-ui-audio-claro-copias.mjs
+        timeout-minutes: 5
+      - name: DictaVoz UI · Capa única de registros cifrados (Chrome)
+        run: node tests/dictavoz-ui-registros.mjs
+        timeout-minutes: 5
+      - name: DictaVoz UI · Reintentar transcripción desde audio guardado (Chrome)
+        run: node tests/dictavoz-ui-retranscribir.mjs
+        timeout-minutes: 4

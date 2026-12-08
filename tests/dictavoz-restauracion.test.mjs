@@ -1,4 +1,4 @@
-// K2 de reemplazo: reglas que se comprueban leyendo el código (el recorrido real está en k2-reemplazo-browser.mjs).
+// K2 de reemplazo: reglas que se comprueban leyendo el código (el recorrido real está en dictavoz-ui-restaurar-reemplazo.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
