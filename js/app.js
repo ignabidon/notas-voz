@@ -3,7 +3,7 @@
    ==================================================================== */
 const $ = id => document.getElementById(id);
 const KEY = 'notasvoz.gamma.v1', DKEY = 'notasvoz.gamma.dict.v1', CKEY = 'notasvoz.gamma.cfg.v1', DRAFT = 'notasvoz.gamma.draft.v1', UNDO = 'notasvoz.gamma.undo.v1';
-let notes = [], cur = null, tags = [], activeTag = null, anonBackup = null, baseline = '', clearBackup = null;
+let notes = [], cur = null, tags = [], activeTag = null, anonBackup = null, lastAnonSaved = null, baseline = '', clearBackup = null;
 function validNotes(value){
   if (!Array.isArray(value)) return [];
   return value.filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.text === 'string')
@@ -28,13 +28,23 @@ const nWords = s => (s.match(WORDS) || []).length;
 /* ---------- Notas ---------- */
 function fmt(ts){ return new Date(ts).toLocaleString('es-AR', {dateStyle:'short', timeStyle:'short'}); }
 function refreshAnonPreview(){
+  const txt = $('text').value;
+  // Si se edita una nota guardada cuyo texto original sigue intacto en Cuadernos y el editor ya está anonimizado, recuperar el respaldo para Deshacer.
+  if (!anonBackup && convEditingId && typeof convEntry === 'function') {
+    const saved = convEntry(convEditingId);
+    if (saved && saved.text !== txt && ANON_TAG_RE.test(txt) && !ANON_TAG_RE.test(saved.text)) {
+      anonBackup = {title: $('title').value, text: saved.text, baseline: saved.text};
+      $('undo').disabled = false;
+    }
+  }
   const edit = $('anonEditNote');
   const anchor = $('undo').disabled ? $('anonVoiceNotice') : $('anonActions');
   if (edit.nextElementSibling !== anchor) anchor.before(edit);
-  const box = $('anonPreview'), txt = $('text').value, re = /\[[^\[\]\n]{1,60}\]/g;
+  const box = $('anonPreview'), re = /\[[^\[\]\n]{1,60}\]/g;
   const empty = !txt.trim();
   $('anonChoose').hidden = !empty;
   $('anon').disabled = empty || !!anonBackup;
+  if ($('anonCopy')) $('anonCopy').hidden = $('undo').disabled || empty;
   box.textContent = '';
   let last = 0, m;
   while ((m = re.exec(txt))) {
@@ -45,7 +55,7 @@ function refreshAnonPreview(){
   if (last < txt.length) box.append(document.createTextNode(txt.slice(last)));
 }
 new MutationObserver(() => { if (document.body.dataset.view === 'anonimizar') refreshAnonPreview(); }).observe(document.body, {attributes: true, attributeFilter: ['data-view']});
-function resetEdit(){ anonBackup = null; $('undo').disabled = true; $('anon').disabled = false; $('anonRes').textContent = ''; $('learn').innerHTML = ''; $('susBox').innerHTML = ''; }
+function resetEdit(){ anonBackup = null; ackTxt = null; $('undo').disabled = true; $('anon').disabled = false; if ($('anonCopy')) $('anonCopy').hidden = true; $('anonRes').textContent = ''; $('learn').innerHTML = ''; $('susBox').innerHTML = ''; }
 function renderList(){
   const l = $('list'); l.innerHTML = '';
   const f = $('filt'); f.innerHTML = '';
@@ -335,9 +345,18 @@ $('convUndo').onclick = () => {
 async function convCopy(text){
   if (!text.trim()) return flash('No hay texto para copiar.');
   if (!anonOk(text)) return;
-  try { await navigator.clipboard.writeText(text); flash('Copiado (' + nWords(text) + ' palabras).'); }
-  catch (e) { flash('No se pudo copiar. Abrí la nota con «Editar» y copiá desde el editor.'); }
+  try { await navigator.clipboard.writeText(text); flash('Copiado (' + nWords(text) + ' palabras).'); return; }
+  catch (e) {}
+  // En Android/Brave, confirmar un diálogo puede agotar la activación del portapapeles moderno: respaldo local sin estilos inline.
+  const tmp = document.createElement('textarea');
+  tmp.className = 'sr-copy'; tmp.setAttribute('readonly', ''); tmp.value = text;
+  document.body.append(tmp);
+  let ok = false;
+  try { tmp.select(); tmp.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e2) {}
+  finally { tmp.remove(); }
+  flash(ok ? 'Copiado (' + nWords(text) + ' palabras).' : 'No se pudo copiar. Abrí la nota con «Editar» y copiá desde el editor.');
 }
+if ($('anonCopy')) $('anonCopy').onclick = () => convCopy($('text').value);
 $('convSearch').oninput = renderConv;
 $('convNamePrompt').onclick = () => $('convRename').click();
 $('anonChoose').onclick = () => {
@@ -358,7 +377,11 @@ function convEdit(id){
   if (convEditingId && (convAudioId || $('text').value !== baseline)) return flash('Primero guardá o cancelá la edición de la nota actual. Su audio y sus cambios no pasan a otra nota.');
   convEditorCollapsed = false;
   convCtx++; convAudioId = null; convAudioMs = null; convAudioBase = null;
-  convEditingId = id; cur = null; $('text').value = e.text; baseline = e.text; resetEdit(); resetLive(); updWC(); saveDraft();
+  convEditingId = id; cur = null; $('text').value = e.text; baseline = e.text; resetEdit(); resetLive();
+  if (lastAnonSaved && lastAnonSaved.id === id && e.text === lastAnonSaved.savedText) {
+    anonBackup = {...lastAnonSaved.prev}; $('undo').disabled = false; $('anon').disabled = true;
+  }
+  updWC(); saveDraft(); refreshAnonPreview();
   renderConv(); $('text').focus();
 }
 /* U14 · Reintentar la transcripción de una nota que quedó con audio y sin texto.
@@ -399,6 +422,7 @@ function convDelete(id){
   if (!confirm(own ? '¿Borrar esta nota y su audio? No se puede deshacer.' : '¿Borrar esta nota? No se puede deshacer.')) return;
   let next; try { next = convDeleteEntry(convStore.data, id); } catch (e) { return flash(e.message); }
   if (convEditingId === id) convClearComposer();
+  if (lastAnonSaved && lastAnonSaved.id === id) lastAnonSaved = null;
   // Primero se borra la nota; recién después su audio (si se corta en el medio, queda un audio sin nota, nunca una nota rota).
   if (!convCommit(next, shared ? 'Nota borrada. Su audio lo usa otra nota y se conserva.' : 'Nota borrada.') || !own) return;
   vault.flush().then(() => { if (vault.saved(CONV_KEY) && !convAudioInUse(convStore.data, audioId) && convAudioId !== audioId) anDeleteAudio(audioId); });
@@ -469,7 +493,7 @@ function convClearComposer(){
   convComposeNew = false;
   convEditorCollapsed = false; $('noteTools').open = false;
   cur = null; $('title').value = ''; $('text').value = ''; baseline = ''; tags = []; renderChips();
-  anonBackup = null; $('undo').disabled = true; $('anon').disabled = false; $('anonRes').textContent = ''; $('susBox').innerHTML = '';
+  anonBackup = null; ackTxt = null; $('undo').disabled = true; $('anon').disabled = false; if ($('anonCopy')) $('anonCopy').hidden = true; $('anonRes').textContent = ''; $('susBox').innerHTML = '';
   convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++;
   resetLive(); convResetPending(); updWC(); saveDraft(); renderConv();
 }
@@ -532,6 +556,8 @@ async function convSave(){
   $('text').readOnly = true;
   try {
     const now = Date.now(), editing = convEditingId && convEntry(convEditingId);
+    if (editing && anonBackup && !confirm('Estás por guardar la versión anonimizada sobre esta nota. El texto original se reemplazará (si solo querías copiarla sin cambiar la nota guardada, tocá Cancelar y usá «Copiar texto anonimizado»). ¿Guardar igual?')) return;
+    const savedAnonPrev = editing && anonBackup ? {...anonBackup} : null;
     // Cuántas partes tiene el audio que se va a confirmar. Queda escrito en la nota: así, un borrador viejo que sobreviva a un corte
     // nunca puede hacer que «Cancelar» recorte partes ya confirmadas.
     let audioParts = null;
@@ -579,6 +605,7 @@ async function convSave(){
     if ($('learnAuto').checked) learnFromEdits();
     else { showSuggestions(suggest(baseline, text, D.rules.map(r => r.a.toLowerCase()))); baseline = text; }
     convComposeNew = false; convOpenId = dest; dictDestName = ''; $('dictName').value = ''; convClearComposer();
+    if (savedAnonPrev) lastAnonSaved = {id: editing.id, prev: savedAnonPrev, savedText: text};
     const draftCleared = await saveDraft();
     const when = convStamp(savedAt), where = convTitleOf(dest);
     const msg = editing ? 'Cambios guardados. La fecha no cambió.' : (where === when ? 'Guardado como cuaderno nuevo · ' + when : 'Guardado en «' + where + '» · ' + when);
@@ -686,7 +713,7 @@ function anonymize(){
   const run = s => {
     s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, () => { nOther++; return '[correo]'; });
     s = s.replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, () => { nOther++; return '[fecha]'; });
-    s = s.replace(/\+?\d[\d\s().-]{5,}\d/g, () => { nOther++; return '[número]'; });
+    s = anonMaskNumbers(s, () => { nOther++; });
     hide.forEach(h => { s = s.replace(new RegExp('(?<![\\p{L}\\[])' + reEsc(h) + '(?![\\p{L}])', 'giu'), () => person(h)); });
     s = anonNames(s, S); // tabla de personas + nombres comunes
     s = s.replace(CAP, (m, off, str) => {
@@ -915,35 +942,60 @@ function showSuspects(list){
   const x = document.createElement('button'); x.className = 'chip'; x.textContent = 'Ignorar'; x.onclick = () => box.innerHTML = ''; box.append(x);
 }
 /* Antes de copiar o exportar: avisa si quedan nombres u otros datos que identifican */
+const ANON_TAG_RE = /\[(?:Persona \d+|correo|fecha|número|[^\[\]\n]{1,40} de [^\[\]\n]{1,20}|[A-Z0-9_-]{2,14})\]/;
 function scanLeft(text){
-  const S = buildAnon(new Map(), {n: 0}); anonNames(text, S);
+  const S = buildAnon(new Map(), {n: 0}); S.trackRules = true; anonNames(text, S);
   const res = S.found.slice(), re = /(?<![\p{L}\[])\p{Lu}\p{Ll}+/gu; let m;
   while ((m = re.exec(text))) {
-    if (/(^|[.!?¿¡\n:]\s*)$/.test(text.slice(0, m.index))) continue;
+    const before = text.slice(0, m.index);
+    if (before.lastIndexOf('[') > before.lastIndexOf(']')) continue;
+    if (/(^|[.!?¿¡\n:]\s*)$/.test(before)) continue;
     const w = norm(m[0]); if (S.keep.has(w) || COMMON_START.has(w)) continue;
     res.push(m[0]);
   }
   (text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).forEach(x => res.push(x));
-  (text.match(/\b\d{2}\.?\d{3}\.?\d{3}\b/g) || []).forEach(x => res.push(x));
+  (text.match(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g) || []).forEach(x => res.push(x));
+  anonFindNumbers(text).forEach(x => res.push(x));
   return [...new Set(res)];
 }
 function anonOk(src){
   const t = src === undefined ? $('text').value : String(src);
   if (!t.trim() || t === ackTxt) return true;
-  const left = scanLeft(t); if (!left.length) return true;
-  if (confirm('Ojo: el texto parece tener datos que podrían identificar a alguien (' + left.slice(0, 6).join(', ') + '). ¿Seguir igual? Podés cancelar y usar «Anonimizar».')) { ackTxt = t; return true; }
-  return false;
+  const left = scanLeft(t);
+  if (left.length) {
+    if (confirm('Ojo: el texto parece tener datos que podrían identificar a alguien (' + left.slice(0, 6).join(', ') + '). ¿Seguir igual? Podés cancelar y usar «Anonimizar».')) { ackTxt = t; return true; }
+    return false;
+  }
+  if (!ANON_TAG_RE.test(t) && !anonBackup) {
+    if (confirm('Esta nota no parece estar anonimizada. ¿Seguir igual? Podés cancelar y usar «Anonimizar».')) { ackTxt = t; return true; }
+    return false;
+  }
+  return true;
 }
 $('undo').onclick = () => {
   if (!anonBackup) return;
-  $('title').value = anonBackup.title;
-  $('text').value = anonBackup.text;
-  baseline = anonBackup.baseline;
+  const prev = anonBackup;
+  $('title').value = prev.title;
+  $('text').value = prev.text;
+  baseline = prev.baseline;
   anonBackup = null;
   $('undo').disabled = true;
   $('anon').disabled = false;
+  if ($('anonCopy')) $('anonCopy').hidden = true;
   $('susBox').innerHTML = '';
-  $('anonRes').textContent = 'Se recuperó la versión original. Podés volver a anonimizarla si querés.';
+  let revertedSaved = false;
+  if (lastAnonSaved && convEditingId === lastAnonSaved.id && convStore.data && !vault.readOnly) {
+    try {
+      const next = convEditText(convStore.data, convEditingId, prev.text, Date.now());
+      if (convStore.save(next).ok) {
+        if (vault.state === 'open') void vault.flush();
+        lastAnonSaved = null; revertedSaved = true; renderConv();
+      }
+    } catch (e) {}
+  }
+  $('anonRes').textContent = revertedSaved
+    ? 'Se recuperó la versión original en la nota guardada. Podés volver a anonimizarla si querés.'
+    : 'Se recuperó la versión original. Podés volver a anonimizarla si querés.';
   updWC(); saveDraft(); refreshAnonPreview();
 };
 

@@ -2396,3 +2396,40 @@ test('Fase 2 (audio, Whisper, reproductor y UI): reconexión IDB, seek tras load
   const recSrc = html.match(/\$\('rec'\)\.onclick = async \(\) => \{[\s\S]*?\n\};/)[0];
   assert.match(recSrc, /if \(cap\) \{ stopCapture\(cap\); cap = null; \}\s*unlockWake\(\);/);
 });
+
+test('Correcciones prueba Motorola (paso 5): teléfonos con comas/palabras, aviso al copiar sin anonimizar y Deshacer persistente', () => {
+  const pureSrc = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//)[1];
+  const {anonMaskNumbers, anonFindNumbers, mkAnon, anonNames} = new Function(pureSrc + ';return {anonMaskNumbers, anonFindNumbers, mkAnon, anonNames};')();
+  // Teléfonos en dígitos (espacios, guiones, puntos, comas) y dictados en palabras
+  assert.equal(anonMaskNumbers('Su teléfono inventado es 11 5555 1234.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es 11, 5555, 1234.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es 11, 55, 55, 12, 34.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es 11. 5555. 1234.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es 11 5555, 1234.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es once, cinco cinco cinco cinco, uno dos tres cuatro.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su teléfono inventado es once cincuenta y cinco cincuenta y cinco doce treinta y cuatro.'), 'Su teléfono inventado es [número].');
+  assert.equal(anonMaskNumbers('Su DNI es 30.123.456.'), 'Su DNI es [número].');
+  // Falsos positivos evitados: edades, años, horarios, cantidades cortas y etiquetas [...]
+  assert.equal(anonMaskNumbers('Tiene 35 años y vino 2, 3, 4 veces en dos mil veintiséis a las 10.30.'), 'Tiene 35 años y vino 2, 3, 4 veces en dos mil veintiséis a las 10.30.');
+  assert.equal(anonMaskNumbers('Hablaron con [Persona 1] y [P-001] sobre 12 temas.'), 'Hablaron con [Persona 1] y [P-001] sobre 12 temas.');
+  assert.deepEqual(anonFindNumbers('Tel: 11, 5555, 1234'), ['11, 5555, 1234']);
+  // trackRules registra nombres de la tabla de personas para scanLeft
+  const S = mkAnon({rules: [{w: ['pepe'], k: null, out: '[P-001]'}], trackRules: true});
+  anonNames('pepe vino hoy', S);
+  assert.deepEqual(S.found, ['pepe']);
+  // scanLeft y anonOk cubren teléfonos, fechas y notas sin anonimizar
+  const scanSrc = html.match(/function scanLeft\([\s\S]*?\n\}/)[0];
+  assert.match(scanSrc, /S\.trackRules = true;/);
+  assert.match(scanSrc, /anonFindNumbers\(text\)/);
+  const okSrc = html.match(/function anonOk\([\s\S]*?\n\}/)[0];
+  assert.match(okSrc, /Esta nota no parece estar anonimizada/);
+  // convCopy tiene respaldo de portapapeles sin estilos inline (.sr-copy)
+  const copySrc = html.match(/async function convCopy\(text\)\{[\s\S]*?\n\}/)[0];
+  assert.match(copySrc, /tmp\.className = 'sr-copy'/);
+  // Deshacer anonimización: se persiste en DRAFT, recupera nota guardada en sesión, oculta #undo:disabled y ofrece #anonCopy
+  assert.match(html, /anonBackup: anonBackup \|\| null,/);
+  assert.match(html, /if \(d\.anonBackup && typeof d\.anonBackup === 'object'/);
+  assert.match(html, /#undo:disabled\{display:none\}/);
+  assert.match(html, /id="anonCopy"/);
+  assert.match(html, /lastAnonSaved = \{id: editing\.id/);
+});

@@ -317,7 +317,7 @@ document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('ch
 
 /* ---------- Borrador autoguardado: sobrevive a recargas y cierres ---------- */
 let lastDraft = '', draftWriteQueue = Promise.resolve(), draftErrorShown = false, draftWriteVersion = 0;
-const snap = () => JSON.stringify({title: $('title').value, text: $('text').value, tags, cur, baseline,
+const snap = () => JSON.stringify({title: $('title').value, text: $('text').value, tags, cur, baseline, anonBackup: anonBackup || null,
   conv: {open: convOpenId, target: convTargetId, targetSet: convTargetSet, editing: convEditingId, fromAudio: convFromAudio, recordedAt: convRecordedAt,
     audioId: convAudioId, audioMs: convAudioMs, audioBase: convAudioBase}});
 /* Con bóveda, confirmar el volcado cifrado; sin bóveda, escribir sincrónicamente.
@@ -370,8 +370,8 @@ function saveDraft(){
    reconocer la misma nota ya confirmada evita crear un duplicado al recargar. */
 function draftAlreadyConfirmed(d){
   if (!d || typeof d !== 'object' || !d.conv || typeof d.conv !== 'object' || !convStore.data || typeof d.text !== 'string') return false;
-  // El título y las etiquetas del editor pueden ser trabajo independiente pendiente.
-  if ((typeof d.title === 'string' && d.title.trim()) || (Array.isArray(d.tags) && d.tags.length)) return false;
+  // El título, las etiquetas o un respaldo de anonimización pendiente son trabajo independiente sin confirmar.
+  if ((typeof d.title === 'string' && d.title.trim()) || (Array.isArray(d.tags) && d.tags.length) || (d.anonBackup && typeof d.anonBackup.text === 'string')) return false;
   const c = d.conv, audioId = typeof c.audioId === 'string' && c.audioId ? c.audioId : null;
   const same = e => e.text === d.text && (e.audioId || null) === audioId;
   if (typeof c.editing === 'string' && c.editing) {
@@ -399,6 +399,10 @@ function restoreDraft(){
     // E2: también si solo quedó un audio pendiente (grabación cortada antes de que hubiera texto).
     } else if (d && ((d.text || '').trim() || (d.title || '').trim() || (d.conv && typeof d.conv.audioId === 'string' && d.conv.audioId))) {
       cur = d.cur || null; $('title').value = d.title || ''; $('text').value = d.text || ''; baseline = d.baseline || ''; tags = d.tags || [];
+      if (d.anonBackup && typeof d.anonBackup === 'object' && typeof d.anonBackup.text === 'string') {
+        anonBackup = {title: typeof d.anonBackup.title === 'string' ? d.anonBackup.title : '', text: d.anonBackup.text, baseline: typeof d.anonBackup.baseline === 'string' ? d.anonBackup.baseline : d.anonBackup.text};
+        $('undo').disabled = false; $('anon').disabled = true;
+      }
       renderChips();
       const c = d.conv && typeof d.conv === 'object' ? d.conv : {};
       convOpenId = convHas(c.open) ? c.open : null;
@@ -411,7 +415,7 @@ function restoreDraft(){
       // Borrador viejo: si la nota guardada ya confirmó ese audio con MÁS partes que las del borrador, la edición ya se guardó y no hay nada que recortar.
       const enNota = convEditingId && convEntry(convEditingId);
       if (convAudioBase !== null && enNota && enNota.audioId === convAudioId && Number.isInteger(enNota.audioParts) && enNota.audioParts > convAudioBase) convAudioBase = null;
-      renderConv();
+      renderConv(); refreshAnonPreview();
       if ((d.text || '').trim()) flash(convEditingId ? 'Se recuperó una edición sin guardar. Tocá Guardar o Cancelar edición.' : 'Se recuperó un mensaje sin guardar. Tocá Guardar o Descartar.');
     }
     const u = JSON.parse(vaultStore.getItem(UNDO) || 'null');
@@ -447,7 +451,7 @@ $('clearLocalTexts').onclick = () => {
   if (vault.readOnly) { flash('No se borraron los textos: DictaVoz está abierta en otra pestaña.'); return; }
   if (!confirm('¿Eliminar los cuadernos, notas y borradores de este navegador, incluido el texto visible y la opción de deshacer? No se puede revertir. Las descargas y los audios no se borrarán.')) return;
   if (!removeLocalTextKeys(vaultStore, TEXT_STORAGE_KEYS)) { flash('No se pudieron eliminar todos los textos locales. Revisá la configuración del navegador.'); return; }
-  notes = []; cur = null; tags = []; baseline = ''; clearBackup = null;
+  notes = []; cur = null; tags = []; baseline = ''; clearBackup = null; lastAnonSaved = null;
   convStore.data = convEmpty(); convOpenId = null; convComposeNew = false; convEditingId = null;
   convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++; convResetPending();
   $('title').value = ''; $('text').value = ''; $('undoClear').hidden = true;

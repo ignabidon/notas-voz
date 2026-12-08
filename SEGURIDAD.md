@@ -145,6 +145,7 @@ Cambio de presentación y ayudas; sin datos persistentes nuevos, claves nuevas, 
 
 Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]** verificado por pruebas o en un navegador de laboratorio · **[Motorola]** confirmado por el usuario en el celular.
 
+- **[Motorola] 8/12/2026 (confirmado por Ignacio en Motorola G56 5G · Brave sobre `e15fd7f`):** apertura del sitio publicado en GitHub Pages con carga modular (`css/app.css` + `js/*.js`) bajo la **CSP nueva sin `'unsafe-inline'`**, modo nocturno + texto Grande, grabación y transcripción local con Whisper (texto inventado), y reproducción con barra de adelanto, pausa y reanudación. Quedan pendientes de re-prueba en el Motorola: paso 5 tras las correcciones de teléfonos/aviso al copiar/Deshacer, y restauración K2.
 - **[prueba técnica] 15/11/2026, sin inyección de código.** Con la versión publicada (`63bc33b`) se guardó una nota ficticia cuyo título, texto y etiqueta contenían código de ataque falso (`<img onerror>` y `<script>`). Se mostró como texto, no se ejecutó nada, y tampoco al abrir la nota. Navegador integrado de la aplicación de escritorio de Claude (Chromium). Se restauró el almacenamiento.
 - **[prueba técnica] Revisión del código.** Las listas de notas y personas usan `textContent`; todos los `innerHTML` son vacíos o texto fijo; la exportación a Word escapa `& < >` en título, etiquetas y párrafos (solo en contenido de elementos, nunca en atributos); los nombres de archivo se limpian.
 - **[prueba técnica] Sin envío propio de datos.** No hay `fetch`, `XMLHttpRequest`, `WebSocket` ni `sendBeacon` en el código de la página.
@@ -154,7 +155,7 @@ Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]
 
 ## Qué NO está confirmado
 
-- **[Motorola] La política CSP y la huella MP3 no fueron probadas en Brave/Android.** Hasta que el usuario lo confirme, tratarlas como no confirmadas. Si Brave bloqueara algo, la consecuencia más probable es que Whisper no cargue; ver «Cómo volver atrás».
+- **[Motorola] Pendientes de confirmación en Brave/Android:** re-probar paso 5 (aviso al copiar sin anonimizar, anonimización de teléfonos con comas/palabras y botón Deshacer), restauración K2 y respuesta de almacenamiento persistente. *(La carga modular con CSP sin `'unsafe-inline'`, Whisper, modo nocturno/texto Grande y el reproductor móvil ya fueron confirmados por Ignacio el 8/12/2026; la librería MP3 `lamejs` fue retirada en P6).*
 - Firefox (Windows y Linux) con la CSP: no se probó. Es el navegador donde ya hubo problemas con el Worker de Whisper, así que conviene probarlo.
 - La conversión a MP3 de punta a punta con un audio guardado (solo se probó la carga de la librería).
 - Que el sitio publicado en GitHub Pages sirva la política igual que el servidor local (se verifica tras unir y publicar).
@@ -167,7 +168,7 @@ Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]
 |---|--------|----------|--------|
 | 1 | Notas, tabla de personas, borrador, deshacer y audio se guardan **sin cifrar** en el navegador; los TXT descargados tampoco están protegidos. Quien use el celular desbloqueado puede leerlos. | Alta si se usan datos reales | **MITIGADO EN PARTE (16/11/2026, sin validar en el Motorola).** Protección cifrada opcional para todo el texto (ver `DISENO-CIFRADO.md`) y, desde E2, para los audios nuevos guardados con su nota. Siguen abiertos: audios guardados **sin la protección** o antes de E2 (base vieja, sin cifrar), archivos descargados, y la prueba física de la huella. Hasta validarla en el teléfono: no usar datos reales. |
 | 2 | Librerías de internet sin verificación: motor Whisper (jsDelivr) y librería MP3. Si jsDelivr fuera vulnerado, ese código podría leer las notas. | Media | **MITIGADO EN PARTE.** MP3 con huella. Whisper: versión fija y la CSP limita orígenes, pero no hay huella posible con `import()`. Riesgo residual: aceptado hasta decidir si se aloja una copia propia (más pesada y con mantenimiento). |
-| 3 | Sin política de seguridad del navegador. | Media | **HECHO + ENDURECIDO (8/12/2026, `[código + prueba técnica]`, pendiente de prueba en el Motorola).** CSP en `<meta>` **sin `'unsafe-inline'`** ni en `script-src` ni en `style-src` gracias a la modularización en `css/app.css` y `js/*.js` sin bundler. Limitación residual: un `<meta>` no puede impedir que otro sitio incruste la página (`frame-ancestors`); GitHub Pages no permite cabeceras HTTP propias. |
+| 3 | Sin política de seguridad del navegador. | Media | **HECHO + ENDURECIDO Y CONFIRMADO EN MOTOROLA (8/12/2026, `[código + prueba técnica + Motorola]`).** CSP en `<meta>` **sin `'unsafe-inline'`** ni en `script-src` ni en `style-src` gracias a la modularización en `css/app.css` y `js/*.js` sin bundler; confirmada por Ignacio en Brave/Motorola el 8/12/2026 (carga modular, modo nocturno, Whisper y reproductor). Limitación residual: un `<meta>` no puede impedir que otro sitio incruste la página (`frame-ancestors`); GitHub Pages no permite cabeceras HTTP propias. |
 | 4 | La rama `main` no está protegida: se puede publicar aunque las pruebas fallen. | Baja/Media | **HECHO (8/12/2026).** Protección activada en GitHub a pedido de Ignacio (`U11`): exige PR, `prueba-estatica` en verde, `enforce_admins`, sin force push ni borrado. |
 | 5 | Todas las páginas bajo `ignabidon.github.io` comparten el almacenamiento del navegador. Hoy solo existe esta; si se publicara otra, podría leer las notas. | Baja hoy | **VIGILAR.** No publicar otra página en esa cuenta sin aislar (dominio propio) o sin revisar este punto. |
 | 6 | El flujo de GitHub Actions usa `actions/checkout@v4` y `setup-node@v4` por etiqueta, no por huella; permisos ya limitados a lectura. | Baja | Abierto, menor. |
@@ -202,8 +203,8 @@ Todo lo demás está en `default-src 'none'` (sin objetos, sin marcos, sin formu
 
 ## Pendientes de la revisión
 
-- [ ] Probar la CSP y la huella MP3 en Brave del Motorola con datos ficticios (grabar, transcribir con Base y Small, convertir a MP3, descargar TXT, compartir, recuperar audio). **Confirmación del usuario necesaria.**
-- [ ] Verificar en el sitio publicado que la CSP quedó activa y nada se bloquea.
+- [x] Probar la CSP en Brave del Motorola con datos ficticios: **confirmado el 8/12/2026** por Ignacio (carga modular en GitHub Pages bajo CSP sin `'unsafe-inline'`, modo nocturno/texto Grande, grabación/transcripción Whisper y reproductor con barra de adelanto). *(MP3/`lamejs` retirada en P6).*
+- [x] Verificar en el sitio publicado que la CSP quedó activa y nada se bloquea (**confirmado el 8/12/2026 en Motorola G56 5G**).
 - [ ] Probar en Firefox.
 - [ ] Revisar permisos del micrófono y audios dañados o muy grandes (comportamiento ante errores).
 - [ ] Revisar las otras ramas y el historial por datos sensibles o claves.
