@@ -1,7 +1,7 @@
 # SEGURIDAD.md — Revisión de seguridad de DictaVoz
 
 > **Leer antes de editar código.** Este archivo es el registro vigente de la revisión de seguridad iniciada el 15/11/2026. No reiniciar la revisión desde cero: continuar los pendientes y actualizar este archivo junto con [CAMBIOS.md](CAMBIOS.md).
-> - **Última actualización:** 8/12/2026 (orden documental, renombrado de pruebas bajo `dictavoz-*` y consolidación del estado real de `main` en `70f020c`, PR #88).
+> - **Última actualización:** 8/12/2026 (Fase 1 móvil `U10`: motor Whisper `@huggingface/transformers@3.8.1` + ONNX WASM empaquetados localmente en `vendor/transformers/` con verificación SHA-256 y retiro definitivo de `cdn.jsdelivr.net` de la CSP).
 > - **Estado de la revisión:** EN CURSO. **No usar con datos reales de pacientes** hasta completar la validación física en el Motorola G56 5G (paso 5 y controles de bóveda/copias) y definir el pase a la app personal ([docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).
 > - **Alcance:** exclusivamente la propia aplicación de Ignacio (`index.html`, `css/app.css`, `js/*.js` en `main`, GitHub Pages y configuración del repositorio).
 > - **Regla de datos:** todas las pruebas usan información 100 % inventada. Nunca datos reales de pacientes en pruebas, capturas ni diagnósticos.
@@ -12,8 +12,8 @@
 
 1. **Orígenes externos:** la página solo puede comunicarse con los servidores de la tabla «Orígenes permitidos (CSP)». Agregar uno nuevo exige: permiso de Ignacio, actualizar la CSP en `index.html`, actualizar la tabla de abajo y actualizar las pruebas de seguridad (fallan solas si aparece una URL no autorizada).
 2. **Sin ejecución dinámica de código:** prohibido usar `eval`, `new Function`, `document.write`, `outerHTML` ni `insertAdjacentHTML`. `innerHTML` solo vacío o con texto estático; todo dato del usuario (notas, títulos, etiquetas, personas, texto transcripto) se inserta con `textContent` o `createElement`.
-3. **Sin envío propio de datos:** el código no usa `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` ni `EventSource`. La única red usada es la descarga de la librería y modelos de Whisper (primera vez). *(La librería MP3 `lamejs` fue retirada por completo en P6, PR #86.)* Compartir y descargar ocurren solo por acción del usuario.
-4. **Motor Whisper (`@huggingface/transformers@3.8.1`):** se carga con `import()` dinámico desde jsDelivr (el navegador no admite SRI en `import()`). Mantener la versión fija hasta empaquetarlo localmente en la fase offline de la app móvil (`U10`).
+3. **Sin envío propio de datos:** el código no usa `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` ni `EventSource`. La única red usada es la descarga de modelos Whisper desde Hugging Face (primera vez o al descargar modelos opcionales). *(La librería MP3 `lamejs` fue retirada en P6 y el motor Whisper + WASM ya viven localmente en `vendor/transformers/` desde `U10`.)* Compartir y descargar ocurren solo por acción del usuario.
+4. **Motor Whisper (`@huggingface/transformers@3.8.1`):** empaquetado localmente en `vendor/transformers/` (`transformers.min.js`, `ort-wasm-simd-threaded.jsep.mjs`, `ort-wasm-simd-threaded.jsep.wasm`, `LICENSE`) con manifiesto `vendor/transformers/SHA256SUMS.json` verificado automáticamente por la suite de seguridad. El Worker configura `env.backends.onnx.wasm.wasmPaths` apuntando a `'self'` antes de inicializar el pipeline. No volver a cargar código desde CDNs externos.
 5. **No relajar la CSP:** prohibido reintroducir `'unsafe-inline'`, `'unsafe-eval'`, comodines `*` o `https:` genérico. `index.html` no debe contener scripts en línea, bloques `<style>` ni atributos `style="..."`.
 6. **Inventario estricto de datos guardados:** no crear nuevas claves en `localStorage` ni bases en IndexedDB sin documentarlas acá y especificar si quedan cifradas o en claro.
 
@@ -37,7 +37,7 @@
 | # | Riesgo | Gravedad | Estado al 8/12/2026 |
 |---|---|---|---|
 | 1 | Datos en claro si la bóveda está apagada; exportaciones (`.txt`, Word, portapapeles) siempre salen sin cifrar. | Alta si se usan datos reales | **Mitigado en parte (bóveda + audios cifrados en `main`; falta validar huella/bóveda completa en Motorola).** Con protección activa se cifran textos y audios por nota; en claro quedan advertidos explícitamente (`A13`/`C1`). Hasta completar validación física: no usar datos reales. |
-| 2 | Dependencia de jsDelivr para el motor Whisper (`@huggingface/transformers@3.8.1`), sin SRI posible en `import()` dinámico. | Media | **Riesgo residual abierto.** `lamejs` ya fue retirada en P6 (menor superficie). Solución definitiva planificada en Fase 1 de [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md) (empaquetar Whisper localmente, `U10`). |
+| 2 | Dependencia de jsDelivr para el motor Whisper (`@huggingface/transformers@3.8.1`), sin SRI posible en `import()` dinámico. | Media | **RESUELTO EN CÓDIGO + PRUEBA TÉCNICA (`U10`, rama `feat/whisper-local-offline`).** `@huggingface/transformers@3.8.1` y sus binarios ONNX WASM quedaron empaquetados localmente en `vendor/transformers/` con verificación SHA-256 (`SHA256SUMS.json`) y `cdn.jsdelivr.net` se eliminó por completo de la CSP (`script-src` y `worker-src` ahora tienen **cero orígenes externos**). Falta confirmación física en el Motorola. |
 | 3 | Política de seguridad del navegador (CSP). | Media | **RESUELTO Y CONFIRMADO EN MOTOROLA (8/12/2026, `[código + prueba técnica + Motorola]`).** CSP en `<meta>` **sin `'unsafe-inline'`** en `script-src` ni `style-src` gracias a la modularización en `css/app.css` y `js/*.js`. Limitación residual de GitHub Pages: `<meta>` no soporta `frame-ancestors` (se elimina al pasar a app móvil nativa). |
 | 4 | Rama `main` sin protección en GitHub. | Baja/Media | **RESUELTO (8/12/2026, `U11`).** Protección activada: exige PR, `prueba-estatica` en verde, `enforce_admins`, sin force push ni borrado. |
 | 5 | Origen compartido bajo `ignabidon.github.io`. | Baja hoy | **Vigilar mientras dure la web.** No publicar otras apps bajo el mismo subdominio. Se resuelve definitivamente al migrar a la app Android propia (`M1`). |
@@ -53,7 +53,7 @@ Niveles siempre separados: **[código]** en GitHub · **[prueba técnica]** prue
 ### Qué está confirmado
 - **[Motorola · 8/12/2026 sobre `e15fd7f`]:** apertura en GitHub Pages con carga modular (`css/app.css` + `js/*.js`) bajo **CSP sin `'unsafe-inline'`**, modo nocturno + texto Grande, grabación y transcripción local con Whisper (datos inventados), y reproductor móvil (reproducir, barra de adelanto, pausar y reanudar).
 - **[Motorola · 21/11/2026]:** cerrar/reabrir, recuperar contraseña con código de recuperación, descargar y verificar una copia cifrada (10 cuadernos, 16 notas, 9 audios).
-- **[prueba técnica]:** sin inyección XSS (`<img onerror>` / `<script>` mostrados como texto literal); sin `fetch`/`XHR`/`WebSocket`/`sendBeacon`; exportación Word escapa `& < >`; búsqueda de secretos/datos reales en el repositorio limpia; HTTPS y HSTS en GitHub Pages; suites estáticas de `vaultStore`, `vault.records`, `anSealChunk`, solo lectura de `K1` y CSP sin `'unsafe-inline'` en verde (207 pruebas Node + 22 suites Chrome).
+- **[prueba técnica]:** sin inyección XSS (`<img onerror>` / `<script>` mostrados como texto literal); sin `fetch`/`XHR`/`WebSocket`/`sendBeacon`; exportación Word escapa `& < >`; búsqueda de secretos/datos reales en el repositorio limpia; HTTPS y HSTS en GitHub Pages; suites estáticas de `vaultStore`, `vault.records`, `anSealChunk`, solo lectura de `K1`, CSP sin `'unsafe-inline'` ni `cdn.jsdelivr.net`, integridad SHA-256 de `vendor/transformers/` y prueba Chrome de carga/compilación WASM local en verde (208 pruebas Node + 23 suites Chrome).
 
 ### Qué NO está confirmado
 - **[Motorola]:** re-prueba del **paso 5** tras el fix del 8/12 (teléfonos con comas/palabras, aviso al copiar sin anonimizar y Deshacer), **huella real (WebAuthn PRF)** y tiempo de desbloqueo con 600.000 iteraciones en Brave, autobloqueo con pantalla apagada, **restauración K2** y respuesta de `navigator.storage.persist()`.
@@ -66,8 +66,7 @@ Niveles siempre separados: **[código]** en GitHub · **[prueba técnica]** prue
 
 | Origen / Directiva | Para qué | Directivas |
 |---|---|---|
-| `'self'` | HTML, `css/app.css` y módulos `js/*.js` locales | `script-src`, `style-src`, `img-src`, `font-src`, `connect-src`, `worker-src` |
-| `https://cdn.jsdelivr.net` | Librería de Whisper (`@huggingface/transformers@3.8.1`) y sus WASM *(sin `lamejs`, retirada en P6)* | `script-src`, `worker-src`, `connect-src` |
+| `'self'` | HTML, `css/app.css`, módulos `js/*.js` y motor Whisper/ONNX WASM local en `vendor/transformers/` | `script-src`, `style-src`, `img-src`, `font-src`, `connect-src`, `worker-src` |
 | `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co` | Descarga de modelos Whisper (tiny/base/small) y sus redirecciones | `connect-src` |
 | `blob:` | Worker de Whisper, AudioWorklet de captura, reproducción bajo demanda y descargas | `script-src`, `worker-src`, `connect-src`, `media-src`, `img-src` |
 | `data:` | Audios e imágenes generados en memoria | `connect-src`, `media-src`, `img-src` |
@@ -100,7 +99,7 @@ Todo lo demás queda bloqueado bajo `default-src 'none'`.
 - [ ] Re-probar **paso 5** en Motorola (teléfonos, aviso al copiar sin anonimizar, Deshacer).
 - [ ] Probar **protección cifrada completa** en Motorola (o definir validación directa sobre huella nativa `BiometricPrompt` + Keystore en la app Android según [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).
 - [ ] Probar **restauración K2** en Motorola con datos inventados (pestaña incógnito).
-- [ ] Eliminar dependencia de jsDelivr empaquetando Whisper localmente en la app móvil (`U10`, Hallazgo 2).
+- [x] Eliminar dependencia de jsDelivr empaquetando Whisper y ONNX WASM localmente (`U10`, Hallazgo 2 — hecho en código y pruebas técnicas; validar transcripción en Motorola).
 - [ ] Probar CSP actual en Firefox y revisar permisos de micrófono / archivos dañados.
 
 ---
@@ -113,4 +112,4 @@ Resumen consolidado de hitos ya cerrados o unidos a `main` (detalle commit a com
 - **16/11/2026:** bóveda cifrada AES-GCM (`DISENO-CIFRADO.md`), rediseño conversacional (`notasvoz.dictanota.v2` en `VAULT_KEYS`), base de audios por nota E1/E2 (`anSealChunk`), candado de pestaña `navigator.locks` con falla cerrada, `audioParts` y `anAudioHealth`, y aprendizaje automático con filtros.
 - **17/11/2026:** copia cifrada solo lectura K1 (formato 1 con cadena SHA-256), reproductor bajo demanda E3 (liberación en 60 s / cambio de vista / bloqueo; autobloqueo 15 min activo, `D11`), capa única `vault.records` (#64), borradores confirmados (#59) y restauración K2 (#61/#65).
 - **18–21/11/2026:** tema claro/nocturno (`theme`), subpantallas de Ajustes (`lastBackupAt`), auditoría independiente F1/F2/M1/M2 sobre audios en claro y respaldo previo K2 formato 2 (todo unido a `main` en #71, `8ccc08ac`), y formulario visible en Copias con mensajes honestos de descarga (unido en #73, `4211a02`).
-- **8/12/2026:** auditoría de código en `main`, corrección de C1–C5 y A4–A8 (PR #84), mejoras de anonimización/audio/UI (PR #85), retiro de `notasvoz-gamma-audio` y `lamejs` (P6, PR #86), modularización `css/`+`js/` con CSP sin `'unsafe-inline'` (PR #87, confirmada en Motorola), correcciones del paso 5 (PR #88, `70f020c`) y unificación de pruebas/CI bajo `dictavoz-*` (`chore/renombrar-pruebas-dictavoz`).
+- **8/12/2026:** auditoría de código en `main`, corrección de C1–C5 y A4–A8 (PR #84), mejoras de anonimización/audio/UI (PR #85), retiro de `notasvoz-gamma-audio` y `lamejs` (P6, PR #86), modularización `css/`+`js/` con CSP sin `'unsafe-inline'` (PR #87, confirmada en Motorola), correcciones del paso 5 (PR #88, `70f020c`), unificación de pruebas/CI bajo `dictavoz-*` (PR #89, `bdfc6bc`) y empaquetado local de Whisper/WASM en `vendor/transformers/` eliminando `cdn.jsdelivr.net` de la CSP (`U10`, `feat/whisper-local-offline`).

@@ -21,7 +21,7 @@ DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositiv
 4. **Ajustes:** 7 subpantallas —*Protección y contraseña*, *Copias de seguridad*, *Espacio y audios guardados*, *Calidad de transcripción*, *Diccionario y correcciones*, *Diagnóstico* y *Borrar datos*— más tamaño de texto (*Compacto / Normal / Grande*) y apariencia (*Clara / Nocturna / Automática*).
 
 ### Transcripción y corrección
-- **Whisper local (recomendado):** corre en un Web Worker con `@huggingface/transformers@3.8.1` (modelos Tiny / Base / Small; solo descarga la librería y los modelos la primera vez). Incluye texto de arranque rioplatense y diccionario personal con voseo.
+- **Whisper local (recomendado):** corre en un Web Worker con `@huggingface/transformers@3.8.1` y sus binarios ONNX WASM empaquetados localmente en `vendor/transformers/` (sin jsDelivr; solo descarga modelos de voz la primera vez). Incluye texto de arranque rioplatense y diccionario personal con voseo.
 - **Dictado del navegador (solo local, en pausa):** solo se habilita si el dispositivo confirma un paquete de español instalado localmente (`processLocally = true`). Nunca activa servicios remotos.
 - **Corrección contextual y aprendizaje automático:** corrige palabras seleccionadas y puede recordar correcciones frecuentes en *Ajustes › Diccionario* (sin aprender nombres propios con mayúscula ni cifras).
 
@@ -40,7 +40,8 @@ DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositiv
 | `index.html` | Entrada HTML oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
 | `css/app.css` | Hoja de estilos unificada (variables claro/nocturno, diseño móvil y accesibilidad). |
 | `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
-| `tests/` | 5 suites unitarias en Node (**207 pruebas**) y 22 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
+| `vendor/transformers/` | Motor Whisper `@huggingface/transformers@3.8.1` + ONNX WASM empaquetados localmente con manifiesto `SHA256SUMS.json` (`U10`). |
+| `tests/` | 5 suites unitarias en Node (**208 pruebas**) y 23 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
 | `.github/workflows/dictavoz-ci.yml` | Flujo de CI en GitHub Actions (check obligatorio `prueba-estatica`). |
 
 ### Documentación esencial
@@ -64,12 +65,12 @@ Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados 
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (207 pruebas; Windows y Linux)
+# Pruebas unitarias en Node (208 pruebas; Windows y Linux)
 node --test tests/dictavoz-core.test.mjs tests/dictavoz-borradores-audio.test.mjs tests/dictavoz-restauracion.test.mjs tests/dictavoz-audio-integridad.test.mjs tests/dictavoz-registros.test.mjs
 
 # Ejemplos de pruebas de interfaz en Chrome (en Windows se puede definir CHROME_BIN)
 node tests/dictavoz-ui-general.mjs
-node tests/dictavoz-ui-dictar-simple.mjs
+node tests/dictavoz-ui-whisper-local.mjs
 ```
 
-El CI de GitHub Actions ejecuta las 5 suites de Node y las 22 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado real de pruebas físicas en el Motorola G56 5G, ver [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).
+El CI de GitHub Actions ejecuta las 5 suites de Node y las 23 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado real de pruebas físicas en el Motorola G56 5G, ver [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).

@@ -7,3 +7,5 @@
 *.webp binary
 *.ico binary
 *.dictanota binary
+*.wasm binary
+vendor/transformers/** binary

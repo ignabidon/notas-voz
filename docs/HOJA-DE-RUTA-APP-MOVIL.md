@@ -35,22 +35,21 @@ En lugar de reescribir la aplicación desde cero en otro lenguaje (Kotlin/Flutte
 
 ## 3. Fases de ejecución (orden sugerido)
 
-### Fase 0 · Cierre limpio de la base web (actual)
-- Unir correcciones del paso 5 y validarlas en el Motorola ([PRUEBA-CORTA-MOTOROLA.md](PRUEBA-CORTA-MOTOROLA.md)).
-- Aplicar el renombrado unificado de pruebas y CI bajo **DictaVoz** en el repositorio de código ([PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md)).
-- **Decisión aplicada (M1):** no ejecutar la migración compleja **T** (`localStorage` → IndexedDB) en la web; resolver el almacenamiento directamente en la app móvil.
+### Fase 0 · Cierre limpio de la base web (cerrada)
+- Correcciones del paso 5 unidas a `main` (#88, `70f020c`; re-prueba física pendiente en Motorola, no frena el avance de laboratorio `W3`).
+- Renombrado unificado de pruebas y CI bajo **DictaVoz** unido a `main` (#89, `bdfc6bc`).
+- **Decisión aplicada (`M1`):** no ejecutar la migración compleja **T** (`localStorage` → IndexedDB) en la web; resolver el almacenamiento directamente en la app móvil.
 
-### Fase 1 · Independencia offline (preparación)
-- Evaluar y empaquetar localmente `@huggingface/transformers@3.8.1` (resuelve `U10` y mitiga el Hallazgo 2 de [../SEGURIDAD.md](../SEGURIDAD.md)).
-- Definir la estrategia de modelos Whisper:
-  - *Opción A (recomendada):* APK liviano que descarga el modelo elegido (Base o Small) una única vez al almacenamiento interno privado de la app y luego opera 100 % sin internet.
-  - *Opción B:* incluir un modelo base embebido dentro del APK (instalador más pesado, cero descargas iniciales).
-- Confirmar que la aplicación corre completamente sin acceso a red externa tras la preparación inicial.
+### Fase 1 · Independencia offline del motor Whisper (PR 1 · `U10` y `M4`)
+- **Hecho en código y pruebas (`feat/whisper-local-offline`):** `@huggingface/transformers@3.8.1` y sus archivos ONNX WASM (`ort-wasm-simd-threaded.jsep.mjs` y `.wasm`) empaquetados localmente en `vendor/transformers/` con manifiesto `SHA256SUMS.json`, `wasmPaths` apuntando a `'self'` y retiro definitivo de `cdn.jsdelivr.net` de la CSP (cierra Hallazgo 2 de [../SEGURIDAD.md](../SEGURIDAD.md)).
+- **Estrategia de modelos acordada (`M4`, Opción A híbrida):**
+  - **Whisper Base incluido en el APK** (descargado por GitHub Actions en tiempo de compilación con verificación SHA-256, sin versionar modelos grandes en git) para funcionar 100 % sin internet apenas se instala.
+  - **Tiny y Small descargables opcionales en 1 toque** desde Ajustes, verificados por SHA-256, guardados en almacenamiento permanente de la app (no en caché volátil) y conservados al actualizar el APK.
+  - Impedir descargas silenciosas inesperadas durante la transcripción; prueba definitiva en modo avión tras reiniciar el teléfono.
 
-### Fase 2 · Esqueleto Android con Capacitor y almacenamiento propio
-- Crear proyecto Capacitor Android en una rama/carpeta dedicada del repositorio (o repo hermano según se acuerde), envolviendo `index.html`, `css/` y `js/`.
-- Implementar el backend de almacenamiento de la app detrás de la capa única `vault.records` (ya preparada en el PR #64) y del almacén de audios por nota.
-- Como no hay datos clínicos reales que migrar desde pruebas web (**W4** y **M2**), la app puede nacer con un almacenamiento limpio y ordenado bajo el nombre **DictaVoz**, manteniendo compatibilidad de lectura con copias `.dictanota` si hiciera falta importar algo.
+### Fase 2 · App Android con Capacitor, APK en CI y almacenamiento propio (`M4`)
+- **Fase 2A (PR 2 · primer APK experimental temprano):** crear proyecto Capacitor Android en `android/` dentro del mismo repositorio `ignabidon/notas-voz`, con identificador permanente, permisos de micrófono, `allowBackup="false"` y exclusión explícita de copias automáticas de Android, excluyendo `docs/` y `tests/` del paquete, y flujo `.github/workflows/dictavoz-android-apk.yml` para generar APK de prueba en GitHub Actions (separando experimental vs estable con clave de firma propia fuera del repo). Instalar temprano en el Motorola G56 5G para medir micrófono, pantalla apagada y velocidad real.
+- **Fase 2B (PR 3 · almacenamiento propio amplio + copias):** implementar almacenamiento nativo (SQLite + archivos privados de audio, preservando el cifrado AES-GCM y las garantías de `DISENO-CIFRADO.md`) detrás de la capa única `vault.records`, y verificar exportación/restauración de copias cifradas y actualización del APK sin pérdida de datos. Como no hay datos clínicos reales que migrar desde pruebas web (`W4` y `M2`), la app nace limpia bajo **DictaVoz**, conservando compatibilidad de lectura con copias `.dictanota`.
 
 ### Fase 3 · Biometría nativa, copias y funciones clínicas pendientes
 - Integrar **Android Keystore + `BiometricPrompt`** para desbloqueo diario con huella (manteniendo contraseña y código de recuperación).
