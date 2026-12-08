@@ -49,7 +49,7 @@ Una línea con ID nuevo, fecha, la frase de Ignacio lo más literal posible y la
 | U12 | Elegir cuaderno y nombre desde Dictar (por defecto, uno nuevo con fecha y hora) | 17/11 | PR #49 y #52 (sin unir) | Hecho (#67) |
 | U13 | Revisar la transcripción como borrador dentro del cuaderno y confirmar a mano; conservar borradores al volver a la app | 17/11 | PR #52 (sin unir) | Hecho (#59) |
 | U14 | Si Whisper falla y «Conservar audio» estaba activado: mostrar el audio en el cuaderno y permitir «guardar solo audio», reintentar y escribir a mano. Si estaba desactivado: no guardar el audio | 17/11 | PR #52 (sin unir) | Hecho (#59 «guardar solo audio»; #80 «Transcribir audio» para reintentar). Falta probarlo en el Motorola con Whisper real |
-| U15 | Reproductor compacto en la misma burbuja, con prioridad visual para el texto | 17/11 | PR #52 (sin unir) | Pendiente |
+| U15 | Reproductor compacto en la misma burbuja, con prioridad visual para el texto | 17/11 | PR #52 (sin unir) | Hecho (PR #82, 4/12); falta probarlo en el Motorola |
 | U16 | **Prioridad de mejoras de uso** (después de las revisiones cruzadas): primero **elegir cuaderno y nombre desde Dictar** (U12) y el **rediseño de Ajustes** (primero una maqueta; no se programa hasta que Ignacio la apruebe). No eligió por ahora: reintentar Whisper desde el audio guardado (U14, parte pendiente) ni deshacer una edición guardada | 17/11 | chat | Vigente |
 | U17 | **Ignacio aprobó la maqueta de Ajustes (lista de secciones con subpantallas) el 18/11.** Pantalla principal con tarjeta de estado y filas; cada fila abre su subpantalla con «‹ Ajustes»; sin pestañas nuevas | 18/11 | chat | Hecho (#68); falta probarlo en el Motorola |
 | U18 | Estética elegida por Ignacio el 18/11: Clínica serena (la actual, pulida) + modo nocturno opcional (U5) | 18/11 | chat | Hecho (#69). **Afinada por U20** |
@@ -72,10 +72,10 @@ Una línea con ID nuevo, fecha, la frase de Ignacio lo más literal posible y la
 |---|---|---|---|---|
 | A1 | Adoptar la **arquitectura B**: una biblioteca única de audio sobre `notasvoz-dictanota-audio`, aprovechando E1–E3 y K1. No autoriza por sí sola borrados, T, AO ni cambios de formatos | 17/11 | **chat: confirmada por Ignacio** (consta también en PR #59) | Vigente; #59 y #60 unidos |
 | A2 | Permitir guardar audio **sin protección**, con advertencia inequívoca de que no está cifrado. **No se habilita** ese recorrido hasta que una copia y una restauración lo cubran. Refina D2 | 17/11 | **chat: confirmada por Ignacio** (PR #59) | Vigente; sin confirmar en el repo que el recorrido esté habilitado |
-| A3 | Seguir con la biblioteca unificada (fase P2 de la auditoría) y un **formato 2** de copia, solo en laboratorio. El formato 1 y su archivo fijo no se tocan. Publicar el formato 2 pide permiso aparte | 17/11 | **chat: confirmada por Ignacio** (PR #60) | Vigente; #60 unido como ensayo, sin activar |
+| A3 | Seguir con la biblioteca unificada (fase P2 de la auditoría) y un **formato 2** de copia, solo en laboratorio. El formato 1 y su archivo fijo no se tocan. Publicar el formato 2 pide permiso aparte | 17/11 | **chat: confirmada por Ignacio** (PR #60) | En `main` (#60 y #71): `copiaMake` ya emite formato 2 cuando `completa && kinds.claros > 0` (formato 1 intacto cuando no hay audios en claro); confirmar alcance definitivo en Q1 |
 | A4 | **K2 autorizado: el ensayo en instalación vacía y también el reemplazo de datos existentes**, con respaldo verificado previo y doble confirmación (D6) | 17/11 | chat | Hecho (ensayo #61, reemplazo #65); **experimental** |
 | A5 | **K2 se une a `main` sin consultar de nuevo a Ignacio**, siempre que haya una revisión cruzada sin hallazgos graves, el CI en verde y esté resuelto el bloqueante conocido de #61 (escritura de otras pestañas con la protección apagada). Es una condición técnica: no la reemplaza la autorización | 17/11 | chat | Vigente |
-| A6 | **«Conservar audio» activado de entrada solo en instalaciones nuevas**, con aviso claro de privacidad (la voz puede nombrar pacientes) y el control principal en Ajustes. Las configuraciones existentes no cambian | 17/11 | chat | Pendiente (fase P5 de la auditoría; depende de que A2 y las copias estén listas) |
+| A6 | **«Conservar audio» activado de entrada solo en instalaciones nuevas**, con aviso claro de privacidad (la voz puede nombrar pacientes) y el control principal en Ajustes. Las configuraciones existentes no cambian | 17/11 | chat | Hecho (PR #82, 4/12: `#saveAudio` activado por defecto en instalaciones nuevas y aviso en Ajustes; sin probar en el Motorola) |
 | A7 | Se puede **retirar la compatibilidad** con el audio suelto viejo («última / anterior») y con estructuras de prueba históricas. No borra nada por sí solo | 17/11 | chat | Pendiente (fase P6) |
 | A8 | Se pueden **borrar los datos de prueba** de las bases viejas al retirar esa compatibilidad, sin preguntar de nuevo. Se entiende: solo lo que W4 declara de prueba (lo guardado hasta hoy). **Cualquier otro borrado se consulta**, y si Ignacio empieza a usar datos reales, esta autorización deja de valer | 17/11 | chat | Vigente |
 | A9 | **T (mudar el texto): en la misma base que los audios.** T sigue exigiendo su permiso explícito antes de programar y antes de unir. Reemplaza lo «a reconsiderar» de D13 | 17/11 | chat | Vigente; T pendiente |
@@ -89,7 +89,7 @@ Una línea con ID nuevo, fecha, la frase de Ignacio lo más literal posible y la
 
 | ID | Pregunta | Dónde se discute |
 |---|---|---|
-| Q1 | ¿Cuándo se **publica** el formato 2 de copia? A3 solo lo permite en laboratorio | #60 |
+| Q1 | ¿Confirmar la publicación actual del formato 2 de copia (hoy activo en `main` desde #71 cuando hay audios en claro) o ajustar su alcance? | #60, #71 |
 | Q2 | Reglas de **AO**: qué se guarda, qué se exporta (anonimizada / original) y cuándo avisar | Diseño 2.3; D9 |
 | Q3 | Pendientes de producto sin prioridad: **deshacer una edición guardada**, mensaje de «otra pestaña» más claro, motor Whisper propio dentro del repo | `docs/historial/CONTINUAR-AQUI-hasta-2026-11-17.md`, U10 |
 

@@ -1,4 +1,15 @@
-## 21/11/2026 · Copia cifrada verificada en Motorola y corrección de interfaz (pendiente de fusión)
+## 8/12/2026 · Auditoría de código en `main` (`7542b06`) y orden documental
+
+- **Estado de PRs previos mencionados abajo como «sin fusionar»:** los PR #59, #60, #61, #65, #71 (`8ccc08ac`) y #73 (`4211a02`, formulario visible en Copias) **ya están unidos a `main`**. Las secciones fechadas de noviembre se conservan como registro histórico.
+- **Nuevos hallazgos críticos abiertos (Fase 1, pendientes de corrección en código):**
+  - **C1 (consentimiento al subir audio):** `loadAudioFile` decide el texto de confirmación con `anUsable() && saveAudio.checked` y promete *«El archivo no se guarda en DictaVoz»* con bóveda apagada, pero `anSaveFile()` igualmente guarda el archivo sin cifrar en `notasvoz-dictanota-audio` cuando `saveAudio` está activo (activo por defecto desde PR #82).
+  - **C2 (borrado local incompleto):** `#clearLocalTexts` borra solo `notasvoz.gamma.v1`, borrador y deshacer, omitiendo `notasvoz.dictanota.v2` (`CONV_KEY`), donde viven los cuadernos y notas actuales.
+  - **C3 (fuga en aprendizaje automático):** `suggest()`/`autoLearn()` filtra mayúsculas y números en palabras modificadas, pero no en las palabras de contexto (`prev`/`next`), pudiendo guardar nombres propios o números en el diccionario.
+  - **C4 (exportación sin advertencia):** `convCopy()` y `#convTxt` en Cuadernos no pasan por `anonOk()`.
+  - **C5 (top layer sobre pantalla de bloqueo):** `#correctionDialog` y `#convMoveDialog` (`<dialog>`) pueden quedar visibles encima de `#vaultLock` si se dispara `vaultHoldPrivate()` con un diálogo abierto.
+- **No usar datos reales de pacientes** hasta corregir C1–C5 y completar la validación en el Motorola.
+
+## 21/11/2026 · Copia cifrada verificada en Motorola y corrección de interfaz (unida en PR #73)
 
 El propietario confirmó una copia de seguridad **descargada y verificada** con contraseña nueva tras recuperar el acceso con su código de recuperación: 10 cuadernos, 16 notas, 9 audios cifrados, aproximadamente 0,5 MB. La validación de integridad y apertura del archivo **no equivale a haber probado una restauración**. Sigue sin habilitarse el uso con información clínica real.
 
@@ -46,11 +57,11 @@ Cambio de presentación y ayudas; sin datos persistentes nuevos, claves nuevas, 
 
 - Audio más compacto; herramientas de Texto en una fila desde 480 px, acciones secundarias menos destacadas; barra inferior más pequeña con medidas dinámicas existentes; Personas y códigos cerrado inicialmente; explicaciones de Ajustes abreviadas.
 - validNotes valida estructura de notas y etiquetas al leer; un guardado que sustituya datos inválidos requiere confirmación. No cambia claves ni elimina automáticamente el almacenamiento original.
-- Importaciones: máximo 200 MB y 15 minutos, comprobados con metadatos y plazo de 10 s ANTES de decodeAudioData; se verifica nuevamente duración del PCM. Los archivos sin duración verificable se rechazan. Grabaciones propias conservan comportamiento previo.
+- Importaciones: máximo 30 MB (ajustado desde E2, decisión D4; antes 200 MB en noviembre) y 15 minutos, comprobados con metadatos y plazo de 10 s ANTES de decodeAudioData; se verifica nuevamente duración del PCM. Los archivos sin duración verificable se rechazan. Grabaciones propias conservan comportamiento previo.
 - Límite: los metadatos y la decodificación dependen del navegador. Esto reduce exposición, no garantiza una cota de memoria frente a códecs o archivos maliciosos. El timeout no cancela decodeAudioData. No se implementó cifrado, copia propia de Whisper ni cambios de acceso.
 - Verificación local: 97/97 pruebas Node. Pruebas nuevas de almacenamiento malformado, tamaños, duraciones inválidas y orden de validación. Validación física Motorola pendiente.
 
-# SEGURIDAD.md — Revisión de seguridad («pen testing») de DictaNota
+# SEGURIDAD.md — Revisión de seguridad («pen testing») de DictaVoz (antes DictaNota)
 
 **Leer antes de tocar `index.html`.** Este archivo es el registro vivo de la revisión de seguridad iniciada el 15 de noviembre de 2026. Otras IA: no repitan la revisión desde cero; continúen la lista de pendientes de abajo y actualicen este archivo y `CAMBIOS.md`.
 
@@ -126,7 +137,8 @@ Cambio de presentación y ayudas; sin datos persistentes nuevos, claves nuevas, 
    - *18/11/2026, rediseño de Ajustes (U16):* **un solo dato nuevo: `lastBackupAt`**, la fecha (milisegundos) de la última copia creada con «Crear una copia». Va en la configuración existente `notasvoz.gamma.cfg.v1` (sin cifrar, como el resto de esa configuración); no contiene texto, nombres ni datos de pacientes. Se escribe solo con `saveCfg` (el bloque `COPIA-USO` no escribe: solo avisa con el evento `dictavoz:copia-creada`) y solo cuando una copia se creó y se comprobó; el respaldo previo de K2 no la cambia. Viaja dentro de la copia (la configuración se copia entera): al restaurar, vuelve la fecha de esa copia. No hay claves nuevas, ni bases nuevas, ni cambios de cifrado, de formatos de copia o de K2. Detalle en CAMBIOS.md.
    - *18/11/2026, apariencia (U5, U18):* **un solo dato nuevo: `theme`**, con el valor `light`, `dark` o `auto` (Clara, Nocturna o Automática; por defecto Clara). Va en la configuración existente `notasvoz.gamma.cfg.v1` (sin cifrar, como el resto de esa configuración); **no contiene texto, nombres ni datos de pacientes**. Lo escribe solo `saveCfg` y lo lee un script al comienzo de `<head>` (`dvTheme`) para aplicar la apariencia antes de pintar; no usa red, ni claves nuevas, ni bases nuevas, ni cambia la CSP (sin fuentes ni imágenes externas). Viaja dentro de la copia (la configuración se copia entera). No cambia el cifrado, los formatos de copia ni K2.
    - *17/11/2026, copia cifrada (paso K1):* **no guarda datos nuevos en el navegador.** Produce un archivo descargado por acción del usuario (ver la sección del 17/11). `vault.records.all()` (antes `vault.rawRecords()`) solo lee los registros ya cifrados.
-   - *16/11/2026:* el aprendizaje automático de correcciones agrega líneas `a => b` al diccionario existente (`notasvoz.gamma.dict.v1`, **sin cifrar**) y el campo booleano `learnAuto` a la configuración existente (`notasvoz.gamma.cfg.v1`). No hay claves nuevas. Solo se aprenden palabras en minúscula y sin cifras (no nombres propios), pero provienen de lo dictado: no usar datos reales. El aviso de lo aprendido usa `textContent`.
+   - *16/11/2026:* el aprendizaje automático de correcciones agrega líneas `a => b` al diccionario existente (`notasvoz.gamma.dict.v1`, **sin cifrar**) y el campo booleano `learnAuto` a la configuración existente (`notasvoz.gamma.cfg.v1`). No hay claves nuevas. Solo se aprenden palabras en minúscula y sin cifras (no nombres propios), pero provienen de lo dictado: no usar datos reales. El aviso de lo aprendido usa `textContent`. *(Hallazgo C3 del 8/12/2026: falta filtrar mayúsculas/cifras también en las palabras de contexto `prev`/`next`.)*
+   - *17–22/11/2026 (documentado el 8/12/2026):* claves operativas adicionales en `localStorage` (sin contenido clínico ni notas): `dictavoz.ui.bienvenida.v1` (`WELCOME_SEEN`, marca booleana `'1'` para ocultar la tarjeta de bienvenida tras la primera visita), `notasvoz.k2.lote.v3` (`K2_JOURNAL`, diario técnico de lote durante una restauración K2) y `notasvoz.k2.reemplazo.v1` (`K2R_JOURNAL`, diario de fases durante un reemplazo K2, con nombre de archivo del respaldo previo).
 
 ## Qué está confirmado
 
@@ -158,6 +170,7 @@ Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]
 | 4 | La rama `main` no está protegida: se puede publicar aunque las pruebas fallen. | Baja/Media | **ABIERTO. Decisión del usuario** (configuración de GitHub: exigir que pasen las pruebas antes de unir). Ninguna IA debe cambiarla sin pedido. |
 | 5 | Todas las páginas bajo `ignabidon.github.io` comparten el almacenamiento del navegador. Hoy solo existe esta; si se publicara otra, podría leer las notas. | Baja hoy | **VIGILAR.** No publicar otra página en esa cuenta sin aislar (dominio propio) o sin revisar este punto. |
 | 6 | El flujo de GitHub Actions usa `actions/checkout@v4` y `setup-node@v4` por etiqueta, no por huella; permisos ya limitados a lectura. | Baja | Abierto, menor. |
+| 7 | Auditoría 8/12/2026: **C1** (`loadAudioFile` promete no guardar y guarda sin cifrar sin bóveda), **C2** (`#clearLocalTexts` omite `CONV_KEY`), **C3** (`autoLearn` puede guardar nombres/cifras en palabras de contexto), **C4** (`convCopy`/`#convTxt` saltean `anonOk()`), **C5** (`<dialog>` sobre `#vaultLock`). | Alta | **ABIERTO (Fase 1).** Bloqueante para uso con datos reales. |
 
 ## Orígenes permitidos (CSP)
 
@@ -198,7 +211,8 @@ Todo lo demás está en `default-src 'none'` (sin objetos, sin marcos, sin formu
 - [ ] Probar la protección cifrada en Brave del Motorola con datos ficticios: activar, anotar el código, registrar la huella, recargar, desbloquear con huella y con contraseña, autobloqueo con la pantalla apagada y tiempo de desbloqueo. **Confirmación del usuario necesaria.**
 - [x] Cifrar los audios guardados (segunda etapa): **hecho en E2 para los audios nuevos por nota** (16/11/2026, sin probar en el Motorola). El audio suelto viejo no se migra (D7).
 - [x] Copia cifrada exportable, **crear y verificar** (K1, 17/11/2026; prueba técnica, sin probar en el Motorola).
-- [ ] Copia cifrada: **restaurar** (K2). Hasta entonces la copia no se puede volver a cargar en la app.
+- [x] Copia cifrada: **restaurar** (K2, instalación vacía #61 y reemplazo #65; experimental en `main`, **sin probar en el Motorola**). Pendiente corregir el formulario oculto tras recargar al ofrecer nuevo código de recuperación (`vaultNewCode`).
+- [ ] Corregir hallazgos críticos C1–C5 de la auditoría del 8/12/2026 (punto 7).
 - [ ] Evaluar CSP más estricta (huellas/nonce en lugar de `'unsafe-inline'`) cuando el código se estabilice.
 - [ ] Agregar fecha y resultado a este archivo cuando se complete cada punto.
 
