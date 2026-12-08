@@ -988,6 +988,68 @@ test('seguridad (U10): Whisper empaquetado localmente sin jsDelivr y con integri
   }
 });
 
+test('android (M4): Capacitor, privacidad sin copias automáticas, permisos mínimos y modelo Base embebido offline', async () => {
+  const rd = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const cap = JSON.parse(rd('capacitor.config.json'));
+  assert.equal(cap.appId, 'ar.dictavoz.app');
+  assert.equal(cap.appName, 'DictaVoz');
+  assert.equal(cap.webDir, 'www');
+  assert.equal(cap.server?.androidScheme, 'https');
+  assert.equal(cap.android?.allowMixedContent, false);
+
+  const manifestXml = rd('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifestXml, /android:allowBackup="false"/);
+  assert.match(manifestXml, /android:fullBackupContent="@xml\/backup_rules"/);
+  assert.match(manifestXml, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+  assert.match(manifestXml, /android:usesCleartextTraffic="false"/);
+  assert.match(manifestXml, /android\.permission\.RECORD_AUDIO/);
+  for (const badPerm of ['READ_CONTACTS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'READ_SMS', 'CAMERA', 'READ_CALL_LOG']) {
+    assert.ok(!manifestXml.includes(badPerm), 'permiso innecesario en AndroidManifest: ' + badPerm);
+  }
+  const backupRules = rd('android/app/src/main/res/xml/backup_rules.xml');
+  const extractRules = rd('android/app/src/main/res/xml/data_extraction_rules.xml');
+  for (const domain of ['root', 'file', 'database', 'sharedpref', 'external']) {
+    assert.match(backupRules, new RegExp(`exclude domain="${domain}"`));
+    assert.match(extractRules, new RegExp(`exclude domain="${domain}"`));
+  }
+
+  const baseManifest = JSON.parse(rd('scripts/whisper-base-manifest.json'));
+  assert.equal(baseManifest.model, 'Xenova/whisper-base');
+  assert.match(baseManifest.revision, /^[0-9a-f]{40}$/);
+  assert.ok(baseManifest.files['onnx/encoder_model_quantized.onnx']);
+  assert.ok(baseManifest.files['onnx/decoder_model_merged_quantized.onnx']);
+  for (const [fname, meta] of Object.entries(baseManifest.files)) {
+    assert.ok(Number.isInteger(meta.bytes) && meta.bytes > 0, 'bytes inválido: ' + fname);
+    assert.match(meta.sha256, /^[0-9a-f]{64}$/, 'sha256 inválido: ' + fname);
+  }
+
+  // Verificar que el Worker carga un modelo embebido 100 % offline sin permitir descargas remotas.
+  const source = html.slice(html.indexOf('function workerBody(){'), html.indexOf('let engine = null'));
+  const messages = [], calls = [];
+  const wasm = {numThreads: 4, proxy: false, wasmPaths: ''};
+  const env = {allowLocalModels: false, allowRemoteModels: true, localModelPath: '', backends: {onnx: {wasm}}};
+  const lib = {env, pipeline: async (task, model, opts) => { calls.push({model, opts, allowLocal: env.allowLocalModels, allowRemote: env.allowRemoteModels, localModelPath: env.localModelPath}); return async () => ({text: 'Nota ficticia offline.'}); }};
+  const self = {postMessage: m => messages.push(m)};
+  const global = {crossOriginIsolated: false, navigator: {userAgent: 'Chrome/142 Android', gpu: {requestAdapter: async () => ({info: {}})}}};
+  const code = source.replace("import(base + 'transformers.min.js')", 'Promise.resolve(testLib)');
+  new Function('self', 'globalThis', 'testLib', code + ';workerBody();')(self, global, lib);
+
+  await self.onmessage({data: {type: 'load', id: 1, model: 'Xenova/whisper-base', accel: 'auto', vendorBase: 'https://localhost/vendor/transformers/', modelsBase: 'https://localhost/models/', bundledModels: ['Xenova/whisper-base']}});
+  assert.equal(messages.at(-1).type, 'ready');
+  assert.equal(messages.at(-1).backend, 'CPU');
+  assert.equal(calls.at(-1).allowLocal, true);
+  assert.equal(calls.at(-1).allowRemote, false);
+  assert.equal(calls.at(-1).localModelPath, 'https://localhost/models/');
+  assert.equal(calls.at(-1).opts.local_files_only, true);
+
+  // Un modelo opcional no embebido vuelve a permitir descarga remota bajo demanda.
+  await self.onmessage({data: {type: 'load', id: 2, model: 'Xenova/whisper-small', accel: 'cpu', vendorBase: 'https://localhost/vendor/transformers/', modelsBase: 'https://localhost/models/', bundledModels: ['Xenova/whisper-base']}});
+  assert.equal(messages.at(-1).type, 'ready');
+  assert.equal(calls.at(-1).allowLocal, false);
+  assert.equal(calls.at(-1).allowRemote, true);
+  assert.equal(calls.at(-1).opts.local_files_only, undefined);
+});
+
 test('seguridad: ya no se carga la librería externa de MP3 (lamejs retirada en P6)', () => {
   assert.doesNotMatch(html, /lamejs|loadLame/);
 });

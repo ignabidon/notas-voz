@@ -112,7 +112,7 @@ try {
   const load = async () => {
     await sleep(400);   // la página anterior suelta su candado de pestaña al descargarse
     await call('Page.navigate', {url: ORIGIN + '/'});
-    for (let i = 0; i < 150; i++) { try { if (await run('document.readyState==="complete" && typeof k2Replace==="function" && typeof convStore==="object"')) break; } catch (e) {} await sleep(100); if (i === 149) throw Error('la app no inició'); }
+    for (let i = 0; i < 150; i++) { try { if (await run('document.readyState==="complete" && typeof k2Replace==="function" && typeof convStore==="object" && (vault.state==="locked" || convStore.data!==null)')) break; } catch (e) {} await sleep(100); if (i === 149) throw Error('la app no inició'); }
     await run(LIB);
   };
   const reset = async () => { await call('Page.navigate', {url: 'about:blank'}); await sleep(400); await call('Storage.clearDataForOrigin', {origin: ORIGIN, storageTypes: 'all'}); await load(); };
