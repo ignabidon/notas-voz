@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 8/12/2026 (PR #83, #84/Fase 1, #85/Fase 2 y #86/P6 unidos a `main`; **Punto 3 — limpieza de CSS muerto, modularización `css/`+`js/` y CSP sin `'unsafe-inline'`** en rama `refactor/modularizar-css-js-csp`).  
+> **Última actualización:** 8/12/2026 (PR #83–#87 unidos a `main` hasta `e15fd7f`; confirmación parcial en Motorola G56 5G + correcciones del paso 5 en rama `fix/anonimizar-copiar-deshacer-motorola`).  
 > **Una sola página, un solo estado.** Quien termina un paso **reescribe esta página** (no apila carteles arriba) y archiva la versión anterior en `docs/historial/`. Si algo de acá contradice al código de `main`, vale el código; si contradice a `docs/DECISIONES.md`, vale ese registro.
 
 ## Cómo está organizada la documentación
@@ -9,15 +9,15 @@
 - Decisiones de Ignacio: [docs/DECISIONES.md](docs/DECISIONES.md)
 - Reglas permanentes y seguridad: [AGENTS.md](AGENTS.md) · [SEGURIDAD.md](SEGURIDAD.md)
 - Tablero de pasos de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
-- Pedidos para copiar y pegar: [docs/PEDIDOS.md](docs/PEDIDOS.md)
+- Guía corta para pruebas en el Motorola: [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md)
 
 ## Qué es la app hoy
 
-**DictaVoz** (antes *DictaNota*; cambió solo lo visible) es una aplicación web local sin bundler (`/index.html` + `css/app.css` + `js/*.js`), publicada en https://ignabidon.github.io/notas-voz/ desde `main`. Transcribe voz a texto localmente en el dispositivo con Whisper, organiza notas en **cuadernos** con reproductor compacto por nota, ofrece anonimización asistida y protección cifrada opcional (contraseña, código de recuperación y huella) con copias verificables y restauración experimental (`.dictanota`).
+**DictaVoz** (antes *DictaNota*; cambió solo lo visible) es una aplicación web local sin bundler (`/index.html` + `css/app.css` + `js/*.js`, CSP sin `'unsafe-inline'`), publicada en https://ignabidon.github.io/notas-voz/ desde `main`. Transcribe voz a texto localmente en el dispositivo con Whisper, organiza notas en **cuadernos** con reproductor compacto por nota, ofrece anonimización asistida y protección cifrada opcional (contraseña, código de recuperación y huella) con copias verificables y restauración experimental (`.dictanota`).
 
 > **Uso experimental:** no usar con datos reales de pacientes hasta completar la validación física en el Motorola G56 5G (ver [SEGURIDAD.md](SEGURIDAD.md)).
 
-## Qué está en `main` (hasta `a71cdcf`, PR #86)
+## Qué está en `main` (hasta `e15fd7f`, PR #87)
 
 | Qué | Pasos / PR |
 |---|---|
@@ -30,29 +30,26 @@
 | Formulario de contraseña visible en Copias y mensajes honestos de descarga | #73 (`4211a02`) |
 | Texto de arranque rioplatense para Whisper (#74), «Cuaderno de margen» (#75, #76), correcciones móviles (#77), voseo (#79), «Transcribir audio» en notas sin texto (#80) | #74, #75, #76, #77, #79, #80 |
 | Acceso a anonimizar por nota, búsqueda por nombre, «Conservar audio» activado de entrada (A6), reproductor compacto (U15), avisos de privacidad y diagnóstico desde Ajustes | #82 (`7542b06`) |
-| Orden de proceso, `.gitattributes` / tests Windows, `dictar-simple-browser.mjs` en CI (22 suites Chrome), limpieza de raíz y docs; `main` protegida (`U11`) | #83 (`dc61aef`) |
-| Fase 1: correcciones críticas de privacidad, borrado de cuadernos, aprendizaje automático, K2 visible y bóveda (C1–C5, A4, A5, A6, A8) | #84 (`11e7692`) |
-| Fase 2: anonimización (A1–A3), reconexión IDB, reproductor móvil, prompt rioplatense/CPU Whisper, marcas y UI móvil; `W2` confirmada para Antigravity | #85 (`19d954a`) |
-| P6 (`A7`/`A8`/`A14`): retiro del audio suelto antiguo (`notasvoz-gamma-audio`), `lamejs` y código muerto; purga automática segura con `purgeLegacyAudioDb()` | #86 (`a71cdcf`) |
+| Orden de proceso, `.gitattributes` / tests Windows, `dictar-simple-browser.mjs` en CI, limpieza de raíz y docs; `main` protegida (`U11`) | #83 (`dc61aef`) |
+| Fase 1 (C1–C5, A4–A6, A8), Fase 2 (anonimización A1–A3, audio móvil/Whisper/reproductor/UI; `W2` confirmada), P6 (retiro de audio suelto y `lamejs`) y Punto 3 (CSS limpio, modularización `css/`+`js/` y CSP sin `'unsafe-inline'`) | #84 (`11e7692`), #85 (`19d954a`), #86 (`a71cdcf`), #87 (`e15fd7f`) |
 
 ## PR en curso (8/12/2026)
 
-- **PR de Punto 3** (`refactor/modularizar-css-js-csp`): elimina CSS muerto (109 reglas / 157 selectores), extrae `css/app.css` y 8 módulos locales en `js/` sin bundler (`index.html` pasa de 8.027 a 611 líneas), endurece la CSP eliminando `'unsafe-inline'` en `script-src` y `style-src`, y adapta las 27 suites de prueba (`tests/load-app.mjs` y `tests/serve.mjs`). Se une con CI en verde según `W2`.
+- **PR correcciones prueba Motorola (paso 5)** (`fix/anonimizar-copiar-deshacer-motorola`): corrige los tres problemas reportados por Ignacio en su Motorola G56 5G: (1) teléfonos con comas (`11, 5555, 1234`) y dictados en palabras (`once, cinco cinco…`) ahora se anonimizan como `[número]`; (2) `scanLeft`/`anonOk` detectan teléfonos, fechas, personas de la tabla y notas sin anonimizar antes de copiar/exportar, con respaldo de portapapeles en Android; (3) «Deshacer» en Anonimizar persiste en el borrador, revierte incluso si se guardó en la misma sesión, avisa antes de sobrescribir una nota guardada, oculta `#undo` cuando no hay nada para deshacer y suma «Copiar texto anonimizado». Se une con CI en verde según `W2`.
 
 ## Pasos a seguir (en este orden)
 
-1. **Prueba corta en el Motorola G56 5G (datos inventados):** validar en Brave la nueva CSP sin `'unsafe-inline'` y carga modular desde GitHub Pages, Whisper rioplatense (#74 + limpieza de ecos parciales), modo nocturno y letra Grande, «Transcribir audio» (#80), correcciones de Fase 1 / Fase 2 / P6 y prueba de restauración K2.
+1. **Re-probar el paso 5 en el Motorola G56 5G** (datos inventados): copiar sin anonimizar (aviso), anonimizar nombre + teléfono, «Copiar texto anonimizado» y «Deshacer». Opcional: restauración K2 en pestaña incógnito y almacenamiento persistente.
 2. **Siguientes hitos del plan:** **T** (mudar texto a IndexedDB junto a los audios, `A9` — **requiere permiso explícito de Ignacio antes de programar y antes de unir**) y **AO** (originales recuperables cifrados, `D1`/`D3`/`U8`/`Q2`).
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` en `a71cdcf` (PR #86, protegido en GitHub con `prueba-estatica` obligatoria). Punto 3 en rama `refactor/modularizar-css-js-csp`.
-- **Pruebas técnicas:** **206 pruebas en Node** (5 suites, todas en verde en Windows, incluyendo verificación de CSP sin `'unsafe-inline'` y cero scripts/estilos en línea) y **22 suites de Chrome** en `.github/workflows/verificar-delta.yml`.
-- **Probado en el Motorola:** última prueba confirmada por Ignacio el 21/11 (grabar, conservar/reproducir audio, cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada de 10 cuadernos / 16 notas / 9 audios) y revisión visual de «Cuaderno de margen» el 24/11. **Sin probar aún en el Motorola:** restauración K2, CSP sin `'unsafe-inline'`, carga modular desde GitHub Pages, Whisper rioplatense (#74), «Transcribir audio» (#80), PR #77, PR #82, Fase 1, Fase 2 y P6.
-
-## Pendientes sin prioridad o sin decidir
-
-Ver `docs/DECISIONES.md` (tabla `Q`): formalizar política de publicación del formato 2 (`Q1`), reglas de `AO` (`Q2`), deshacer una edición guardada, mensaje de «otra pestaña» más claro y alojar Whisper en el repositorio (`Q3` / `U10`; `lamejs` ya fue retirada en P6).
+- **Código guardado:** `main` en `e15fd7f` (PR #87, protegido en GitHub con `prueba-estatica` obligatoria). Correcciones del paso 5 en rama `fix/anonimizar-copiar-deshacer-motorola`.
+- **Pruebas técnicas:** **207 pruebas en Node** (5 suites, todas en verde en Windows) y **22 suites de Chrome** en `.github/workflows/verificar-delta.yml`.
+- **Probado en el Motorola G56 5G (Brave):**
+  - **8/12/2026 (sobre `e15fd7f`):** confirmados carga modular en GitHub Pages bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor (reproducir, adelantar barra, pausar y reanudar).
+  - **21/11/2026:** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada (10 cuadernos / 16 notas / 9 audios).
+  - **Sin probar / re-probar aún en el Motorola:** paso 5 tras el fix de hoy, restauración K2 y respuesta de almacenamiento persistente.
 
 ## Historia
 

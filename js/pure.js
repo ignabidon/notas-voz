@@ -297,6 +297,7 @@ function anonNames(text, S){
       let last = i + 2 * (r.w.length - 1);
       if (r.out) {
         while (more(last)) last += 2;
+        if (S.trackRules) S.found.push(parts.slice(i, last + 1).join(''));
         out.push(r.out); S.stat.t++;
       } else {
         const phrase = parts.slice(i, last + 1).join('');
@@ -329,6 +330,80 @@ function sentenceStarters(text, S){
     seen.add(w); res.push(p);
   });
   return res;
+}
+/* Teléfonos, DNI y secuencias numéricas (dígitos con espacios/guiones/puntos/comas y números hablados en español) */
+const ANON_DIGIT_SEQ = /\+?(?:\(\d{1,5}\)[ \t.-]*)?\d(?:[ \t().-]|,[ \t]*|\.[ \t]*(?=\d)|\d){4,}\d/g;
+const ANON_NUM_WORDS = new Set([
+  'cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve',
+  'diez','once','doce','trece','catorce','quince','dieciseis','diecisiete','dieciocho','diecinueve',
+  'veinte','veintiuno','veintidos','veintitres','veinticuatro','veinticinco','veintiseis','veintisiete','veintiocho','veintinueve',
+  'treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa',
+  'cien','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos','mil'
+]);
+const ANON_NUM_CUES = new Set(['telefono','tel','celular','cel','whatsapp','dni','documento','cuil','cuit','cbu','numero','nro','fijo','movil']);
+function anonMaskSpokenNumbers(text, onHit){
+  const parts = String(text || '').match(TOK) || [], n = parts.length;
+  const isNumTok = p => /^\d+$/.test(p) || ANON_NUM_WORDS.has(norm(p));
+  const isSep = p => /^[ \t,.-]+$/.test(p) && !/\n/.test(p);
+  const inBracket = idx => {
+    const before = parts.slice(0, idx).join('');
+    return before.lastIndexOf('[') > before.lastIndexOf(']');
+  };
+  const hasCueBefore = idx => {
+    let words = 0;
+    for (let j = idx - 1; j >= 0 && words < 5; j--) {
+      if (/[.!?\n¿¡]/.test(parts[j])) break;
+      if (/^[\p{L}\p{N}]+$/u.test(parts[j])) {
+        words++;
+        if (ANON_NUM_CUES.has(norm(parts[j]))) return true;
+      }
+    }
+    return false;
+  };
+  const out = []; let i = 0;
+  while (i < n) {
+    if (isNumTok(parts[i]) && !inBracket(i)) {
+      let last = i, valCount = 0, digitCount = 0;
+      const addTok = p => {
+        if (/^\d+$/.test(p)) { digitCount += p.length; valCount++; }
+        else if (norm(p) !== 'mil') valCount++;
+      };
+      addTok(parts[i]);
+      let k = i;
+      while (k + 1 < n) {
+        if (k + 2 < n && isSep(parts[k + 1]) && isNumTok(parts[k + 2]) && !inBracket(k + 2)) {
+          k += 2; last = k; addTok(parts[k]); continue;
+        }
+        if (k + 4 < n && /^[ \t]+$/.test(parts[k + 1]) && norm(parts[k + 2]) === 'y' && /^[ \t]+$/.test(parts[k + 3]) && isNumTok(parts[k + 4]) && !inBracket(k + 4)) {
+          k += 4; last = k; addTok(parts[k]); continue;
+        }
+        break;
+      }
+      const phrase = parts.slice(i, last + 1).join('');
+      if (valCount >= 4 || digitCount >= 6 || (valCount >= 3 && hasCueBefore(i))) {
+        if (onHit) onHit(phrase);
+        out.push('[número]'); i = last + 1; continue;
+      }
+    }
+    out.push(parts[i]); i++;
+  }
+  return out.join('');
+}
+function anonMaskNumbers(text, onHit){
+  let s = String(text || '');
+  s = s.replace(ANON_DIGIT_SEQ, (m, off, str) => {
+    const before = str.slice(0, off);
+    if (before.lastIndexOf('[') > before.lastIndexOf(']')) return m;
+    if ((m.match(/\d/g) || []).length < 6) return m;
+    if (onHit) onHit(m);
+    return '[número]';
+  });
+  return anonMaskSpokenNumbers(s, onHit);
+}
+function anonFindNumbers(text){
+  const hits = [];
+  anonMaskNumbers(text, h => hits.push(h));
+  return hits;
 }
 /*PURE-END*/
 /*CONV-START*/

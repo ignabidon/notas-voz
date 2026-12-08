@@ -970,6 +970,9 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 .c-anon:has(#undo:not(:disabled)) .anon-before{display:none}
 .c-anon:has(#undo:not(:disabled)) [data-go-view="transcripcion"]{display:block;width:100%;min-height:48px;margin:10px 0;background:var(--acc);color:var(--acc-ink)}
 .c-anon:has(#undo:not(:disabled)) #anon:disabled{display:none}
+#undo:disabled{display:none}
+#anonCopy{min-height:56px;border:1px solid var(--line);border-radius:var(--r-row);font-weight:750;font-size:max(15px,calc(15px * var(--text-scale)))}
+.sr-copy{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
 .aj-group,.aj-status,.vault-lock form{box-shadow:none}
 @media(max-width:760px){
   body[data-view="transcripcion"] .conv-menu:not([hidden]){position:fixed;z-index:9;left:8px;right:8px;bottom:var(--dock-space);max-height:calc(100dvh - var(--dock-space) - 12px);overflow:auto;display:grid;grid-template-columns:1fr;background:var(--card);padding:10px;border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 -6px 24px var(--shadow-ring)}
