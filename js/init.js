@@ -269,8 +269,10 @@ const MODEL_HELP = {
   'Xenova/whisper-base': 'Base: equilibrio entre precisión y velocidad. Recomendado para uso cotidiano en el celular.',
   'Xenova/whisper-small': 'Small: prioriza la precisión, pero puede tardar bastante y usar más memoria.'
 };
+const isBundledModel = id => Array.isArray(window.DICTAVOZ_BUNDLED_MODELS) && window.DICTAVOZ_BUNDLED_MODELS.includes(id);
 function updateModelHint(){
-  $('modelHint').textContent = MODEL_HELP[$('model').value] || '';
+  const curModel = $('model').value;
+  $('modelHint').textContent = (MODEL_HELP[curModel] || '') + (isBundledModel(curModel) ? ' Incluido en la app: funciona sin internet.' : '');
   const now = document.getElementById('ajCalidadNow');
   if (now) { const motor = document.querySelector('input[name="eng"]:checked'); now.textContent = motor?.value === 'native' ? 'Dictado local del navegador' : ($('model').selectedOptions[0]?.textContent || ''); }
   const quick = document.getElementById('betaWhisperLabel');
@@ -298,6 +300,7 @@ function loadCfg(){
     if (typeof c.learnAuto === 'boolean') $('learnAuto').checked = c.learnAuto;
     if (typeof c.listPreview === 'boolean') $('listPreview').checked = c.listPreview;
     if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
+    else if (!c.model && isBundledModel('Xenova/whisper-base')) $('model').value = 'Xenova/whisper-base';
     else if (!c.model && matchMedia('(pointer:coarse)').matches) $('model').value = 'Xenova/whisper-base'; // en celulares, la opción rápida por defecto
     if (c.accel && hasOpt($('accel'), c.accel)) $('accel').value = c.accel;
     if (c.mic && hasOpt($('mic'), c.mic)) $('mic').value = c.mic;

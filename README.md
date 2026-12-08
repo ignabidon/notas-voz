@@ -39,10 +39,11 @@ DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositiv
 |---|---|
 | `index.html` | Entrada HTML oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
 | `css/app.css` | Hoja de estilos unificada (variables claro/nocturno, diseño móvil y accesibilidad). |
-| `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
+| `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `bundled-models.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
 | `vendor/transformers/` | Motor Whisper `@huggingface/transformers@3.8.1` + ONNX WASM empaquetados localmente con manifiesto `SHA256SUMS.json` (`U10`). |
-| `tests/` | 5 suites unitarias en Node (**208 pruebas**) y 23 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
-| `.github/workflows/dictavoz-ci.yml` | Flujo de CI en GitHub Actions (check obligatorio `prueba-estatica`). |
+| `android/` + `scripts/` | Proyecto Capacitor Android (`ar.dictavoz.app`), privacidad sin backups automáticos y scripts de empaquetado + verificación SHA-256 de Whisper Base (`M4`). |
+| `tests/` | 5 suites unitarias en Node (**209 pruebas**) y 23 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
+| `.github/workflows/` | `dictavoz-ci.yml` (check obligatorio `prueba-estatica`) y `dictavoz-android-apk.yml` (compilación automática del APK). |
 
 ### Documentación esencial
 Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados en [docs/INDICE.md](docs/INDICE.md).
@@ -65,7 +66,7 @@ Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados 
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (208 pruebas; Windows y Linux)
+# Pruebas unitarias en Node (209 pruebas; Windows y Linux)
 node --test tests/dictavoz-core.test.mjs tests/dictavoz-borradores-audio.test.mjs tests/dictavoz-restauracion.test.mjs tests/dictavoz-audio-integridad.test.mjs tests/dictavoz-registros.test.mjs
 
 # Ejemplos de pruebas de interfaz en Chrome (en Windows se puede definir CHROME_BIN)

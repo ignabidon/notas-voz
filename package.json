@@ -1,0 +1,20 @@
+{
+  "name": "dictavoz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DictaVoz — notas de voz locales con Whisper, anonimización y protección cifrada (web + Android Capacitor)",
+  "scripts": {
+    "test": "node --test tests/dictavoz-core.test.mjs tests/dictavoz-borradores-audio.test.mjs tests/dictavoz-restauracion.test.mjs tests/dictavoz-audio-integridad.test.mjs tests/dictavoz-registros.test.mjs",
+    "android:fetch-base": "node scripts/fetch-whisper-base.mjs",
+    "android:prepare": "node scripts/prepare-android-web.mjs",
+    "android:prepare-full": "node scripts/prepare-android-web.mjs --with-whisper-base",
+    "android:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3"
+  }
+}

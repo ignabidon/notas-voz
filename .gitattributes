@@ -8,4 +8,5 @@
 *.ico binary
 *.dictanota binary
 *.wasm binary
+*.jar binary
 vendor/transformers/** binary

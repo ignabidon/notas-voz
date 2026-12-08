@@ -1390,7 +1390,7 @@ function pauseNative(p){
 
 /* ---------- Whisper local: motor en segundo plano (Worker) ---------- */
 function workerBody(){
-  let asr = null, key = '', be = 'CPU', lib = null, model = '', stage = '', vendorBase = '';
+  let asr = null, key = '', be = 'CPU', lib = null, model = '', stage = '', vendorBase = '', modelsBase = '', bundledModels = [];
   let promptCacheKey = '', promptCacheIds = null, promptUnsupported = false;
   const PROMPT_AR = 'Bueno, contame vos cómo estás. ¿Querés que lo charlemos? Dale, tenés razón, sentate.';
   const PROMPT_ECHOES = [
@@ -1428,17 +1428,29 @@ function workerBody(){
     return lib;
   }
   async function build(m, gpu){
-    const { pipeline } = await getLib();
+    const l = await getLib();
+    const { pipeline } = l;
+    const bundled = Boolean(modelsBase && bundledModels.includes(m));
+    if (bundled) {
+      l.env.allowLocalModels = true;
+      l.env.localModelPath = modelsBase;
+      l.env.allowRemoteModels = false;
+    } else {
+      l.env.allowLocalModels = false;
+      l.env.allowRemoteModels = true;
+    }
     stage = 'preparación del modelo';
     const progress_callback = p => { if (p.status === 'progress' && p.progress != null) say({type:'progress', progress:p.progress}); };
     if (gpu) return pipeline('automatic-speech-recognition', m, { device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, progress_callback });
-    return pipeline('automatic-speech-recognition', m, { progress_callback });
+    return pipeline('automatic-speech-recognition', m, { progress_callback, ...(bundled ? { local_files_only: true } : {}) });
   }
   async function load(m, accel){
     const k = m + '|' + accel;
     if (asr && key === k) return;
     asr = null; be = 'CPU'; model = m; promptCacheKey = ''; promptCacheIds = null; promptUnsupported = false;
-    if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) { accel = 'cpu'; note('Firefox: modo compatible con procesador, sin WebGPU.'); }
+    const bundled = Boolean(modelsBase && bundledModels.includes(m));
+    if (bundled) { accel = 'cpu'; note('Modelo incluido en la app: se carga localmente sin conexión a internet.'); }
+    else if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) { accel = 'cpu'; note('Firefox: modo compatible con procesador, sin WebGPU.'); }
     if (accel === 'cpu') note('Placa de video: se usa solo procesador por configuración o compatibilidad.');
     else {
       try {
@@ -1462,7 +1474,13 @@ function workerBody(){
   }
   self.onmessage = async ({data: m}) => {
     try {
-      if (m.type === 'load') { if (m.vendorBase) vendorBase = String(m.vendorBase); await load(m.model, m.accel); say({type:'ready', id:m.id, backend:be}); }
+      if (m.type === 'load') {
+        if (m.vendorBase) vendorBase = String(m.vendorBase);
+        if (typeof m.modelsBase === 'string') modelsBase = m.modelsBase;
+        if (Array.isArray(m.bundledModels)) bundledModels = m.bundledModels.map(String);
+        await load(m.model, m.accel);
+        say({type:'ready', id:m.id, backend:be});
+      }
       else if (m.type === 'run') {
         const opt = {language:'spanish', task:'transcribe'};
         // Texto de arranque rioplatense (cacheado por modelo): orienta a Whisper hacia el voseo («querés», no «queréis»).
@@ -1558,10 +1576,11 @@ function ensureModel(){
   const model = $('model').value, accel = $('accel').value, key = model + '|' + accel;
   if (ready && readyKey === key) return ready;
   readyKey = key; modelLoading = true; modelErr = ''; $('bar').style.display = 'block'; $('barI').style.width = '0';
-  const vendorBase = (globalThis.location && globalThis.location.href && globalThis.location.href !== 'about:blank')
-    ? new URL('vendor/transformers/', globalThis.location.href).href
-    : 'vendor/transformers/';
-  const p = call({type:'load', model, accel, vendorBase}).then(r => { backend = r.backend; return r; });
+  const hasLoc = Boolean(globalThis.location && globalThis.location.href && globalThis.location.href !== 'about:blank');
+  const vendorBase = hasLoc ? new URL('vendor/transformers/', globalThis.location.href).href : 'vendor/transformers/';
+  const modelsBase = hasLoc ? new URL('models/', globalThis.location.href).href : 'models/';
+  const bundledModels = Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS.slice() : [];
+  const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; return r; });
   p.then(() => { if (ready === p) { modelLoading = false; $('bar').style.display = 'none'; } },
          e => { if (ready === p) { ready = null; modelLoading = false; modelErr = e.message || String(e); $('bar').style.display = 'none'; logDiag('No se pudo preparar el modelo' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + modelErr); } });
   return ready = p;

@@ -1,0 +1,163 @@
+name: DictaVoz · Compilar APK Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: 'Tipo de instalador APK'
+        required: true
+        default: 'experimental'
+        type: choice
+        options:
+          - experimental
+          - estable
+      incluir_whisper_base:
+        description: 'Incluir Whisper Base verificado por SHA-256 dentro del APK (100 % offline)'
+        required: true
+        default: true
+        type: boolean
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - '.github/workflows/dictavoz-android-apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'vendor/**'
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - '.github/workflows/dictavoz-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compilar-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TIPO_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.tipo || 'experimental' }}
+      CON_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.incluir_whisper_base || true }}
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Configurar Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Instalar dependencias de Capacitor
+        run: npm ci --no-audit --no-fund
+
+      - name: Caché de Whisper Base verificado
+        if: env.CON_BASE == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache/models
+          key: whisper-base-${{ hashFiles('scripts/whisper-base-manifest.json') }}
+
+      - name: Descargar y verificar SHA-256 de Whisper Base
+        if: env.CON_BASE == 'true'
+        run: node scripts/fetch-whisper-base.mjs
+
+      - name: Preparar activos web en www/ (sin docs ni tests)
+        run: |
+          if [ "$CON_BASE" = "true" ]; then
+            node scripts/prepare-android-web.mjs --with-whisper-base
+          else
+            node scripts/prepare-android-web.mjs
+          fi
+
+      - name: Sincronizar activos con Capacitor Android
+        run: npx cap sync android
+
+      - name: Verificar que no se empaquetaron docs, tests ni secretos
+        run: |
+          PUB="android/app/src/main/assets/public"
+          for forbidden in docs tests scripts android .git .github README.md CAMBIOS.md AGENTS.md SEGURIDAD.md; do
+            if [ -e "$PUB/$forbidden" ]; then
+              echo "ERROR: ruta prohibida encontrada en el paquete Android: $PUB/$forbidden"
+              exit 1
+            fi
+          done
+          ls -la "$PUB"
+
+      - name: Preparar keystore estable (solo si tipo=estable)
+        if: env.TIPO_APK == 'estable'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ERROR: falta el secret ANDROID_KEYSTORE_BASE64 para compilar un APK estable firmado."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dictavoz-release.jks"
+
+      - name: Compilar APK Android con Gradle
+        working-directory: android
+        env:
+          DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
+          DICTAVOZ_KEYSTORE_PATH: ${{ env.TIPO_APK == 'estable' && format('{0}/dictavoz-release.jks', runner.temp) || '' }}
+          DICTAVOZ_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          DICTAVOZ_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          DICTAVOZ_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "$TIPO_APK" = "estable" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Limpiar keystore temporal
+        if: always() && env.TIPO_APK == 'estable'
+        run: rm -f "$RUNNER_TEMP/dictavoz-release.jks"
+
+      - name: Preparar artefacto APK y resumen SHA-256
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          mkdir -p dist-apk
+          if [ "$TIPO_APK" = "estable" ]; then
+            SRC="android/app/build/outputs/apk/release/app-release.apk"
+            OUT="dist-apk/DictaVoz-estable-${SHORT_SHA}.apk"
+          else
+            SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+            OUT="dist-apk/DictaVoz-prueba-${SHORT_SHA}.apk"
+          fi
+          cp "$SRC" "$OUT"
+          SIZE_MB=$(du -h "$OUT" | cut -f1)
+          HASH=$(sha256sum "$OUT" | cut -d' ' -f1)
+          {
+            echo "## APK de DictaVoz generado"
+            echo "- **Archivo:** \`$(basename "$OUT")\`"
+            echo "- **Tipo:** \`$TIPO_APK\`"
+            echo "- **Whisper Base incluido (offline):** \`$CON_BASE\`"
+            echo "- **Tamaño:** $SIZE_MB"
+            echo "- **SHA-256:** \`$HASH\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "APK listo: $OUT ($SIZE_MB) SHA-256=$HASH"
+
+      - name: Subir APK descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictavoz-apk-${{ env.TIPO_APK }}-${{ github.run_number }}
+          path: dist-apk/*.apk
+          retention-days: 14

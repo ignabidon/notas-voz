@@ -1,0 +1,22 @@
+# Dependencias y artefactos de compilación Android (no se suben al repositorio)
+node_modules/
+www/
+.cache/
+
+# Android / Gradle generados
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+android/local.properties
+*.iml
+
+# Claves de firma y secretos (jamás subir al repositorio)
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
