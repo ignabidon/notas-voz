@@ -27,31 +27,39 @@ try {
   const waitFor = async (expr, what, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await run(expr)) return; } catch (e) {} await sleep(100); } throw Error('No se cumplió: ' + what); };
   // Confirmaciones (confirm) de la app: se aceptan.
   listeners.push(m => { if (m.method === 'Page.javascriptDialogOpening') call('Page.handleJavaScriptDialog', {accept: true}); });
-  const ready = 'document.readyState === "complete" && typeof anOpen === "function" && typeof getDb === "function"';
+  const ready = 'document.readyState === "complete" && typeof anOpen === "function" && typeof purgeLegacyAudioDb === "function"';
   const load = async reload => { if (reload) { await run('window.__viejo = true'); await call('Page.reload', {ignoreCache: true}); await waitFor('!window.__viejo', 'recarga'); } else await call('Page.navigate', {url: URL_APP}); await waitFor(ready, 'carga'); };
   const bases = () => run('indexedDB.databases().then(l => l.map(d => d.name).sort())');
   // Foto de lo que existe de Delta 11: notas y audio suelto en la base histórica.
-  const fotoViejo = () => run(`(async () => {
-    const db = await getDb();
-    const leer = (s) => new Promise(res => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => res(r.result); });
-    const meta = await leer('meta'), chunks = await leer('chunks');
-    const bytes = await Promise.all(chunks.map(c => c.b.arrayBuffer().then(b => [c.k, [...new Uint8Array(b)].join(',')])));
-    return JSON.stringify({notas: localStorage.getItem('notasvoz.gamma.v1'), meta, bytes});
-  })()`);
+  const fotoNotas = () => run(`localStorage.getItem('notasvoz.gamma.v1')`);
 
   await load(false);
-  // Sembrar datos inventados de Delta 11.
+  // Sembrar notas legadas y la base histórica de audio suelto de prueba (A8/A14).
   await run(`(async () => {
     localStorage.setItem('notasvoz.gamma.v1', JSON.stringify([{id: 'n1', title: 'Persona Inventada Uno', text: 'texto inventado X-901'}]));
-    await audioPutMeta({id: 'last', sid: 's1', parts: 1}); await audioPutChunk('s1', 0, new Blob([new Uint8Array([1, 2, 3, 4])])); return true;
+    await new Promise((res, rej) => {
+      const r = indexedDB.open('notasvoz-gamma-audio', 1);
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('chunks', {keyPath: 'k'}); d.createObjectStore('meta', {keyPath: 'id'}); };
+      r.onsuccess = () => {
+        const db = r.result, tx = db.transaction(['meta', 'chunks'], 'readwrite');
+        tx.objectStore('meta').put({id: 'last', sid: 's1', parts: 1});
+        tx.objectStore('chunks').put({k: 's1:000000', b: new Blob([new Uint8Array([1, 2, 3, 4])])});
+        tx.oncomplete = () => { db.close(); res(true); };
+        tx.onerror = () => rej(tx.error);
+      };
+      r.onerror = () => rej(r.error);
+    });
+    return true;
   })()`);
-  const antes = await fotoViejo();
-  assert.ok(antes.includes('X-901') && antes.includes('1,2,3,4'), 'la siembra no quedó');
+  const antes = await fotoNotas();
+  assert.ok(antes.includes('X-901'), 'la siembra de notas no quedó');
+  assert.ok((await bases()).includes('notasvoz-gamma-audio'), 'la base vieja de prueba existía antes de recargar');
 
-  // 1) Apagado: cargar la app no crea la base nueva ni cambia lo de Delta 11.
+  // 1) Al cargar la app, P6 (A8/A14) elimina la base vieja de audio suelto sin crear AN_DB ni tocar notas.
   await load(true);
-  assert.deepEqual(await bases(), ['notasvoz-gamma-audio'], 'la base nueva no debe existir al cargar la app');
-  assert.equal(await fotoViejo(), antes, 'los datos de Delta 11 cambiaron');
+  await new Promise(r => setTimeout(r, 300));
+  assert.deepEqual(await bases(), [], 'P6: la base vieja fue purgada y la base nueva no se crea sin audios');
+  assert.equal(await fotoNotas(), antes, 'las notas guardadas en localStorage no cambiaron');
   assert.equal(await run('typeof anTakeLock'), 'function');
 
   // 2) Si alguien la llama, funciona: ficha + primer fragmento juntos, fragmentos, estados, conteo y lectura.
@@ -82,8 +90,8 @@ try {
   assert.deepEqual(r.revision, ['cerrar-interrumpida', 'ok'], 'revisión: uno cerrado con nota y otro interrumpido');
   assert.equal(r.fallo, true); assert.equal(r.fichaTrasFallo, true); assert.equal(r.chunksTrasFallo, 0);
   assert.deepEqual(r.tras, {ficha: true, chunks: 0, otro: 2, fichaOtro: true});
-  assert.deepEqual(await bases(), ['notasvoz-dictanota-audio', 'notasvoz-gamma-audio']);
-  assert.equal(await fotoViejo(), antes, 'usar la base nueva cambió datos de Delta 11');
+  assert.deepEqual(await bases(), ['notasvoz-dictanota-audio']);
+  assert.equal(await fotoNotas(), antes, 'usar la base nueva no cambió las notas');
 
   // 3) Candado universal (K2, 17/11/2026): la app lo toma al arrancar, también sin bóveda; otra toma falla mientras siga viva.
   const l = JSON.parse(await run(`(async () => { await vaultTabLockP; const q = await navigator.locks.query(); const held = q.held.filter(h => h.name === AN_LOCK_NAME).length;

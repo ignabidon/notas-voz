@@ -67,8 +67,8 @@ try{
   await call('Emulation.setDeviceMetricsOverride',{width:360,height:740,deviceScaleFactor:2,mobile:true});
   await reset();
 
-  // La disposición visible y el DOM deben seguir siendo simples tras inicializar.
-  assert.deepEqual(await run(`(()=>{const rec=document.getElementById('grabacion'),dest=document.getElementById('dictDest'),mic=document.getElementById('rec'),adv=document.getElementById('audioAdvanced');return [rec.contains(dest)&&rec.contains(document.getElementById('dictUpload')),mic.getBoundingClientRect().bottom<dest.getBoundingClientRect().top,!rec.querySelector('.record-head'),!rec.querySelector('#openSheets'),!rec.querySelector('#writeNewNote'),!document.getElementById('recordSaveAudio'),adv.contains(document.getElementById('audioBox')),adv.contains(document.querySelector('.audio-tools')),adv.contains(document.getElementById('recordDownloadAudio')),!adv.open]})()`),Array(10).fill(true));
+  // La disposición visible y el DOM deben seguir siendo simples tras inicializar (P6: sin bloque de audio suelto antiguo).
+  assert.deepEqual(await run(`(()=>{const rec=document.getElementById('grabacion'),dest=document.getElementById('dictDest'),mic=document.getElementById('rec');return [rec.contains(dest)&&rec.contains(document.getElementById('dictUpload')),mic.getBoundingClientRect().bottom<dest.getBoundingClientRect().top,!rec.querySelector('.record-head'),!rec.querySelector('#openSheets'),!rec.querySelector('#writeNewNote'),!document.getElementById('recordSaveAudio'),!document.getElementById('audioBox'),!document.getElementById('audioAdvanced'),!document.getElementById('recordDownloadAudio'),!!document.getElementById('e3Space')]})()`),Array(10).fill(true));
   // Revisión 22/11 (D1): Grabar va primero; el destino es una línea plegable que se despliega al tocarla.
   await run(`document.getElementById('dictDestToggle').click()`);
   const dimensions=()=>run(`(()=>{const r=document.getElementById('rec').getBoundingClientRect(),s=document.getElementById('dictDestSel').getBoundingClientRect(),a=document.getElementById('dictName').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>360,mic:r.height,toggle:document.getElementById('dictDestToggle').getBoundingClientRect().height,upload:document.getElementById('dictUpload').getBoundingClientRect().height,selector:s.height,name:a.height}})()`);
@@ -85,16 +85,15 @@ try{
     assert.equal(await run('document.documentElement.scrollWidth<=360'),true);
     await screenshot('u19-dictar-grabando-'+label+'.png');
     await run('recording=false;paused=false;stopUI();updProgress()');
-    await view('ajustes');await run(`ajShow('espacio',false);document.getElementById('audioAdvanced').open=true;document.getElementById('audioAdvanced').scrollIntoView({block:'start',behavior:'instant'});`);
-    assert.equal(await run(`document.getElementById('audioBox').getBoundingClientRect().height>0`),true);
-    assert.equal(await run(`['aDown','aMp3','aTx','aDel'].every(id=>document.getElementById('audioAdvanced').contains(document.getElementById(id)))`),true);
+    await view('ajustes');await run(`ajShow('espacio',false);`);
+    assert.equal(await run(`document.getElementById('e3Space').getBoundingClientRect().height>0`),true);
     await screenshot('u19-espacio-audios-'+label+'.png');
   }
 
-  // El enlace desde Cuadernos abre Ajustes y expande los audios sin cambiar de pestaña por error.
+  // El enlace desde Cuadernos abre Ajustes -> Espacio sin cambiar de pestaña por error.
   await view('transcripcion');
-  await run(`document.querySelector('.where-audio [data-go-target="audioBox"]').click()`);
-  assert.deepEqual(await run(`[document.body.dataset.view,!document.getElementById('ajSub-espacio').hidden,document.getElementById('audioAdvanced').open]`),['ajustes',true,true]);
+  await run(`document.querySelector('.where-audio [data-go-target="e3Space"]').click()`);
+  assert.deepEqual(await run(`[document.body.dataset.view,!document.getElementById('ajSub-espacio').hidden]`),['ajustes',true]);
 
   // Guardar nuevo y existente: mismas funciones que el test U12, siempre datos inventados.
   await reset();await view('grabacion');

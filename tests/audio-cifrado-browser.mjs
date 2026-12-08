@@ -91,7 +91,7 @@ try {
   assert.ok(c.bytes.every(b => !tieneSecuencia(b, [0x1A, 0x45, 0xDF, 0xA3])), 'ninguna cabecera WebM en claro');
   assert.doesNotMatch(JSON.stringify(c.metas), /webm|grabado/, 'el detalle de las partes va cifrado');
   assert.equal(c.metas[0].state, 'cerrado');
-  assert.equal(await run(`getDb().then(db => new Promise(r => { const q = db.transaction('meta').objectStore('meta').getAll(); q.onsuccess = () => r(q.result.length); }))`), 0, 'con la protección abierta no se escribe nada en la base vieja');
+  assert.equal(await run(`indexedDB.databases().then(l => l.some(d => d.name === 'notasvoz-gamma-audio'))`), false, 'con la protección abierta no existe la base vieja');
 
   // 5) Guardar la nota: queda unida al audio, con su duración.
   await run(`(async () => { const t = document.getElementById('text'); t.value = 'Persona Inventada Uno: texto inventado X-901'; t.dispatchEvent(new Event('input', {bubbles: true})); document.getElementById('save').click(); await new Promise(r => setTimeout(r, 50)); while (convSaving) await new Promise(r => setTimeout(r, 20)); await vault.flush(); return true; })()`);
@@ -225,7 +225,7 @@ try {
 
   // 11) Tope de 30 MB (D4) y textos de la interfaz.
   assert.equal(await run(`IMPORT_MAX_BYTES`), 30 * 1024 * 1024);
-  assert.match(await run(`document.getElementById('loadAudioHint').textContent`), /30 MB/);
+  assert.match(await run(`document.getElementById('dictUploadHint').textContent`), /30 MB/);
   console.log('AUDIO CIFRADO E2 OK: sin protección o sin «Conservar audio» no usa la base nueva; grabación y archivo cifrados e idénticos; partes; nota unida; descartar y borrar; cortes resueltos al abrir.');
 } finally {
   try { ws && ws.close(); } catch (e) {}

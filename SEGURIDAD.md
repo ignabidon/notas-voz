@@ -177,7 +177,7 @@ Marcar siempre el nivel: **[código]** guardado en GitHub · **[prueba técnica]
 
 | Origen | Para qué | Directivas |
 |--------|----------|-----------|
-| `https://cdn.jsdelivr.net` | Librería del motor Whisper (`@huggingface/transformers@3.8.1`), sus archivos WASM y la librería MP3 (`lamejs@1.2.1`) | script, worker, connect |
+| `https://cdn.jsdelivr.net` | Librería del motor Whisper (`@huggingface/transformers@3.8.1`) y sus archivos WASM *(la librería MP3 `lamejs` fue retirada en P6 el 8/12/2026)* | script, worker, connect |
 | `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co` | Descarga de los modelos Whisper (tiny/base/small) y sus redirecciones de almacenamiento | connect |
 | `blob:` | Worker de Whisper, AudioWorklet de captura, audio guardado y descargas, creados por la propia página | script, worker, connect, media, img |
 | `data:` | Audios e imágenes generados en memoria | connect, media, img |

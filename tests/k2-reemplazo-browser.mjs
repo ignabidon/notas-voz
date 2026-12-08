@@ -83,29 +83,24 @@ try {
       const db = await anDb(), ls = {}; for (const k of Object.keys(localStorage)) ls[k] = localStorage.getItem(k);
       const metas = await anListMeta(db), keys = await anTx(db, ['chunks'], 'readonly', t => t.objectStore('chunks').getAllKeys()), vals = await anTx(db, ['chunks'], 'readonly', t => t.objectStore('chunks').getAll());
       const chunks = []; for (let i = 0; i < keys.length; i++) chunks.push([keys[i], await b64(vals[i])]);
-      const lm = await idbDo(['meta'], 'readonly', t => t.objectStore('meta').getAll()), lc = await idbDo(['chunks'], 'readonly', t => t.objectStore('chunks').getAll());
-      const lchunks = []; for (const c of lc) lchunks.push({k: c.k, b: await b64(c.b)});
-      return {ls, metas, chunks, legacy: {metas: lm, chunks: lchunks}};
+      return {ls, metas, chunks};
     };
     window.load = async d => {
       localStorage.clear(); for (const [k, v] of Object.entries(d.ls)) localStorage.setItem(k, v);
-      const db = await anDb(); await anTx(db, ['meta', 'chunks'], 'readwrite', t => { t.objectStore('meta').clear(); t.objectStore('chunks').clear(); }); await audioClear();
+      const db = await anDb(); await anTx(db, ['meta', 'chunks'], 'readwrite', t => { t.objectStore('meta').clear(); t.objectStore('chunks').clear(); });
       for (const m of d.metas) await anPutMeta(db, m);
       for (const [k, b] of d.chunks) await anPutChunk(db, k[0], k[1], k[2], blob(b));
-      for (const m of d.legacy.metas) await idbDo(['meta'], 'readwrite', t => t.objectStore('meta').put(m));
-      for (const c of d.legacy.chunks) await idbDo(['chunks'], 'readwrite', t => t.objectStore('chunks').put({k: c.k, b: blob(c.b)}));
       return true;
     };
     // Corte «duro»: la N-ésima escritura falla y TODAS las siguientes también (como si el proceso muriera): lo guardado queda congelado.
     window.arm = n => {
       window.__ops = []; window.__n = 0; window.__cut = n; window.__dead = false;
-      if (!window.__orig) window.__orig = {set: Storage.prototype.setItem, rem: Storage.prototype.removeItem, tx: window.anTx, idb: window.idbDo};
+      if (!window.__orig) window.__orig = {set: Storage.prototype.setItem, rem: Storage.prototype.removeItem, tx: window.anTx};
       const short = k => k === VAULT_HEADER ? 'cabecera' : k === K2R_JOURNAL ? 'diarioReemplazo' : k === K2_JOURNAL ? 'diarioK2' : vault.records.owns(k) ? 'registro' : (k === CKEY || k === GKEY) ? 'config' : 'otra';
       const gate = label => { if (window.__dead) throw new Error('muerto'); window.__n++; window.__ops.push(label); if (window.__cut === window.__n) { window.__dead = true; throw new Error('corte'); } };
       Storage.prototype.setItem = function (k, v) { if (this === localStorage) gate('set:' + short(k)); return window.__orig.set.call(this, k, v); };
       Storage.prototype.removeItem = function (k) { if (this === localStorage) gate('rem:' + short(k)); return window.__orig.rem.call(this, k); };
       window.anTx = function (db, stores, mode, fn) { if (mode === 'readwrite') { try { gate('idb:' + stores.join('+')); } catch (e) { return Promise.reject(e); } } return window.__orig.tx(db, stores, mode, fn); };
-      window.idbDo = function (stores, mode, fn) { if (mode === 'readwrite') { try { gate('legado'); } catch (e) { return Promise.reject(e); } } return window.__orig.idb(stores, mode, fn); };
     };
     window.mkUi = (o = {}) => ({
       progress: () => {},
@@ -148,7 +143,6 @@ try {
     await run(`nota('Persona Inventada Uno: tercera nota, posterior a la copia X-903')`);
     await run(`setAudioFill(${JSON.stringify(X)}, 8)`);
     const Y = await run(`mkAudio(1800, 9)`);
-    await run(`(async()=>{await audioPutChunk('sid-antiguo',0,new Blob(['audio antiguo inventado']));await audioPutMeta({id:'last',sid:'sid-antiguo',mime:'audio/webm',size:23});return 1})()`);
     const sigActualX = await run(`sig(${JSON.stringify(X)})`);
     assert.notEqual(sigActualX, sigCopia, 'el audio repetido tiene otro contenido en el estado actual');
     const antes = await run('foto()');
@@ -169,7 +163,7 @@ try {
     assert.match(v.diario, /"phase":"respaldo"/, 'hasta la confirmación final no se borró nada: el diario dice «respaldo»');
     const i = r.info;
     assert.deepEqual([i.notasActuales, i.notasNuevas, i.notasSinCopia, i.notasPerdidas], [3, 1, 1, 1]);
-    assert.deepEqual([i.audiosActuales, i.audiosSinCopia, i.audiosRepetidos, i.audioAntiguo, i.otraInstalacion], [2, 1, 1, 1, false]);
+    assert.deepEqual([i.audiosActuales, i.audiosSinCopia, i.audiosRepetidos, i.audioAntiguo, i.otraInstalacion], [2, 1, 1, 0, false]);
     assert.equal(r.journal, null, 'al terminar no queda diario ni marca');
     assert.equal(await run('k2ReplaceActive'), false);
     const confirms = await json(`return JSON.stringify(window.__confirms.map(c => c.step))`);
