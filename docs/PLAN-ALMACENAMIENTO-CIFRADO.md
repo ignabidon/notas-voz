@@ -75,7 +75,7 @@ Viene de la auditoría del PR #58 y de la decisión A1 de `DECISIONES.md`. Usa f
 | P2 | Biblioteca única de audio y copia formato 2 | #60, #71 | ChatGPT | Unido a `main` (#60 y #71) | Formato 2 de copia |
 | P3 | Completar K2 | #61, #65 | ChatGPT / Claude | Unido a `main` (experimental; falta prueba en Motorola) | **K2** del tablero |
 | P5 | «Conservar audio» activado de entrada en instalaciones nuevas | #82 | ChatGPT | Unido a `main` (A6) | A6 |
-| P6 | Retirar rutas y datos históricos de audio suelto | — | Sin dueño | Pendiente (autorizado en A7, A8, A14) | A7/A8 |
+| P6 | Retirar rutas y datos históricos de audio suelto (`notasvoz-gamma-audio`, `#audioBox`, `lamejs`) | — | Antigravity | En curso / PR P6 (autorizado en A7, A8, A14) | A7/A8 |
 | P7 | T, AO y Android, por etapas separadas | — | Sin dueño | Pendiente | **T** y **AO** del tablero |
 
 **Orden obligatorio:** #59 → #60 → #61. Están apilados: si se une uno fuera de orden, los siguientes se rehacen. Hasta que se unan, valen como **trabajo en curso**, no como reglas.

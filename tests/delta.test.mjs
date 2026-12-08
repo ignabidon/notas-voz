@@ -216,76 +216,25 @@ test('dictado local: detención inmediata deja mensaje y no reinicia sin límite
 });
 
 
-test('audio: conserva un principal y solo la última copia recuperable', () => {
-  const match = html.match(/function audioHistoryPlan\(current, previous, next\) \{[\s\S]*?\n\}/);
-  assert.ok(match);
-  const plan = new Function(match[0] + '; return audioHistoryPlan;')();
-  const old = {id:'last',sid:'A',complete:true};
-  const previous = {id:'previous',sid:'B',complete:true};
-  const r = plan(old, previous, {sid:'C'});
-  assert.deepEqual(r.keepPrevious, {...old,id:'previous'});
-  assert.equal(r.expiredSid, 'B');
-  assert.deepEqual(plan(null, previous, {sid:'C'}), {keepPrevious:null,expiredSid:'B'});
-});
-
-test('audio: la primera parte nueva conserva el audio previo y elimina solo el más antiguo', async () => {
-  const matchPlan = html.match(/function audioHistoryPlan\(current, previous, next\) \{[\s\S]*?\n\}/);
-  const matchFirst = html.match(/async function audioPutFirstChunk\(sid, n, b, meta\) \{[\s\S]*?\n\}/);
-  assert.ok(matchFirst);
-  const plan = new Function(matchPlan[0] + '; return audioHistoryPlan;')();
-  const metas = new Map([['last',{id:'last',sid:'A'}],['previous',{id:'previous',sid:'B'}]]);
-  const chunks = new Map([['A:000000','AUDIO A'],['B:000000','AUDIO B']]);
-  const idbDo = async (stores, mode, fn) => {
-    assert.deepEqual(stores,['chunks','meta']);
-    assert.equal(mode,'readwrite');
-    fn({objectStore: name => name === 'meta'
-      ? {put:o=>metas.set(o.id,o),delete:k=>metas.delete(k)}
-      : {put:o=>chunks.set(o.k,o.b),delete:range=>{
-          for(const k of [...chunks.keys()]) if(k>=range.lower&&k<=range.upper) chunks.delete(k);
-        }}});
+test('P6 (A7/A8/A14): se retiró el audio suelto antiguo y purgeLegacyAudioDb elimina solo la base vieja', async () => {
+  const m = html.match(/function purgeLegacyAudioDb\(\)\{[\s\S]*?\n\}/);
+  assert.ok(m, 'falta purgeLegacyAudioDb');
+  const deleted = [];
+  const fakeIdb = {
+    deleteDatabase(name) {
+      deleted.push(name);
+      const r = {};
+      setTimeout(() => r.onsuccess && r.onsuccess(), 0);
+      return r;
+    }
   };
-  const get = async id => metas.get(id);
-  const IDBKeyRange = {bound:(lower,upper)=>({lower,upper})};
-  const commit = new Function('audioGetMeta','audioGetPrevious','audioHistoryPlan','idbDo','IDBKeyRange',
-    matchFirst[0]+'; return audioPutFirstChunk;')(()=>get('last'),()=>get('previous'),plan,idbDo,IDBKeyRange);
-  await commit('C',0,'AUDIO C',{id:'last',sid:'C',complete:false});
-  assert.equal(metas.get('last').sid,'C');
-  assert.equal(metas.get('previous').sid,'A');
-  assert.equal(chunks.has('A:000000'),true);
-  assert.equal(chunks.has('B:000000'),false);
-  assert.equal(chunks.get('C:000000'),'AUDIO C');
-});
-
-test('audio: recupera el anterior intercambiando referencias sin copiar ni borrar archivos', async () => {
-  const m = html.match(/async function audioUndoReplace\(\) \{[\s\S]*?\n\}/);
-  assert.ok(m);
-  const metas = new Map([['last',{id:'last',sid:'C'}],['previous',{id:'previous',sid:'A'}]]);
-  const idbDo = async (stores,mode,fn) => {
-    assert.deepEqual(stores,['meta']);
-    assert.equal(mode,'readwrite');
-    fn({objectStore:()=>({put:o=>metas.set(o.id,o)})});
-  };
-  const recover = new Function('audioGetMeta','audioGetPrevious','idbDo',
-    m[0] + '; return audioUndoReplace;')(
-      async()=>metas.get('last'),async()=>metas.get('previous'),idbDo);
-  assert.equal(await recover(),true);
-  assert.equal(metas.get('last').sid,'A');
-  assert.equal(metas.get('previous').sid,'C');
-  assert.equal(await recover(),true);
-  assert.equal(metas.get('last').sid,'C');
-});
-
-test('audio: antes de grabar no destruye el anterior', async () => {
-  const m = html.match(/async function audioSlotOk\(\)\{[\s\S]*?\n\}/);
-  assert.ok(m);
-  assert.doesNotMatch(m[0], /audioClear\(/);
-  let confirms=0;
-  const fn = new Function('audioGetMeta','confirm',m[0]+'; return audioSlotOk;')(
-    async()=>({sid:'A',downloaded:false}),()=>{confirms++;return true;});
-  assert.equal(await fn(),'ok');
-  assert.equal(confirms,1);
-  assert.match(html, /id="aUndoAudio"/);
-  assert.match(html, /id="audioUndoRow"/);
+  const fn = new Function('window', 'indexedDB', m[0] + '; return purgeLegacyAudioDb;')({indexedDB: fakeIdb}, fakeIdb);
+  assert.equal(await fn(), true);
+  assert.deepEqual(deleted, ['notasvoz-gamma-audio']);
+  assert.doesNotMatch(html, /indexedDB\.open\('notasvoz-gamma-audio'/);
+  for (const oldId of ['audioBox', 'audioAdvanced', 'recordDownloadCard', 'audioDone', 'e3Legacy', 'ajLegacyBox', 'aDown', 'aMp3', 'aTx', 'aDel', 'aUndoAudio']) {
+    assert.ok(!ids.includes(oldId), 'no debe quedar #' + oldId);
+  }
 });
 
 
@@ -327,10 +276,10 @@ test('Delta 05: identifica errores y finales inesperados del grabador', () => {
   assert.match(html, /se intentará conservar lo recibido/);
   const m = html.match(/recorder\.onerror = e => \{([\s\S]*?)\n  \};/);
   assert.ok(m, 'falta handler de error');
-  assert.doesNotMatch(m[1], /audioSaveFailed = true|audioErr\(/);
+  assert.match(m[1], /audioStoppedEarly = true;/);
+  assert.match(m[1], /refreshCaptureWarning\(\);/);
   assert.match(html, /recorder\._deltaStopRequested = false/);
   assert.match(html, /mr\._deltaStopRequested = true; mr\.stop\(\)/);
-  assert.match(html, /complete: !!expected/);
   assert.match(html, /checkpointRecordedAudio\('pausa'\)/);
   assert.match(html, /checkpointRecordedAudio\('marca'\)/);
   assert.match(html, /checkpointRecordedAudio\('segundo plano'\)/);
@@ -610,21 +559,11 @@ test('Delta 10: no cambia configuración del modelo ni el motor de Whisper', () 
 });
 
 
-test('U19: botón de descarga histórico conservado en Ajustes y conectado a su acción', () => {
-  assert.match(html, /id="recordDownloadAudio"/);
-  assert.doesNotMatch(html, /id="recordSaveAudio"/);
-  assert.match(html, /id="recordAudioHint"/);
-  assert.match(html, /\$\('recordDownloadAudio'\)\.onclick = \(\) => \{/);
-  assert.match(html, /\$\('aDown'\)\.click\(\)/);
-  assert.match(html, /\$\('recordDownloadAudio'\)\.disabled = !m \|\| audioBusy\(\)/);
-  assert.match(html, /refreshAudioBox\(\); \/\/ habilita Descargar audio/);
-  assert.match(html, /audioGetBlob\(m\)/);
-});
-
-test('U19: único interruptor de conservar audio en Ajustes, se bloquea durante la captura', () => {
+test('U19 + P6: único interruptor de conservar audio sincronizado con Dictar y bloqueado durante la captura', () => {
   assert.match(html, /id="saveAudio"/);
-  assert.doesNotMatch(html, /id="recordSaveAudio"|id="recordSaveState"/);
-  assert.match(html, /\$\('saveAudio'\)\.addEventListener\('change', refreshAudioBox\)/);
+  assert.match(html, /id="dictRetention"/);
+  assert.doesNotMatch(html, /id="recordSaveAudio"|id="recordSaveState"|id="recordDownloadAudio"/);
+  assert.match(html, /\$\('saveAudio'\)\.addEventListener\('change', syncDictRetention\)/);
   assert.match(html, /\$\('saveAudio'\)\.disabled = on;/);
   assert.match(html, /Solo con Whisper|recEng === 'whisper'/);
 });
@@ -1012,10 +951,8 @@ test('seguridad: todas las direcciones externas del código están revisadas', (
   for (const h of hosts) assert.ok(ok.has(h), 'dirección externa nueva sin revisar: ' + h + ' (documentar en SEGURIDAD.md y en la CSP)');
 });
 
-test('seguridad: el conversor MP3 se carga con huella SHA-384', () => {
-  assert.match(html, /s\.integrity = 'sha384-[A-Za-z0-9+\/]{64}'/);
-  assert.match(html, /s\.crossOrigin = 'anonymous'/);
-  assert.ok(html.indexOf("s.integrity") > html.indexOf("lamejs@1.2.1/lame.min.js") && html.indexOf("s.integrity") < html.indexOf('document.head.append(s)'));
+test('seguridad: ya no se carga la librería externa de MP3 (lamejs retirada en P6)', () => {
+  assert.doesNotMatch(html, /lamejs|loadLame/);
 });
 
 test('seguridad: no hay ejecución dinámica de código ni escritura directa de HTML con datos', () => {
@@ -1075,17 +1012,11 @@ test('Anonimizar: la vista previa y la lista de personas muestran cómo se escri
   assert.match(html, /'Se escribe: ' \+ \(p\.code/);
 });
 
-test('U19: audios plegados en Espacio de Ajustes sin perder sus controles ni enlaces', () => {
-  assert.match(html, /<details id="audioAdvanced">/);
-  assert.match(html, /Audios guardados en este dispositivo \(avanzado\)/);
-  assert.match(html, /<div class="abox" id="audioBox">/);
-  assert.match(html, /id="audioEmpty"/);
-  assert.match(html, /id="audioShortcut"/);
-  assert.match(html, /advancedAudio\.append\(node\)/);
-  assert.equal((html.match(/data-go-target="audioBox"/g) || []).length, 2, 'accesos desde Cuadernos y Ajustes');
+test('U19 + P6: enlace de audios desde Cuadernos abre Espacio en Ajustes sin bloque histórico', () => {
+  assert.doesNotMatch(html, /id="audioAdvanced"|id="audioBox"|id="e3Legacy"|id="ajLegacyBox"/);
+  assert.match(html, /data-go-target="e3Space"/);
   assert.match(html, /link\.dataset\.goTarget/);
-  for (const id of ['aDown','aMp3','aTx','aDel','aUndoAudio','audioUndoRow']) assert.ok(ids.includes(id), 'falta #' + id);
-  assert.match(html, /\$\('audioReady'\)\.hidden = !m; \$\('audioEmpty'\)\.hidden = !!m;/);
+  assert.ok(ids.includes('e3Space') && ids.includes('e3AudioList'));
 });
 
 test('Aprendizaje: aprende errores de transcripción parecidos y nada más', () => {
@@ -1153,43 +1084,35 @@ test('Aprendizaje: el aviso usa textContent y la corrección del diálogo tambi�
   assert.match(html, /else \{ flash\('Corrección aplicada\.'\); learnFromEdits\(\); \}/);
 });
 
-test('Audio: pestaña renombrada, aviso verde de grabación completa y puntos de novedad', () => {
+test('Audio: pestaña Dictar, subida directa y puntos de novedad', () => {
   const nav = html.match(/<nav class="studio-nav"[\s\S]*?<\/nav>/)[0];
   assert.match(nav, /data-delta-view="grabacion"[\s\S]*?<span>Dictar<\/span>/);
   assert.doesNotMatch(html, /<h2>Nueva nota<\/h2>/);
   assert.match(html, /<div class="dict-dest" id="dictDest">/);
-  for (const id of ['audioDone','audioDoneText','audioDoneDownload','audioDoneClose','audioDoneWait','audioShortcut','loadAudioBtn','loadAudioFile'])
+  for (const id of ['dictUpload','dictUploadHint','loadAudioFile','dictRetention'])
     assert.ok(ids.includes(id), 'falta #' + id);
-  assert.doesNotMatch(html, /id="audioNotice"/, 'el aviso fijo de la barra se reemplazó por el de la pestaña Audio');
-  assert.match(html, /\.audio-done\{background:var\(--success-bg\)/);
-  assert.match(html, /\.then\(refreshAudioBox\)\.then\(\(\) => \{ if \(!audioSaveFailed && audioN\) showAudioDone\(\); \}\)/);
-  assert.match(html, /mr\.start\(10000\); hideAudioDone\(\);/);
-  // Revisión 22/11: Dictar empieza con Grabar; el destino va debajo, en una línea, y «Subir un audio» abre el mismo selector de archivo.
+  assert.doesNotMatch(html, /id="audioNotice"|id="audioDone"/);
   assert.ok(html.indexOf('id="rec"') < html.indexOf('id="dictDest"'));
   assert.ok(html.indexOf('id="dictDest"') < html.indexOf('id="dictUpload"'));
-  assert.ok(html.indexOf('id="rec"') < html.indexOf('id="audioShortcut"'));
   assert.match(html, /\$\('dictUpload'\)\.addEventListener\('click', \(\) => \$\('loadAudioFile'\)\.click\(\)\);/);
   // puntos de novedad
   assert.match(html, /a\[data-badge\]::after/);
-  assert.match(html, /notifyNav\('grabacion', 'audio guardado'\)/);
   assert.match(html, /notifyNav\('transcripcion', 'transcripción lista'\)/);
   assert.match(html, /function clearNavBadge\(view\)/);
   assert.match(html, /attributeFilter: \['data-view'\]\}\);\nlet armTextBadge/);
 });
 
-test('Audio cargado: se transcribe y solo se guarda cifrado (E2), con límites claros', () => {
+test('Audio cargado: se transcribe y guarda según bóveda y «Conservar audio», con límites claros', () => {
   assert.match(html, /async function transcribeBlob\(getBlob, ms, what, imported = false\)/);
   assert.match(html, /transcribeBlob\(\(\) => f, null, 'el audio cargado', true\)/);
-  assert.match(html, /transcribeBlob\(\(\) => withDeadline\(audioGetBlob\(m\)/);
   const loader = html.match(/\$\('loadAudioFile'\)\.addEventListener\('change'[\s\S]*?\n\}\);/)[0];
   assert.doesNotMatch(loader, /audioPut|audioClear|IndexedDB|localStorage|anPut|anSave/, 'el cargador no guarda nada por su cuenta');
   assert.match(loader, /const guardaCifrado = anUsable\(\) && \$\('saveAudio'\)\.checked;/, 'el aviso distingue guardado cifrado');
   assert.match(loader, /const guardaClaro = !guardaCifrado && anAudioReady\(\) && \$\('saveAudio'\)\.checked;/, 'el aviso distingue guardado sin cifrar');
   assert.match(loader, /sin cifrar/, 'advierte expresamente si se guarda sin cifrar');
-  assert.match(html, /if \(imported\) anSaveFile\(blob, ms\);/, 'solo se guarda a través del bloque cifrado');
+  assert.match(html, /if \(imported\) anSaveFile\(blob, ms\);/, 'solo se guarda a través del bloque de audios por nota');
   assert.match(html, /const LOAD_MAX_SEC = 90 \* 60;/);
   assert.doesNotMatch(html, /LOAD_MAX_BYTES|200 MB/, 'el tope viejo de 200 MB ya no aparece');
-  assert.match(html, /si no, <b>no se guarda<\/b>/);
   assert.match(html, /accept="audio\/\*/);
 });
 
@@ -1243,7 +1166,7 @@ test('ayudas accesibles: controles únicos, destino debajo y advertencias fuera'
   }
   assert.match(html, /#studioDockCapture:not\(\[hidden\]\):not\(.paused\) .capture-dot\{animation:capturePulse/);
   assert.match(html, /prefers-reduced-motion:reduce\)\{#studioDockCapture .capture-dot\{animation:none!important/);
-  assert.match(html, /id="loadAudioHint">[\s\S]*?30 MB y 15 minutos/);
+  assert.match(html, /id="dictUploadHint">[\s\S]*?30 MB y 15 minutos/);
   assert.match(html,/La anonimización es automática y puede fallar: revisá siempre/);
 });
 
@@ -1696,11 +1619,9 @@ test('Etapa A: el punto de grabación es rojo y el de pausa es ámbar', () => {
   assert.ok(html.includes('#studioDockCapture.paused .capture-dot{background:var(--note-ink);box-shadow:0 0 0 3px var(--note-bg)}'));
 });
 
-test('Etapa A: la tarjeta repetida de «Descargar audio» se muestra solo si hay audio y los ids siguen', () => {
-  assert.ok(html.includes('id="recordDownloadCard"'));
-  assert.ok(html.includes("$('recordDownloadCard').hidden = !m;"));
-  for (const id of ['recordDownloadAudio', 'recordAudioHint', 'audioBox', 'audioReady', 'audioEmpty', 'aDown', 'aMp3', 'aTx', 'aDel']) {
-    assert.ok(html.includes('id="' + id + '"'), 'falta #' + id);
+test('P6: se retiró la tarjeta repetida de «Descargar audio» y el bloque histórico de audio suelto', () => {
+  for (const id of ['recordDownloadCard', 'recordDownloadAudio', 'recordAudioHint', 'audioBox', 'audioReady', 'audioEmpty', 'aDown', 'aMp3', 'aTx', 'aDel']) {
+    assert.ok(!html.includes('id="' + id + '"'), 'no debe quedar #' + id);
   }
 });
 
@@ -1813,7 +1734,7 @@ test('audio por nota: E2 sigue cifrado; la beta agrega modo sin cifrar explícit
   assert.match(fuera, /\|\| \(d\.conv && typeof d\.conv\.audioId === 'string' && d\.conv\.audioId\)\)\) \{/, 'un audio pendiente sin texto también se recupera');
   // La revisión al abrir no crea la base si no existe.
   assert.match(fuera, /if \(indexedDB\.databases\) \{ const list = await indexedDB\.databases\(\); if \(!list\.some\(d => d\.name === AN_DB\)\) return; \}/);
-  assert.ok(html.indexOf("vaultWhenReady(() => { loadNotes();") < html.indexOf('vaultWhenReady(async () => { await anRepairPlainOnOpen(); if (anUsable()) await anReviewOnOpen(); });'), 'las revisiones de audios en claro y cifrados corren después de cargar notas y borrador');
+  assert.ok(html.indexOf("vaultWhenReady(() => { loadNotes();") < html.indexOf('vaultWhenReady(async () => { if (!vault.otherTab) await purgeLegacyAudioDb(); await anRepairPlainOnOpen(); if (anUsable()) await anReviewOnOpen(); });'), 'las revisiones de audios en claro y cifrados corren después de cargar notas y borrador');
   // El candado de una pestaña se toma antes de cargar nada (correcciones E2).
   assert.match(html, /async function vaultAfterUnlock\(\)\{\n  await vaultTakeTabLock\(\);/);
 });

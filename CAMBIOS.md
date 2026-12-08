@@ -1,3 +1,11 @@
+## 8/12/2026 · P6 (A7/A8/A14): retirar audio suelto antiguo y código muerto (Antigravity; rama `chore/retirar-audio-antiguo-p6`, base `19d954a`)
+
+- **Retiro de almacenamiento histórico de audio suelto (`A7`):** se eliminó `notasvoz-gamma-audio` (`getDb`, `idbDo`, `audioPut*`, `audioGet*`, `audioHistoryPlan`, `audioUndoReplace`, `audioSlotOk`, `refreshAudioBox`, `transcribeSaved`, `loadLame`/`lamejs`), las 35 líneas muertas de `startAudioSave` y los bloques HTML históricos (`#audioDone`, `#recordDownloadCard`, `#audioBox`, `#audioAdvanced`, `#e3Legacy`, `#ajLegacyBox`).
+- **Limpieza automática de datos de prueba viejos (`A8`/`A14`):** `purgeLegacyAudioDb()` ejecuta `indexedDB.deleteDatabase('notasvoz-gamma-audio')` al iniciar (si esta pestaña tiene el candado) y en `k2rWipe()`, sin tocar `notasvoz-dictanota-audio` ni las notas.
+- **Menor superficie externa:** al retirar el conversor MP3 heredado (`lamejs@1.2.1`), deja de cargarse ese script externo desde jsDelivr.
+- **Pruebas actualizadas:** `delta.test.mjs` (205/205 en Node), `ajustes-browser.mjs`, `apariencia-browser.mjs`, `audio-cifrado-browser.mjs`, `audio-nota-browser.mjs`, `dictar-simple-browser.mjs` y `k2-reemplazo-browser.mjs`.
+- **Tres niveles:** (a) código, pruebas y docs en rama `chore/retirar-audio-antiguo-p6`; (b) **205/205 pruebas Node** en verde localmente en Windows, CI completo de GitHub Actions por confirmar en el PR; (c) **no probado en el Motorola**.
+
 ## 8/12/2026 · Fase 2: anonimización, audio móvil, Whisper y UI (Antigravity; rama `fix/fase2-anonimizacion-audio-ui`, base `11e7692`)
 
 - **Anonimización (A1–A3):**

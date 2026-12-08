@@ -280,9 +280,9 @@ try {
     await run(`document.getElementById('correctionDialog').close()`);
     // ---- Avisos: aviso de la barra, advertencia de captura, error, éxito, nota suave ----
     await ir('grabacion'); await sleep(100);
-    await run(`(() => { flash('Aviso de prueba inventado.'); const w = document.getElementById('captureWarning'); w.hidden = false; w.textContent = 'Advertencia de prueba inventada.'; const d = document.getElementById('audioDone'); d.hidden = false; document.getElementById('audioDoneText').textContent = 'Éxito de prueba inventado.'; return 1 })()`); await sleep(100);
-    await medirPantalla(nombre, 'Avisos (barra, advertencia, éxito)', '.wrap'); await medirPantalla(nombre, 'Avisos · barra', '.studio-dock');
-    await run(`(() => { document.getElementById('audioDone').hidden = true; document.getElementById('captureWarning').hidden = true; flash(''); return 1 })()`);
+    await run(`(() => { flash('Aviso de prueba inventado.'); const w = document.getElementById('captureWarning'); w.hidden = false; w.textContent = 'Advertencia de prueba inventada.'; return 1 })()`); await sleep(100);
+    await medirPantalla(nombre, 'Avisos (barra, advertencia)', '.wrap'); await medirPantalla(nombre, 'Avisos · barra', '.studio-dock');
+    await run(`(() => { document.getElementById('captureWarning').hidden = true; flash(''); return 1 })()`);
     // ---- Ajustes: pantalla principal y una subpantalla ----
     assert.equal(await ir('ajustes'), 'ajustes'); await sleep(150);
     await medirPantalla(nombre, 'Ajustes', '#ajustes'); await medirPantalla(nombre, 'Ajustes · barra inferior', '.studio-dock');

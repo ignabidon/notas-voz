@@ -227,16 +227,13 @@ try {
   assert.equal(await run(`document.getElementById('ajLastCopy').textContent`), 'Última copia preparada: hace 3 días. Confirmá que esté descargada y verificada; conviene hacer una por semana.', 'la fecha sobrevive a recargar');
   console.log('U16 · copias OK');
 
-  // ---- 6) Espacio y audios; Borrar datos (incluye el audio antiguo) ----
+  // ---- 6) Espacio y audios; Borrar datos (P6: audio suelto antiguo retirado) ----
   await abrir('espacio');
   for (const id of ['e3SpaceMsg', 'e3Refresh', 'e3Persist', 'e3Sort', 'e3AudioList']) assert.equal(await visible(id), true, '#' + id);
-  assert.equal(await visible('e3Legacy'), false, 'sin audio antiguo, su bloque no se ve');
+  assert.equal(await run(`!document.getElementById('e3Legacy')`), true, 'P6: sin bloque de audio suelto antiguo');
   await volver(); await abrir('borrar');
-  assert.equal(await visible('clearLocalTexts'), true); assert.equal(await visible('ajLegacyBox'), false);
-  await run(`document.getElementById('e3Legacy').hidden=false; document.getElementById('e3LegacyDelete').disabled=false`); await sleep(100);
-  assert.equal(await visible('ajLegacyBox'), true, 'con audio antiguo, Borrar datos ofrece borrarlo');
-  await espiar(['e3LegacyDelete']); await tocar('ajLegacyDelete'); assert.deepEqual(await run('window.__toques'), ['e3LegacyDelete']);
-  await run(`document.getElementById('e3Legacy').hidden=true`); await sleep(100); assert.equal(await visible('ajLegacyBox'), false);
+  assert.equal(await visible('clearLocalTexts'), true);
+  assert.equal(await run(`!document.getElementById('ajLegacyBox')`), true, 'P6: sin bloque de borrado de audio antiguo');
   await run(`vaultStore.setItem(KEY, JSON.stringify([{id:'n2',title:'Otra inventada',text:'Texto inventado ZZ-BORRAR.',ts:2,tags:[]}]))`);
   await tocar('clearLocalTexts'); await sleep(400);
   assert.equal(await run(`(vaultStore.getItem(KEY)||'').includes('ZZ-BORRAR')`), false, 'borrar notas y borradores sigue funcionando');
