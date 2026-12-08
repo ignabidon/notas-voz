@@ -1,3 +1,18 @@
+## 8/12/2026 · Fase 2: anonimización, audio móvil, Whisper y UI (Antigravity; rama `fix/fase2-anonimizacion-audio-ui`, base `11e7692`)
+
+- **Anonimización (A1–A3):**
+  - `usedAssoc(code, rel)` permite registrar paciente y familiares bajo el mismo código (`[P-001]`, `[madre de P-001]`, `[hermano de P-001]`), bloqueando solo duplicados exactos de `(código, relación)`.
+  - `anonymize()` agrega `D.V` (vocabulario propio) a `keep`, evita alterar etiquetas `[...]` en la pasada `CAP`, corrige el espacio antes de palabras conservadas (`"Juan Lunes"` → `"[Persona 1] Lunes"`) y maneja frases multi-palabra en `hideX` como reglas completas sin dividirlas en palabras sueltas.
+  - `mkAnon` / `S.person` evita colisionar dos personas distintas que comparten primer nombre (`"María López"` vs `"María González"`, o `"María"` vs `"María José"`) y mantiene el enlace para un primer nombre no ambiguo. Se movieron `barrios` y `rojas` de `NAMES_OK` a `NAMES_AMB`.
+- **Audio móvil, Whisper y reproductor:**
+  - `anDb()` recupera automáticamente si el navegador cierra la conexión IndexedDB (`onclose` / `onversionchange`).
+  - `e3Part()` espera `loadedmetadata` antes de aplicar `currentTime` al saltar entre partes; `e3Stop()` limpia `s.range.onchange` y reinicia el deslizador.
+  - Worker de Whisper: cachea `prompt_ids` por modelo, recuerda rechazo (`promptUnsupported`), limpia `asr`/`key` si falla el fallback a CPU y recorta ecos parciales del prompt rioplatense (`PROMPT_ECHOES`).
+  - `addMark()` captura `processingEpoch`; `$('rec').onclick` libera `cap` y `wakeLock` si `startWhisper()` falla; `checkNativeAvailability()` restaura la preferencia guardada `eng = 'native'` cuando confirma disponibilidad.
+- **UI móvil y detalles de PR #82:** `resetPipeline()` vuelve a ocultar `#diagFailure`; `#convNamePrompt` pasa `es[0].tzOffsetMin` a `convStamp`; `.vault-lock` usa `align-items: safe center` + `margin: auto` para evitar recorte vertical con teclado abierto; `#peoplePrivacyNote` refleja dinámicamente si la lista está cifrada o sin cifrar.
+- **Decisiones:** se registró en `docs/DECISIONES.md` la confirmación de Ignacio de `W2` para Antigravity.
+- **Tres niveles:** (a) código, pruebas y docs guardados en rama `fix/fase2-anonimizacion-audio-ui`; (b) **209/209 pruebas Node** en verde localmente en Windows, CI completo de GitHub Actions por confirmar en el PR; (c) **no probado en el Motorola**.
+
 ## 8/12/2026 · Fase 1: privacidad, borrado de cuadernos, K2 y bóveda (Antigravity; rama `fix/fase1-privacidad-datos-boveda`, base `dc61aef`)
 
 - **C1 (consentimiento al subir audio):** `loadAudioFile` y `#loadAudioHint` ahora diferencian guardado cifrado, guardado **sin cifrar** (con aviso explícito cuando la bóveda está apagada) y no guardado, alineando el diálogo con lo que `anSaveFile()` realmente persiste.

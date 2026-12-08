@@ -61,7 +61,7 @@ Una línea con ID nuevo, fecha, la frase de Ignacio lo más literal posible y la
 | ID | Decisión | Fecha | Fuente | Estado |
 |---|---|---|---|---|
 | W1 | El plan de cada paso se le cuenta a Ignacio en lenguaje simple al empezar, **sin esperar su aprobación**, **salvo T**, donde sí se espera su permiso explícito. K2 ya fue autorizado (A4, A5) | 17/11 | chat (sesión con Claude); K2 actualizado el 17/11 | Vigente. **Otra IA debe confirmarla con Ignacio antes de aplicarla** (así lo dice `AGENTS.md`) |
-| W2 | Se puede unir a `main` con el CI en verde (merge normal, sin squash), **salvo T** (permiso explícito). K2 se une según A5 | 17/11 | chat (sesión con Claude); K2 actualizado el 17/11 | Vigente, misma condición que W1 |
+| W2 | Se puede unir a `main` con el CI en verde (merge normal, sin squash), **salvo T** (permiso explícito). K2 se une según A5 | 17/11 | chat (sesión con Claude); K2 actualizado el 17/11; **confirmada también para Antigravity el 8/12/2026** | Vigente |
 | W3 | Las pruebas que Ignacio no puede hacer en el celular no frenan el avance: se prueba todo en laboratorio y se le deja una lista corta. Nunca se escribe «probado en el Motorola» sin su confirmación. Para la Entrega 2 no se hacen pruebas físicas | 17/11 | chat; PR #60 (sin unir) | Vigente |
 | W4 | Todo lo guardado hoy en su celular son **datos de prueba** y pueden descartarse; **no autoriza borrar nada** sin pedido aparte, salvo lo que Ignacio autorizó en A8. Los datos futuros sí se protegen con rigor | 17/11 | chat; auditoría #58 (sin unir) | Vigente |
 | W5 | La app se llama **DictaVoz**; cambia solo lo visible (el repositorio, las claves internas y la extensión `.dictanota` no cambian) | 17/11 | chat | Hecho (#57) |
