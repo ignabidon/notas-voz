@@ -7,7 +7,8 @@ import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 const formato = Number(process.argv[2] || 1);
 const destino = new URL(`./copia-formato-${formato}.dictanota`, import.meta.url);
 if (existsSync(destino) && process.argv[3] !== '--reemplazar') { console.error('Ya existe ' + destino.pathname + '. Un formato publicado no se regenera.'); process.exit(1); }
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+import {loadApp} from './load-app.mjs';
+const {html} = loadApp();
 const bloque = n => html.match(new RegExp('/\\*' + n + '-START\\*/([\\s\\S]*?)/\\*' + n + '-END\\*/'))[1];
 const c = new Function(bloque('VAULT-CORE') + bloque('AUDIONOTA') + bloque('COPIA') + `;return {COPIA_FORMATO, copiaWriter, copiaVerify, copiaOpenWithSecret,
   vaultCreate, vaultImportDataKey, vaultDeriveAudioKey, vaultSealRecord, anNewMeta, anSetState, anNewCek, anSealChunk, anSealDetail};`)();

@@ -3,13 +3,13 @@
 // Comprueba: la guarda de «quitar la protección», el panel de almacenamiento, la copia formato 1 que usa la app
 // (que avisa lo que no lleva) y el ensayo de copia formato 2 (que declara cada exclusión en su inventario).
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const profile = mkdtempSync(tmpdir() + '/dictavoz-p2c-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = 'http://localhost:' + server.address().port + '/';
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);

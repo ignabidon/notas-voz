@@ -2,7 +2,7 @@
 // Cada escenario comprueba lo PERSISTIDO (localStorage, IndexedDB, bytes de cada fragmento), no solo mensajes. Datos y tono sintéticos: sin datos reales.
 // «Corte simulado» = se descartan escrituras a propósito dentro de una sola sesión; NO es un cierre real del navegador ni una prueba en Brave/Motorola.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assertEstricto from 'node:assert/strict';
@@ -11,7 +11,7 @@ const blando = process.env.REV2_BLANDO === '1', fallas = [];
 const assert = blando ? new Proxy(assertEstricto, {get: (t, k) => typeof t[k] !== 'function' || k === 'rejects' ? t[k] : (...a) => { try { return t[k](...a); } catch (e) { fallas.push(String(e.message).split('\n')[0].slice(0, 160)); } }}) : assertEstricto;
 
 const profile = mkdtempSync(tmpdir() + '/dictanota-e2rev2-');
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(process.env.INDEX_HTML || new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_APP = 'http://localhost:' + server.address().port + '/';
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);

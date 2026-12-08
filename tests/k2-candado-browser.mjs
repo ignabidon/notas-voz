@@ -3,16 +3,15 @@
 // fallos de cuota en cada fase (IndexedDB y localStorage), corte real del navegador (recarga) durante la importación
 // y después de la cabecera, y confirmación clara cuando falla algo tras escribir la cabecera.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
-const html=()=>readFileSync(new URL('../index.html',import.meta.url));
 const servers=[];
 // Cada servidor (puerto) es un origen distinto: almacenamiento totalmente independiente.
 async function newOrigin(){
-  const s=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(html());});
+  const s=createAppServer();
   await new Promise(r=>s.listen(0,'127.0.0.1',r));servers.push(s);
   return 'http://127.0.0.1:'+s.address().port+'/';
 }

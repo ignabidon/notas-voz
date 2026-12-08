@@ -5,14 +5,13 @@
 // formatos 1 y 2, y audios sin cifrar que al restaurar quedan cifrados (A11).
 // INDEX_HTML=<ruta> permite probar otra versión de la app (lo usan las pruebas de mutación).
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
 import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const profile = mkdtempSync(tmpdir() + '/dictavoz-k2r-');
-const HTML = readFileSync(process.env.INDEX_HTML || new URL('../index.html', import.meta.url));
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(HTML); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const ORIGIN = 'http://localhost:' + server.address().port;
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);

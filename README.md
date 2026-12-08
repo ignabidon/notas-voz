@@ -3,7 +3,7 @@
 > **Antes de editar:** leer [SEGURIDAD.md](SEGURIDAD.md), [AGENTS.md](AGENTS.md), [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/DECISIONES.md](docs/DECISIONES.md).
 
 **Aplicación publicada:** https://ignabidon.github.io/notas-voz/  
-**Única versión activa:** [`index.html`](index.html) en la rama `main`.
+**Única versión activa:** [`index.html`](index.html) junto con `css/app.css` y `js/*.js` (sin bundler ni dependencias externas) en la rama `main`.
 
 > **Aviso de seguridad (versión experimental):** hay una revisión de seguridad y correcciones abiertas en curso (ver [SEGURIDAD.md](SEGURIDAD.md)). **No usar con datos reales de pacientes** hasta resolver los hallazgos críticos y completar la validación en el celular.
 
@@ -37,7 +37,9 @@ DictaVoz es una aplicación web local pensada para celular que permite dictar no
 
 | Ruta | Para qué sirve |
 |---|---|
-| `index.html` | Única aplicación web oficial. |
+| `index.html` | Punto de entrada HTML de la aplicación oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
+| `css/app.css` | Hoja de estilos unificada (variables de tema claro/nocturno, diseño móvil y accesibilidad). |
+| `js/` | Módulos locales sin bundler cargados en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
 | `CONTINUAR-AQUI.md` | Estado vigente en una página, PRs abiertos y próximos pasos. |
 | `docs/DECISIONES.md` | Registro único de decisiones del propietario. |
 | `docs/INDICE.md` | Mapa de documentos y reglas de jerarquía. |
@@ -45,7 +47,7 @@ DictaVoz es una aplicación web local pensada para celular que permite dictar no
 | `SEGURIDAD.md` | Reglas de seguridad, política CSP, orígenes permitidos y hallazgos abiertos. |
 | `DISENO-CIFRADO.md` | Especificación de la bóveda cifrada. |
 | `CAMBIOS.md` | Bitácora técnica cronológica. |
-| `tests/` | 5 suites unitarias en Node (204 pruebas) y 22 suites de navegador en Chrome. |
+| `tests/` | 5 suites unitarias en Node (206 pruebas), 22 suites de navegador en Chrome y utilidades `load-app.mjs`/`serve.mjs`. |
 | `.github/workflows/verificar-delta.yml` | Flujo de CI en GitHub Actions. |
 
 > Prototipos antiguos y respaldos históricos se conservan intactos en las ramas `archivo-antes-de-delta-2026-11-15` y `respaldo-delta-07-antes-de-delta-08`.
@@ -55,7 +57,7 @@ DictaVoz es una aplicación web local pensada para celular que permite dictar no
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (204 pruebas; compatible con Windows y Linux)
+# Pruebas unitarias en Node (206 pruebas; compatible con Windows y Linux)
 node --test tests/delta.test.mjs tests/entrega2.test.mjs tests/k2-reemplazo.test.mjs tests/p2-correcciones.test.mjs tests/capa-registros.test.mjs
 
 # Pruebas de interfaz en Chrome (ejemplo; en Windows podés definir CHROME_BIN)

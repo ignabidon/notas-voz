@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+import {loadApp} from './load-app.mjs';
+const {html} = loadApp();
 const NUCLEO = /\/\*VAULT-CORE-START\*\/([\s\S]*?)\/\*VAULT-CORE-END\*\//;
 const CAPA = /\/\*REGISTROS-CIFRADOS-START\*\/[\s\S]*?\/\*REGISTROS-CIFRADOS-END\*\//;
 

@@ -6,7 +6,8 @@
 // (texto) y 3:1 o más (bordes de controles) en Dictar, Cuadernos, Ajustes, la pantalla de bloqueo, avisos y diálogos, en las dos apariencias;
 // sin desplazamiento horizontal; lo tocable sigue midiendo 48 px o más; no cambia nada de lo que se exporta.
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createAppServer} from './serve.mjs';
+import {loadApp} from './load-app.mjs';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ import assert from 'node:assert/strict';
 const profile = mkdtempSync(tmpdir() + '/dictavoz-u5-');
 const shots = process.env.CAPTURA_DIR || mkdtempSync(tmpdir() + '/dictavoz-u5-capturas-');
 mkdirSync(shots, {recursive: true});
-const server = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync(process.env.INDEX_HTML || new URL('../index.html', import.meta.url))); });
+const server = createAppServer();
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const ORIGIN = 'http://localhost:' + server.address().port;
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);
@@ -317,7 +318,7 @@ try {
   await reset({theme: 'dark'});
   const exp = await run(`(() => { const f = document.documentElement.outerHTML; return {wordFondo: /<body[^>]*background/i.test(''), tieneDark: /0B1E24|12343D|1F4D57|7FD1C7/i.test(String(typeof exportDocx === 'function' ? exportDocx : '') + String(typeof exportTxt === 'function' ? exportTxt : ''))} })()`);
   assert.equal(exp.tieneDark, false, 'el código de exportación no usa colores nocturnos');
-  const htmlSrc = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const htmlSrc = loadApp().html;
   const word = htmlSrc.match(/const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office"[\s\S]*?';/)[0];
   assert.ok(!/var\(--|data-theme|0B1E24|12343D|1F4D57|7FD1C7/i.test(word), 'el Word se arma con colores propios (claro sobre blanco), sin variables de la app');
   console.log('U5 · exportación sin cambios OK');

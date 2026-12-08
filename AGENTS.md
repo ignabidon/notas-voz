@@ -17,7 +17,7 @@
 
 ## Una sola versión oficial
 - Repositorio: ignabidon/notas-voz, rama activa: **main**.
-- Única aplicación web: **/index.html**.
+- Única aplicación web: **/index.html** junto con sus archivos locales **/css/app.css** y **/js/*.js** (`theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`), sin bundler ni dependencias externas y con CSP sin `'unsafe-inline'`.
 - Nombre visible: **DictaVoz** (antes DictaNota; las claves internas y la extensión `.dictanota` no cambian), etapa **Prueba Delta 11**.
 - Publicación: https://ignabidon.github.io/notas-voz/
 - No crear carpetas paralelas como delta-v2, nueva-gamma o copias index2.html.
