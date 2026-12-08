@@ -2397,3 +2397,68 @@ test('Fase 1 (A8): v.disable no borra registros congelados, limpia estado y v.fl
   const lockFn = html.match(/async function vaultLockNow\(auto = false\)\{[\s\S]*?\n\}/)[0];
   assert.match(lockFn, /flash\(msg\)/);
 });
+
+/* ---- Fase 2 · Anonimización, audio móvil, Whisper y UI (8/12/2026) ---- */
+test('Fase 2 (A1–A3): anonimización separa personas con igual nombre, protege etiquetas/D.V/espacios y permite familiares con el mismo código', () => {
+  const pure = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//)[1];
+  const {mkAnon, anonNames, norm} = new Function(pure + ';return {mkAnon, anonNames, norm};')();
+  // A3: dos personas distintas con el mismo primer nombre NO colapsan en [Persona 1]
+  const s1 = mkAnon();
+  assert.equal(anonNames('Habló con María López y con María González.', s1), 'Habló con [Persona 1] y con [Persona 2].');
+  // Un primer nombre sin ambigüedad sí enlaza con el nombre completo ya visto
+  const s2 = mkAnon();
+  assert.equal(anonNames('Vino José Pérez. Después José preguntó.', s2), 'Vino [Persona 1]. Después [Persona 1] preguntó.');
+  // "María" seguida de "María José" son personas distintas
+  const s3 = mkAnon();
+  assert.equal(anonNames('Vino María y luego María José.', s3), 'Vino [Persona 1] y luego [Persona 2].');
+  // "barrios" y "rojas" en minúscula son palabras comunes, no se anonimizan solas
+  const s4 = mkAnon();
+  assert.equal(anonNames('Recorrió varios barrios con luces rojas.', s4), 'Recorrió varios barrios con luces rojas.');
+  // Frase multi-palabra en hideX (regla con out:null) oculta la frase completa sin tocar "san" suelto
+  const s5 = mkAnon({rules: [{w: ['san', 'isidro'], k: null, out: null}]});
+  assert.equal(anonNames('Fue a San Isidro pero san no se oculta.', s5), 'Fue a [Persona 1] pero san no se oculta.');
+  // A1: usedAssoc permite paciente + familiar bajo el mismo código y bloquea duplicado exacto (código + relación)
+  const usedSrc = html.match(/const normalizedCode =[\s\S]*?const usedAssoc =[^\n]+;/)[0];
+  const checkAssoc = (people, code, rel) => new Function('people', 'norm', usedSrc + ';return usedAssoc(arguments[2], arguments[3]);')(people, norm, code, rel);
+  const fam = [{names: ['Persona Inventada'], rel: '', code: 'P-001'}];
+  assert.equal(checkAssoc(fam, 'P-001', ''), true, 'mismo código sin relación se rechaza');
+  assert.equal(checkAssoc(fam, 'P-001', 'madre'), false, 'familiar con mismo código se permite');
+  fam.push({names: ['Madre Inventada'], rel: 'madre', code: 'P-001'});
+  assert.equal(checkAssoc(fam, 'P-001', 'Madre'), true, 'relación repetida con el mismo código se rechaza');
+  assert.equal(checkAssoc(fam, 'P-001', 'hermano'), false, 'otra relación con el mismo código se permite');
+  // A2: anonymize() incluye D.V en keep, no corrompe etiquetas [...] y conserva el espacio antes de palabras conservadas
+  const anonSrc = html.match(/function anonymize\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(anonSrc, /D\.V\.forEach\(v => keep\.add\(norm\(v\.t\)\)\);/);
+  assert.match(anonSrc, /before\.lastIndexOf\('\['\) > before\.lastIndexOf\('\]'\)/);
+  assert.ok(anonSrc.indexOf('flush();\n          if (hadSpace) out += \' \';') > 0, 'flush va antes del espacio en CAP');
+});
+
+test('Fase 2 (audio, Whisper, reproductor y UI): reconexión IDB, seek tras loadedmetadata, prompt rioplatense, marcas y UI móvil', () => {
+  // anDb recupera si el navegador cierra la base (onclose / onversionchange)
+  const dbFn = html.match(/function anDb\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(dbFn, /db\.onclose =/);
+  assert.match(dbFn, /db\.onversionchange =/);
+  // e3Part espera loadedmetadata antes de aplicar currentTime; e3Stop limpia s.range
+  const e3PartSrc = html.match(/async function e3Part\([\s\S]*?\n\}/)[0];
+  assert.match(e3PartSrc, /loadedmetadata/);
+  const e3StopSrc = html.match(/function e3Stop\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(e3StopSrc, /s\.range\.onchange = null/);
+  // addMark guarda processingEpoch
+  const markSrc = html.match(/function addMark\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(markSrc, /const epoch = processingEpoch;/);
+  assert.match(markSrc, /epoch !== processingEpoch/);
+  // Worker cachea prompt_ids, recuerda rechazo (promptUnsupported) y recorta ecos parciales de PROMPT_AR
+  const workerSrc = html.match(/function workerBody\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(workerSrc, /PROMPT_ECHOES/);
+  assert.match(workerSrc, /promptUnsupported = true/);
+  assert.match(workerSrc, /asr = null; key = ''; throw e2;/);
+  // resetPipeline vuelve a ocultar #diagFailure; #convNamePrompt pasa tzOffsetMin; .vault-lock usa safe center; #peoplePrivacyNote se sincroniza
+  assert.match(html.match(/function resetPipeline\(\)\{[\s\S]*?\n\}/)[0], /\$\('diagFailure'\)\.hidden = true;/);
+  assert.match(html, /convStamp\(es\[0\]\.savedAt, es\[0\]\.tzOffsetMin\)/);
+  assert.match(html, /\.vault-lock\{[^\n]*align-items:safe center/);
+  assert.match(html, /id="peoplePrivacyNote"/);
+  assert.match(html, /vaultEl\('peoplePrivacyNote'\)/);
+  // startWhisper catch libera micrófono y wakeLock
+  const recSrc = html.match(/\$\('rec'\)\.onclick = async \(\) => \{[\s\S]*?\n\};/)[0];
+  assert.match(recSrc, /if \(cap\) \{ stopCapture\(cap\); cap = null; \}\s*unlockWake\(\);/);
+});

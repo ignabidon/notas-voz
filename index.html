@@ -547,8 +547,8 @@ body.keyboard-open textarea#text{min-height:120px;height:max(120px,calc(var(--vi
 input[type=password]{width:100%;min-width:0;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
 .top-lock{display:flex;align-items:center;gap:6px;font-size:12px;min-height:40px;padding:8px 12px}
 .top-lock svg{width:16px;height:16px}
-.vault-lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));overflow:auto}
-.vault-lock-card{width:min(420px,100%);background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;text-align:center}
+.vault-lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:safe center;justify-content:center;padding:24px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));overflow:auto}
+.vault-lock-card{width:min(420px,100%);margin:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;text-align:center}
 .vault-lock-card h2{font-size:22px;margin:12px 0 6px}
 .vault-lock-card .logo{margin:0 auto}
 .vault-lock-card form{text-align:left;margin-top:16px}
@@ -1548,7 +1548,7 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
       <summary>Personas y códigos <small>· opcional: qué código lleva cada nombre</small></summary>
       <div class="anon-explain people-explain">
         <p><b>¿Qué es esto?</b> Una lista que le dice a DictaVoz: «cuando aparezca <b>este nombre</b>, escribí <b>este código</b>». Así, en todas tus notas la misma persona tiene siempre el mismo código y vos sabés quién es.</p>
-        <p class="hint">Es opcional. Si no cargás a nadie, los nombres se ocultan como [Persona 1], [Persona 2]… La lista se guarda <b>solo en este navegador</b> y contiene nombres reales (no está cifrada).</p>
+        <p class="hint" id="peoplePrivacyNote">Es opcional. Si no cargás a nadie, los nombres se ocultan como [Persona 1], [Persona 2]… La lista se guarda <b>solo en este navegador</b> y contiene nombres reales (sin cifrar si la protección está apagada).</p>
       </div>
       <div id="pFormPreview" class="anon-formpreview" role="status" aria-live="polite"></div>
       <label for="pName">1. Nombre de la persona <span class="opt">(y apodos, separados por coma)</span></label>
@@ -2311,6 +2311,10 @@ function vaultRefreshPanel(){
   if (priv) priv.textContent = vault.state === 'off'
     ? 'Guardar .txt descarga un archivo, pero también deja una copia del texto en Brave. Además, el borrador se guarda automáticamente. Estas copias no están cifradas: activá la protección más arriba.'
     : 'Las copias que quedan en Brave (notas y borrador) están cifradas. Los archivos .txt o Word que descargás y lo que copiás o compartís salen sin cifrar.';
+  const pPriv = vaultEl('peoplePrivacyNote');
+  if (pPriv) pPriv.textContent = vault.state === 'off'
+    ? 'Es opcional. Si no cargás a nadie, los nombres se ocultan como [Persona 1], [Persona 2]… La lista se guarda solo en este navegador y contiene nombres reales (sin cifrar).'
+    : 'Es opcional. Si no cargás a nadie, los nombres se ocultan como [Persona 1], [Persona 2]… Con la protección activada, esta lista se guarda cifrada solo en este navegador.';
 }
 /* Formulario de contraseña compartido para acciones sensibles. */
 function vaultAskPassword(title){
@@ -2701,11 +2705,11 @@ const NAMES_OK = mkSet(`
 maria ana anna laura marta carmen lucia sofia camila valentina martina julieta florencia agustina micaela carolina natalia veronica monica patricia adriana alicia beatriz cecilia gabriela graciela silvia liliana susana teresa ramona olga hilda irene lidia berta josefa juana julia marcela elena paula lorena brenda daiana yamila selene karina cristina andrea sandra romina emilia catalina isabella delfina renata bianca lara ema eva elsa nora mabel noelia melisa mariana antonella ailen aylen anahi araceli ariana carla claudia daniela ines ivana jimena jessica johana leonor luciana lourdes magdalena malena miriam nadia nancy nelida nelly noemi paola pamela rebeca rosana roxana ruth sabrina sara silvana stella tamara tatiana valeria vanesa viviana ximena yanina zulma analia cintia constanza eugenia evelyn fabiana fernanda giselle gisela griselda lilian luisa maite marisa marisol maribel mirta ofelia oriana priscila rafaela sonia tomasa ursula rita alejandra
 jose juan luis carlos jorge pedro pablo miguel manuel mario ricardo roberto alberto eduardo daniel fernando javier sergio diego gustavo ruben hector oscar raul walter marcelo matias nicolas agustin joaquin tomas mateo benjamin bruno valentin facundo lucas santiago martin gonzalo ramiro lautaro thiago dante hugo ariel andres alejandro adrian alan alexis antonio armando augusto cesar cristian damian dario emanuel emilio enrique ernesto esteban ezequiel fabian federico felipe francisco gabriel gaston german guillermo horacio ignacio ivan jeremias joel julian kevin leandro leonardo lisandro luciano mauricio maximiliano nahuel nelson norberto octavio omar patricio rafael ramon renzo rodolfo rodrigo samuel santino sebastian simon teodoro tobias vicente victor waldo abel adolfo alfredo anibal braian brian bryan christian cristobal dylan elias esequiel fausto fidel florencio genaro gerardo gregorio ismael isaac jonatan jonathan jesus lazaro lorenzo lucio matheo maxi nestor nicanor orlando osvaldo pascual rolando saul severo silvio ulises felix
 pepe nacho mati fede facu santi paco lalo beto toto tito juancito pedrito
-gonzalez rodriguez fernandez lopez martinez perez gomez sanchez diaz romero alvarez ramirez benitez acosta medina herrera suarez aguirre gimenez gutierrez pereyra pereira rojas molina castro ortiz silva nunez juarez cabrera dominguez munoz alonso navarro vazquez peralta sosa ledesma ibarra vargas roldan cardozo maidana godoy rivero montenegro barrios sandoval quiroga villalba figueroa carrizo cardenas miranda pacheco duarte bustos arias ojeda ferreyra ferreira garcia ponce coria leiva mansilla olivera palacios sanabria tapia toledo valdez valdes varela velazquez vidal villarreal zapata zarate zalazar aranda avila baez barrera bianchi chavez contreras escobar galvan gallardo gauna guzman heredia hernandez lezcano maldonado marquez montiel nieva ocampo orellana pavon quinteros rinaldi rivas rossi russo saavedra soto trejo ugarte urquiza vallejos vilchez yanez ybarra zamora zelaya ferrari esposito colombo ricci conti greco
+gonzalez rodriguez fernandez lopez martinez perez gomez sanchez diaz romero alvarez ramirez benitez acosta medina herrera suarez aguirre gimenez gutierrez pereyra pereira molina castro ortiz silva nunez juarez cabrera dominguez munoz alonso navarro vazquez peralta sosa ledesma ibarra vargas roldan cardozo maidana godoy rivero montenegro sandoval quiroga villalba figueroa carrizo cardenas miranda pacheco duarte bustos arias ojeda ferreyra ferreira garcia ponce coria leiva mansilla olivera palacios sanabria tapia toledo valdez valdes varela velazquez vidal villarreal zapata zarate zalazar aranda avila baez barrera bianchi chavez contreras escobar galvan gallardo gauna guzman heredia hernandez lezcano maldonado marquez montiel nieva ocampo orellana pavon quinteros rinaldi rivas rossi russo saavedra soto trejo ugarte urquiza vallejos vilchez yanez ybarra zamora zelaya ferrari esposito colombo ricci conti greco
 `);
 const NAMES_AMB = mkSet(`
 rosa luz paz sol victoria pilar angel amparo consuelo dolores mercedes soledad esperanza gloria salvador santos cruz rocio estrella milagros belen nieves mora alma estela norma nina mia morena franco marcos rosario candela celeste violeta margarita paloma aurora jazmin flor perla ambar iris guadalupe trinidad leon bautista marina lila vera clara diana pia luna blanco castillo bravo correa rios morales moreno ramos vega
-campos salas salinas paredes reyes fuentes pinto arce cejas mendoza torres romano jara lagos mercado coronel marino robles oliva lucero
+campos salas salinas paredes reyes fuentes pinto arce cejas mendoza torres romano jara lagos mercado coronel marino robles oliva lucero barrios rojas
 `);
 /* Palabras muy comunes al empezar una oración: no se muestran como "sospechosas" */
 const COMMON_START = mkSet(`
@@ -2715,13 +2719,19 @@ const maxPersona = t => (String(t || '').match(/\[Persona (\d+)\]/g) || []).redu
 /* Estado de una pasada: reglas de la tabla, palabras a ocultar/respetar, numeración de [Persona N] */
 function mkAnon(o){
   const S = Object.assign({rules: [], hide: new Set(), keep: new Set(), ids: new Map(), np: {n: 0}, rulesOnly: false, found: [], sus: new Set(), stat: {t: 0}}, o);
-  /* Misma persona: frase igual, o solo el primer nombre ("José" = "José Pérez"). "María José" y "José" son distintas. */
+  /* Misma persona: frase igual, o primer nombre solo si no es ambiguo ("José Pérez" -> "José").
+     Dos nombres completos con igual primer nombre ("María López" y "María González") o "María" y "María José" son personas distintas. */
   S.person = text => {
     const toks = text.split(/\s+/).filter(Boolean).map(norm), key = toks.join(' '), f = 'f:' + toks[0];
-    let id = S.ids.get(key) || S.ids.get(f);
+    let id = S.ids.get(key);
+    if (!id && toks.length === 1) {
+      const alias = S.ids.get(f);
+      if (alias && alias !== '__ambiguous__') id = alias;
+    }
     if (!id) id = '[Persona ' + (++S.np.n) + ']';
     if (!S.ids.has(key)) S.ids.set(key, id);
     if (!S.ids.has(f)) S.ids.set(f, id);
+    else if (S.ids.get(f) !== id) S.ids.set(f, '__ambiguous__');
     return id;
   };
   return S;
@@ -2759,10 +2769,16 @@ function anonNames(text, S){
   while (i < n) {
     if (!isW[i]) { out.push(parts[i]); i++; continue; }
     const r = rule(i);
-    if (r) { // persona de la tabla; si le sigue un apellido, se absorbe
+    if (r) { // persona de la tabla o frase de ocultar; si es de la tabla y le sigue un apellido, se absorbe
       let last = i + 2 * (r.w.length - 1);
-      while (more(last)) last += 2;
-      out.push(r.out); S.stat.t++; i = last + 1; continue;
+      if (r.out) {
+        while (more(last)) last += 2;
+        out.push(r.out); S.stat.t++;
+      } else {
+        const phrase = parts.slice(i, last + 1).join('');
+        S.found.push(phrase); out.push(S.person(phrase));
+      }
+      i = last + 1; continue;
     }
     if (kind(i) === 'name' || (cap(i) && mid(i) && sp(i + 1) && isW[i + 2] && !rule(i + 2) && kind(i + 2) === 'name')) {
       let last = i;
@@ -3337,7 +3353,7 @@ function renderConv(){
   convMenuOpen = null;   // las burbujas se vuelven a dibujar: ningún menú queda abierto
   const es = convEntriesOf(data, convOpenId);
   if (!es.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Este cuaderno está vacío.'; box.append(p); }
-  $('convNamePrompt').hidden = es.length !== 1 || convTitleOf(convOpenId) !== convStamp(es[0].savedAt);
+  $('convNamePrompt').hidden = es.length !== 1 || es[0].savedAt === null || convTitleOf(convOpenId) !== convStamp(es[0].savedAt, es[0].tzOffsetMin);
   let previousDay;
   es.forEach(e => {
     const d = document.createElement('div'); d.className = 'conv-bubble' + (e.id === convEditingId ? ' editing' : '');
@@ -3740,6 +3756,7 @@ function anonymize(){
   learnFromEdits(); // lo que corregiste antes se aprende ANTES de ocultar nombres
   const hide = $('hideX').value.split(',').map(s => s.trim()).filter(Boolean);
   const keep = new Set(KEEP.concat($('keepX').value.split(',')).map(s => norm(s.trim())).filter(Boolean));
+  D.V.forEach(v => keep.add(norm(v.t)));
   const np0 = maxPersona($('title').value + ' ' + $('text').value), S = buildAnon(new Map(), {n: np0});
   const person = S.person; let nOther = 0;
   const CAP = /(?<![\p{L}\[])\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+)*/gu;
@@ -3750,7 +3767,7 @@ function anonymize(){
     m.split(/\s+/).forEach((w, i) => { if (!(i === 0 && startsSentence(str, off)) && !keep.has(norm(w))) known.add(norm(w)); });
     return m;
   }));
-  hide.forEach(h => h.split(/\s+/).forEach(w => known.add(norm(w))));
+  hide.forEach(h => { const ws = h.split(/\s+/).filter(Boolean); if (ws.length === 1) known.add(norm(ws[0])); });
   const run = s => {
     s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, () => { nOther++; return '[correo]'; });
     s = s.replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, () => { nOther++; return '[fecha]'; });
@@ -3758,6 +3775,9 @@ function anonymize(){
     hide.forEach(h => { s = s.replace(new RegExp('(?<![\\p{L}\\[])' + reEsc(h) + '(?![\\p{L}])', 'giu'), () => person(h)); });
     s = anonNames(s, S); // tabla de personas + nombres comunes
     s = s.replace(CAP, (m, off, str) => {
+      // Nunca alterar etiquetas ya generadas como [Madre de P-001] o [Hermano Mayor de P-001].
+      const before = str.slice(0, off);
+      if (before.lastIndexOf('[') > before.lastIndexOf(']')) return m;
       const st = startsSentence(str, off);
       const parts = m.split(/(\s+)/); // palabras y separadores
       let out = '', group = [];
@@ -3769,7 +3789,13 @@ function anonymize(){
         const isName = !keep.has(k) && (known.has(k) || !(wi === 0 && st));
         wi++;
         if (isName) { while (group.length && group[group.length - 1] === null) group.pop(); group.push(p); }
-        else { while (group.length && group[group.length - 1] === null) { group.pop(); out += ' '; } flush(); out += p; }
+        else {
+          const hadSpace = group.length > 0 && group[group.length - 1] === null;
+          while (group.length && group[group.length - 1] === null) group.pop();
+          flush();
+          if (hadSpace) out += ' ';
+          out += p;
+        }
       });
       flush();
       return out;
@@ -3830,9 +3856,12 @@ function renderPeople(){
 function buildAnon(ids, np, rulesOnly){
   const keep = new Set(KEEP.concat($('keepX').value.split(',')).map(s => norm(s.trim())).filter(Boolean));
   D.V.forEach(v => keep.add(norm(v.t)));
-  const hide = new Set();
-  $('hideX').value.split(',').forEach(h => (h.match(WORDS) || []).forEach(w => hide.add(norm(w))));
-  const rules = [];
+  const hide = new Set(), rules = [];
+  $('hideX').value.split(',').forEach(h => {
+    const ws = (h.match(WORDS) || []).map(norm);
+    if (ws.length === 1) hide.add(ws[0]);
+    else if (ws.length > 1) rules.push({w: ws, k: null, out: null});
+  });
   people.forEach(p => p.names.forEach(nm => {
     const w = (nm.match(WORDS) || []).map(norm); if (!w.length) return;
     if (!p.code) { w.forEach(x => hide.add(x)); return; }
@@ -3860,6 +3889,7 @@ let proposedCode = null;
 const normalizedCode = c => String(c || '').trim().toLocaleUpperCase('es-AR');
 const validPrefix = p => /^[A-Za-z0-9_-]{0,12}$/.test(p);
 const usedCode = c => people.some(p => p.code && normalizedCode(p.code) === normalizedCode(c));
+const usedAssoc = (c, rel) => people.some(p => p.code && normalizedCode(p.code) === normalizedCode(c) && norm(p.rel || '') === norm(rel || ''));
 function readGenerator(){
   const prefix = $('pPrefix').value.trim().toUpperCase();
   const next = Number($('pNext').value);
@@ -3933,7 +3963,7 @@ $('pAdd').onclick = () => {
   if (names.some(n => !(n.match(WORDS) || []).length)) return msg('Revisá los nombres o apodos.');
   if (!code && rel) return msg('Para asociar una relación, escribí un código.');
   if (code && (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/.test(code))) return msg('El código debe tener entre 1 y 32 caracteres y solo letras, números, punto, guion o guion bajo.');
-  if (code && usedCode(code)) return msg('Ese código ya está asignado a otra asociación. Elegí uno distinto.');
+  if (code && usedAssoc(code, rel)) return msg(rel ? 'Ya existe «' + rel + '» con ese código. Elegí otra relación o código.' : 'Ese código ya está asignado a otro paciente. Si cargás un familiar, escribí quién es en «¿Quién es?».');
   const key = n => (n.match(WORDS) || []).map(norm).join(' ');
   const keys = names.map(key);
   if (new Set(keys).size !== keys.length) return msg('Hay nombres o apodos repetidos en esta asociación.');
@@ -4226,7 +4256,10 @@ async function checkNativeAvailability() {
   }
   nativeLang = found.lang; nativeCandidate = found;
   const regional = nativeLang === 'es-AR' ? '' : ' Se usará ' + nativeLang + ' porque no se verificó es-AR instalado; el reconocimiento puede variar con el acento.';
-  if (found.state === 'available') setNativeAvailability(true, 'Dictado local disponible (' + nativeLang + '). Texto en vivo; requiere permiso de micrófono.' + regional, true);
+  if (found.state === 'available') {
+    setNativeAvailability(true, 'Dictado local disponible (' + nativeLang + '). Texto en vivo; requiere permiso de micrófono.' + regional, true);
+    try { const saved = JSON.parse(localStorage.getItem(CKEY) || '{}'); if (saved.eng === 'native' && !recording) { nativeRadio.checked = true; if (typeof updateModelHint === 'function') updateModelHint(); } } catch (e) {}
+  }
   else if (found.state === 'downloading') setNativeAvailability(false, 'El navegador informa que está descargando ' + nativeLang + '. No se puede dictar todavía; volvé a comprobar.', true);
   else setNativeAvailability(false, 'Falta descargar el paquete local ' + nativeLang + (typeof SR.install === 'function' ? '. Tocá Preparar dictado local.' : '. Este navegador no ofrece install().'), true);
   $('nativePrepare').textContent = found.state === 'downloadable' && typeof SR.install === 'function' ? 'Preparar dictado local (' + nativeLang + ')' : 'Volver a comprobar compatibilidad';
@@ -4391,6 +4424,23 @@ function pauseNative(p){
 /* ---------- Whisper local: motor en segundo plano (Worker) ---------- */
 function workerBody(){
   let asr = null, key = '', be = 'CPU', lib = null, model = '', stage = '';
+  let promptCacheKey = '', promptCacheIds = null, promptUnsupported = false;
+  const PROMPT_AR = 'Bueno, contame vos cómo estás. ¿Querés que lo charlemos? Dale, tenés razón, sentate.';
+  const PROMPT_ECHOES = [
+    PROMPT_AR,
+    'Bueno, contame vos cómo estás.',
+    '¿Querés que lo charlemos?',
+    'Dale, tenés razón, sentate.'
+  ];
+  const limpiarPrompt = t => {
+    let s = String(t || '').trim();
+    for (const frag of PROMPT_ECHOES) {
+      const i = s.indexOf(frag);
+      if (i === 0) s = s.slice(frag.length).trim();
+      else if (i > 0 && frag === PROMPT_AR) s = (s.slice(0, i) + ' ' + s.slice(i + frag.length)).trim();
+    }
+    return s;
+  };
   const say = m => self.postMessage(m);
   const note = t => say({type:'note', text:t});
   async function getLib(){
@@ -4413,7 +4463,7 @@ function workerBody(){
   async function load(m, accel){
     const k = m + '|' + accel;
     if (asr && key === k) return;
-    asr = null; be = 'CPU'; model = m;
+    asr = null; be = 'CPU'; model = m; promptCacheKey = ''; promptCacheIds = null; promptUnsupported = false;
     if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) { accel = 'cpu'; note('Firefox: modo compatible con procesador, sin WebGPU.'); }
     if (accel === 'cpu') note('Placa de video: se usa solo procesador por configuración o compatibilidad.');
     else {
@@ -4441,32 +4491,35 @@ function workerBody(){
       if (m.type === 'load') { await load(m.model, m.accel); say({type:'ready', id:m.id, backend:be}); }
       else if (m.type === 'run') {
         const opt = {language:'spanish', task:'transcribe'};
-        // Texto de arranque rioplatense: orienta a Whisper hacia el voseo («querés», no «queréis»).
-        const PROMPT_AR = 'Bueno, contame vos cómo estás. ¿Querés que lo charlemos? Dale, tenés razón, sentate.';
-        let pids = null;
-        try {
-          const tk = asr && asr.tokenizer;
-          if (tk && typeof tk.get_prompt_ids === 'function') pids = tk.get_prompt_ids(PROMPT_AR);
-          else if (tk && typeof tk.encode === 'function') {
-            const st = tk.model && tk.model.tokens_to_ids && tk.model.tokens_to_ids.get('<|startofprev|>');
-            if (st != null) pids = [st, ...tk.encode(' ' + PROMPT_AR, {add_special_tokens:false})];
-          }
-        } catch (e) { pids = null; }
-        const optAR = pids ? {...opt, prompt_ids: pids} : opt;
-        const limpiar = t => { t = String(t || ''); const i = t.indexOf(PROMPT_AR); return (i >= 0 ? t.slice(i + PROMPT_AR.length) : t).trim(); };
+        // Texto de arranque rioplatense (cacheado por modelo): orienta a Whisper hacia el voseo («querés», no «queréis»).
+        if (promptCacheKey !== key && !promptUnsupported) {
+          promptCacheKey = key; promptCacheIds = null;
+          try {
+            const tk = asr && asr.tokenizer;
+            let rawIds = null;
+            if (tk && typeof tk.get_prompt_ids === 'function') rawIds = tk.get_prompt_ids(PROMPT_AR);
+            else if (tk && typeof tk.encode === 'function') {
+              const st = tk.model && tk.model.tokens_to_ids && tk.model.tokens_to_ids.get('<|startofprev|>');
+              if (st != null) rawIds = [st, ...tk.encode(' ' + PROMPT_AR, {add_special_tokens:false})];
+            }
+            if (rawIds && rawIds.length > 0) promptCacheIds = rawIds;
+          } catch (e) { promptCacheIds = null; }
+        }
+        const optAR = (!promptUnsupported && promptCacheIds && promptCacheIds.length > 0) ? {...opt, prompt_ids: promptCacheIds} : opt;
         let r;
         stage = 'transcripción';
         if (!(m.audio instanceof Float32Array) || !m.audio.length) throw new Error('Audio PCM vacío o inválido');
         const correr = async () => {
           if (optAR === opt) return asr(m.audio, opt);
-          try { const x = await asr(m.audio, optAR); x.text = limpiar(x.text); return x; }
-          catch (e) { note('Texto de arranque rioplatense no admitido (' + String(e && e.message || e) + '): se transcribe sin él.'); return asr(m.audio, opt); }
+          try { const x = await asr(m.audio, optAR); x.text = limpiarPrompt(x.text); return x; }
+          catch (e) { promptUnsupported = true; note('Texto de arranque rioplatense no admitido (' + String(e && e.message || e) + '): se transcribe sin él.'); return asr(m.audio, opt); }
         };
         try { r = await correr(); }
         catch (e) {
           if (be !== 'GPU') throw e;
           note('La placa de video falló al transcribir (' + String(e && e.message || e) + '): sigue con el procesador.');
-          asr = await build(model, false); be = 'CPU'; // la GPU falló: sigue con el procesador
+          try { asr = await build(model, false); be = 'CPU'; }
+          catch (e2) { asr = null; key = ''; throw e2; }
           stage = 'transcripción';
           r = await correr();
         }
@@ -4902,6 +4955,7 @@ $('cancelProcessing').onclick = cancelProcessing;
 $('transcriptionDockCancel').onclick = () => $('cancelProcessing').click();
 function resetPipeline(){
   processingEpoch++;
+  $('diagFailure').hidden = true;
   dead = false; jobs = []; busy = false; outstanding = 0; gotText = false; lastMs = 0; modelErr = ''; chain = Promise.resolve(); failedParts = 0; warnParts = 0; oddParts = 0; segN = 0; diagLines = []; totalSec = 0; doneSec = 0; procMs = 0; procSec = 0; $('diag').textContent = '';
   feed = {pos: 0, len: 0, done: 0};
 }
@@ -4955,8 +5009,9 @@ function addMark(){
   else {
     if (seg) seg.flush();
     checkpointRecordedAudio('marca');
+    const epoch = processingEpoch;
     outstanding++;
-    chain = chain.then(() => { if (dead) outstanding--; else { jobs.push({mark: label}); pump(); } }).catch(() => {});
+    chain = chain.then(() => { if (dead || epoch !== processingEpoch) return; jobs.push({mark: label}); pump(); }).catch(() => {});
   }
   const b = $('mark'); b.textContent = 'Marcado ✓'; clearTimeout(markT); markT = setTimeout(() => b.textContent = 'Marcar', 1200);
 }
@@ -5429,6 +5484,7 @@ function e3Stop(){
   clearTimeout(s.timer);
   s.root.classList.remove('playing');
   s.audio.onended = s.audio.onerror = s.audio.ontimeupdate = null;
+  if (s.range) { s.range.onchange = null; s.range.disabled = true; s.range.value = '0'; }
   s.audio.pause(); s.audio.removeAttribute('src'); s.audio.load();
   if (s.url) URL.revokeObjectURL(s.url);
   s.url = null; s.cek = null; s.detail = null; s.button.disabled = false;
@@ -5465,7 +5521,18 @@ async function e3Part(s, part, seconds = 0){
     if (!e3Alive(s) || request !== s.request) return;
     s.url = URL.createObjectURL(new Blob(pieces, {type: p.mime}));
     s.audio.src = s.url;
-    if (seconds) s.audio.currentTime = seconds;
+    if (seconds) {
+      if (s.audio.readyState < 1) {
+        await new Promise(res => {
+          const done = () => { s.audio.removeEventListener('loadedmetadata', done); s.audio.removeEventListener('error', done); clearTimeout(t); res(); };
+          const t = setTimeout(done, 1500);
+          s.audio.addEventListener('loadedmetadata', done, {once: true});
+          s.audio.addEventListener('error', done, {once: true});
+        });
+        if (!e3Alive(s) || request !== s.request) return;
+      }
+      try { s.audio.currentTime = seconds; } catch (e) {}
+    }
     s.loading = false; s.button.disabled = false;
     s.status.textContent = 'Parte ' + (part + 1) + ' de ' + s.detail.parts.length +
       (anIsIncomplete(s.detail) ? ' · Grabación incompleta o interrumpida' : '');
@@ -5708,7 +5775,14 @@ async function anVerifyLinkedAudio(db,id){
 }
 
 function anDb(){
-  if (!anDbP) { const p = anDbP = anOpen(); p.catch(() => { if (anDbP === p) anDbP = null; }); }
+  if (!anDbP) {
+    const p = anDbP = anOpen().then(db => {
+      db.onclose = () => { if (anDbP === p) anDbP = null; };
+      db.onversionchange = () => { try { db.close(); } catch (e) {} if (anDbP === p) anDbP = null; };
+      return db;
+    });
+    p.catch(() => { if (anDbP === p) anDbP = null; });
+  }
   return anDbP;
 }
 /* Candado de una sola pestaña: es el mismo de toda la app (vaultTakeTabLock). En la otra pestaña no se escriben audios. */
@@ -7825,6 +7899,8 @@ $('rec').onclick = async () => {
       await startWhisper();
       $('rec').classList.add('on'); $('rec').textContent = 'Detener'; beginClock(); setCtl(true); updateDockRecording();
     } catch (e) {
+      if (cap) { stopCapture(cap); cap = null; }
+      unlockWake();
       stopUI(); lockUI(false); clearInterval(timer); timer = null;
       setStatus('No se pudo usar el micrófono: ' + (e.message || e));
     }
