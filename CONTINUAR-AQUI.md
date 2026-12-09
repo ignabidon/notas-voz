@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 8/12/2026 (`main` hasta `339637c`, PR #90 unido; **PR 2 de la migración Android (`feat/android-capacitor-apk`, Fase 2A / `M4`)** implementado con Capacitor Android, privacidad sin backups automáticos, Whisper Base offline verificado por SHA-256 y workflow de generación de APK en GitHub Actions).  
+> **Última actualización:** 8/12/2026 (`main` hasta `f5c02f4`, PR #91 unido; **fix de arranque Android 15/Motorola (`fix/android-startup-crash`, PR #92)** con tema AppCompat directo sin `Theme.SplashScreen`, `captureInput: false`, prueba automática en emulador Android 15 y diagnóstico técnico solo en builds de prueba).  
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -42,7 +42,7 @@
 
 ## Trabajo en curso (8/12/2026)
 
-- **PR 2 de migración Android (`feat/android-capacitor-apk`, base `339637c` · Fase 2A / `M4`):** incorpora Capacitor `7.4.3` en `android/` (`ar.dictavoz.app` estable / `ar.dictavoz.app.exp` prueba), ícono adaptativo propio, privacidad sin copias automáticas de Android (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`, `usesCleartextTraffic="false"`), empaquetado sin `docs/` ni `tests/`, soporte de Whisper Base embebido 100 % offline verificado por SHA-256 (`scripts/whisper-base-manifest.json`) y workflow `.github/workflows/dictavoz-android-apk.yml` que compila y sube el `.apk` descargable. Se une con CI + compilación APK en verde según `W2`.
+- **Fix de arranque Android (`fix/android-startup-crash`, PR #92, base `f5c02f4`):** tras el reporte real de cierre al iniciar en el Motorola G56 5G sobre el primer APK, agrega prueba real en emulador Android 15 (`probar-arranque-emulador`), reemplaza `Theme.SplashScreen` por `AppTheme.NoActionBar` con fondo marfil `#F7F2EA`, define `colors.xml`, fija `captureInput: false` y añade diagnóstico técnico de crash solo en `DictaVoz (Prueba)` (`FLAG_DEBUGGABLE`). Se une con CI + emulador en verde según `W2`.
 
 ---
 
