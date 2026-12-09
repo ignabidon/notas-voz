@@ -71,7 +71,7 @@ test('capa de registros: está una sola vez, dentro de VAULT-CORE, y la bóveda 
   // Copia cifrada y restauración K2 usan la capa de la bóveda.
   assert.match(html, /for \(const \[name, raw\] of vault\.records\.all\(\)\) await w\.registro\(name, raw\);/);
   assert.match(html, /vault\.records\.set\(name,raw\);\s*if\(vault\.records\.get\(name\)!==raw\)/);
-  assert.match(html, /for\(const name of j\.names\) vault\.records\.remove\(name\);/);
+  assert.match(html, /for\(const name of j\.names\) await vault\.records\.remove\(name\);/);
   assert.match(html, /if \(vault\.records\.any\(\)\) return false;/, 'K2 mira los registros por la capa para decidir si la instalación está vacía');
 });
 

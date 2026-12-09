@@ -153,7 +153,7 @@ test('Guardar agrega el mensaje a un cuaderno, sin descargar archivos ni usar la
   // E2 (correcciones): recién limpia el editor y avisa cuando el cifrado llegó al almacenamiento; si no, vuelve atrás.
   const h = handler[1];
   assert.ok(h.indexOf('await vault.flush(); ok = vault.saved(CONV_KEY);') > 0 && h.indexOf('await vault.flush()') < h.indexOf('convClearComposer()'), 'espera el guardado cifrado antes de limpiar');
-  assert.match(h, /if \(!ok\) \{\n\s*convStore\.revert\(before, prevRaw\); renderConv\(\);\n\s*return flash\('No se guardó: no hay espacio/);
+  assert.match(h, /if \(!ok\) \{\n\s*convStore\.revert\(before, prevRaw\); renderConv\(\);\n\s*return flash\(\(vault.state === 'open' \? 'No se guardó: no hay espacio/);
   assert.match(handler[1], /convAddEntry\(/);
   assert.match(handler[1], /savedAt: now/);
   assert.match(handler[1], /const w = convStore\.save\(next\)/);
@@ -313,7 +313,7 @@ test('Delta 06a: borrar textos locales deja audios, diccionario y configuración
 });
 
 test('Delta 06a: la eliminación requiere confirmación y deja fuera el audio', () => {
-  const m = html.match(/\$\('clearLocalTexts'\)\.onclick = \(\) => \{([\s\S]*?)\n\};/);
+  const m = html.match(/\$\('clearLocalTexts'\)\.onclick = async \(\) => \{([\s\S]*?)\n\};/);
   assert.ok(m, 'falta control para borrar textos');
   assert.match(m[1], /if \(!confirm\(/);
   assert.match(m[1], /if \(recording \|\| busy \|\| outstanding > 0 \|\| feeding\)/);
@@ -1843,7 +1843,7 @@ test('audio por nota: E2 sigue cifrado; la beta agrega modo sin cifrar explícit
   assert.match(fuera, /audioId: convAudioId, audioMs: convAudioMs, audioBase: convAudioBase\}\}\);/, 'el borrador recuerda el audio pendiente y cuántas partes tenía');
   assert.match(fuera, /\|\| \(d\.conv && typeof d\.conv\.audioId === 'string' && d\.conv\.audioId\)\)\) \{/, 'un audio pendiente sin texto también se recupera');
   // La revisión al abrir no crea la base si no existe.
-  assert.match(fuera, /if \(indexedDB\.databases\) \{ const list = await indexedDB\.databases\(\); if \(!list\.some\(d => d\.name === AN_DB\)\) return; \}/);
+  assert.match(fuera, /if \(!globalThis\.dictaVozAndroidStore\?\.audio && indexedDB\.databases\) \{ const list = await indexedDB\.databases\(\); if \(!list\.some\(d => d\.name === AN_DB\)\) return; \}/);
   assert.ok(html.indexOf("vaultWhenReady(() => { loadNotes();") < html.indexOf('vaultWhenReady(async () => { if (!vault.otherTab) await purgeLegacyAudioDb(); await anRepairPlainOnOpen(); if (anUsable()) await anReviewOnOpen(); });'), 'las revisiones de audios en claro y cifrados corren después de cargar notas y borrador');
   // El candado de una pestaña se toma antes de cargar nada (correcciones E2).
   assert.match(html, /async function vaultAfterUnlock\(\)\{\n  await vaultTakeTabLock\(\);/);
@@ -2375,7 +2375,7 @@ test('Fase 1 (C2): borrar textos locales también elimina los cuadernos (CONV_KE
   assert.equal(store.has('notasvoz.gamma.dict.v1'), true);
   assert.equal(store.has('notasvoz.gamma.people.v1'), true);
   assert.equal(store.has('notasvoz.gamma.cfg.v1'), true);
-  const m = html.match(/\$\('clearLocalTexts'\)\.onclick = \(\) => \{([\s\S]*?)\n\};/);
+  const m = html.match(/\$\('clearLocalTexts'\)\.onclick = async \(\) => \{([\s\S]*?)\n\};/);
   assert.match(m[1], /convStore\.data = convEmpty\(\)/);
   assert.match(m[1], /renderConv\(\)/);
 });

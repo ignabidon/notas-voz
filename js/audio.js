@@ -84,6 +84,7 @@ function anTakeLock(nav){
 }
 /* Base de datos: se abre solo cuando alguien lo pide (nadie, por ahora). */
 function anOpen(idb){
+  if (!idb && globalThis.dictaVozAndroidStore?.audio) return Promise.resolve(globalThis.dictaVozAndroidStore.audio);
   idb = idb || globalThis.indexedDB;
   return new Promise((res, rej) => {
     if (!idb) return rej(new Error('este navegador no puede guardar audio'));
@@ -94,6 +95,7 @@ function anOpen(idb){
   });
 }
 function anTx(db, stores, mode, fn){
+  if (db.privateAudio) return db.tx(stores, mode, fn);
   return new Promise((res, rej) => {
     const t = db.transaction(stores, mode);
     let r;
@@ -389,7 +391,7 @@ async function anPlainAppendFile(db,id,file,ms){
 async function anRepairPlainOnOpen(){
   if(!anAudioReady() || anBusyN > 0 || recording || k2ReplaceMark())return;
   try{
-    if(indexedDB.databases && !(await indexedDB.databases()).some(d=>d.name===AN_DB))return;
+    if(!globalThis.dictaVozAndroidStore?.audio && indexedDB.databases && !(await indexedDB.databases()).some(d=>d.name===AN_DB))return;
     if(!(await anLockOk()) || vault.readOnly)return;
     const db=await anDb(), metas=await anListMeta(db);
     let recovered=0, restored=0, untouched=0, discarded=0;
@@ -652,7 +654,8 @@ async function e3Recover(id){
 
 async function e3RequestPersist(){
   if (!navigator.storage || !navigator.storage.persist) { $('e3Persistence').textContent = 'Este navegador no permite solicitar protección contra la limpieza automática.'; return; }
-  try { const yes = await navigator.storage.persist(); $('e3Persistence').textContent = 'Protegido contra la limpieza automática: ' + (yes ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.'); }
+  try { const yes = await navigator.storage.persist(); $('e3Persist').hidden = !!native;
+    $('e3Persistence').textContent = native ? 'Espacio privado de DictaVoz. Borrar los datos de la app o desinstalarla elimina tus notas y audios.' : 'Protegido contra la limpieza automática: ' + (yes ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.'); }
   catch (e) { $('e3Persistence').textContent = 'No se pudo solicitar la protección. Creá una copia cifrada como respaldo.'; }
 }
 function e3AfterAudioSaved(){
@@ -666,20 +669,21 @@ async function e3RefreshSpace(){
     // Cifrados y sin cifrar se cuentan y se muestran por separado: nunca se presenta un audio sin cifrar como protegido.
     const kinds = await anStoredKinds(), metas = kinds ? kinds.metas : [];
     const cifrados = metas.filter(m => !anIsPlainMeta(m)), claros = metas.filter(anIsPlainMeta);
-    const storage = navigator.storage;
+    const storage = navigator.storage, native = globalThis.dictaVozAndroidStore;
     let estimate = null, persisted = null;
-    try { estimate = storage && storage.estimate ? await storage.estimate() : null; } catch (e) {}
-    try { persisted = storage && storage.persisted ? await storage.persisted() : null; } catch (e) {}
+    try { estimate = native ? {quota: await native.freeBytes(), usage: 0} : storage && storage.estimate ? await storage.estimate() : null; } catch (e) {}
+    try { persisted = !native && storage && storage.persisted ? await storage.persisted() : null; } catch (e) {}
     if (!valid()) return;
     const sum = list => list.reduce((t, m) => t + (m && Number.isFinite(m.bytes) ? m.bytes : 0), 0);
     const free = estimate && Number.isFinite(estimate.quota) && Number.isFinite(estimate.usage) ? Math.max(0, estimate.quota - estimate.usage) : null;
     $('e3SpaceMsg').textContent = (kinds === null ? 'No se pudieron consultar los audios.' : cifrados.length + ' audio(s) cifrado(s) · ' + mb(sum(cifrados)) +
       (claros.length ? ' · ' + claros.length + ' audio(s) SIN CIFRAR (no protegidos) · ' + mb(sum(claros)) : '')) +
-      (free === null ? ' · Espacio libre no disponible.' : ' · Espacio libre estimado del sitio: ' + mb(free) + (free < 50 * 1024 * 1024 ? ' · Queda poco espacio. Creá una copia y revisá tus audios.' : ''));
-    $('e3Persistence').textContent = 'Protegido contra la limpieza automática: ' + (persisted === null ? 'no disponible.' : persisted ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.');
-    let textBytes = vault.records.bytes(); for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key && key.startsWith('notasvoz.') && !vault.records.owns(key)) textBytes += 2 * (key.length + (localStorage.getItem(key) || '').length); }
-    $('e3TextSpace').textContent = 'Texto, ajustes y registros: aproximadamente ' + mb(textBytes) + '. El cupo de texto depende del navegador; no se mide escribiendo datos de prueba.' +
-      (textBytes >= 4 * 1024 * 1024 ? ' Uso alto: se acerca a la referencia habitual de 5 MB. Creá una copia.' : textBytes >= 2.5 * 1024 * 1024 ? ' Supera la mitad de la referencia habitual de 5 MB.' : '');
+      (free === null ? ' · Espacio libre no disponible.' : (native ? ' · Espacio libre estimado del dispositivo: ' : ' · Espacio libre estimado del sitio: ') + mb(free) + (free < 50 * 1024 * 1024 ? ' · Queda poco espacio. Creá una copia y revisá tus audios.' : ''));
+    $('e3Persist').hidden = !!native;
+    $('e3Persistence').textContent = native ? 'Espacio privado de DictaVoz. Borrar los datos de la app o desinstalarla elimina tus notas y audios.' : 'Protegido contra la limpieza automática: ' + (persisted === null ? 'no disponible.' : persisted ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.');
+    let textBytes = vault.records.bytes(); for (let i = 0; i < vaultDisk.length; i++) { const key = vaultDisk.key(i); if (key && key.startsWith('notasvoz.') && !vault.records.owns(key)) textBytes += 2 * (key.length + (vaultDisk.getItem(key) || '').length); }
+    $('e3TextSpace').textContent = 'Texto, ajustes y registros: aproximadamente ' + mb(textBytes) + (native ? '. El texto no usa el cupo del navegador.' : '. El cupo de texto depende del navegador; no se mide escribiendo datos de prueba.' +
+      (textBytes >= 4 * 1024 * 1024 ? ' Uso alto: se acerca a la referencia habitual de 5 MB. Creá una copia.' : textBytes >= 2.5 * 1024 * 1024 ? ' Supera la mitad de la referencia habitual de 5 MB.' : ''));
     const order = (a, b) => $('e3Sort').value === 'size' ? (b.bytes || 0) - (a.bytes || 0) : (b.createdAt || 0) - (a.createdAt || 0);
     if (anUsable()) {
       const sorted = cifrados.slice().sort(order);
@@ -1128,6 +1132,8 @@ async function anTruncateAudio(id, keep){
 }
 /* ¿Cuántos audios hay en la base de audios por nota? Sin crearla si no existe. null: no se pudo saber. */
 function anStoredCount(){
+  const audio = globalThis.dictaVozAndroidStore?.audio;
+  if (audio) return anTx(audio, ['meta'], 'readonly', t => t.objectStore('meta').count()).catch(() => null);
   if (!globalThis.indexedDB) return Promise.resolve(0);
   return new Promise(res => {
     let creating = false;
@@ -1144,6 +1150,11 @@ function anStoredCount(){
 /* Audios guardados, separados en cifrados y sin cifrar (ensayo P2). Sin crear la base. null: no se pudo saber.
    Solo cuenta como «sin cifrar» lo que anIsPlainMeta reconoce; todo lo demás, aun dañado, cuenta como cifrado. */
 function anStoredKinds(){
+  const audio = globalThis.dictaVozAndroidStore?.audio;
+  if (audio) return anListMeta(audio).then(metas => {
+    const claros = metas.filter(anIsPlainMeta).length;
+    return {total: metas.length, cifrados: metas.length - claros, claros, metas};
+  }, () => null);
   if (!globalThis.indexedDB) return Promise.resolve({total: 0, cifrados: 0, claros: 0, metas: []});
   return new Promise(res => {
     let creating = false;
@@ -1178,7 +1189,7 @@ const anDamaged = new Set();
 async function anReviewOnOpen(){
   if (!anUsable()) return;
   try {
-    if (indexedDB.databases) { const list = await indexedDB.databases(); if (!list.some(d => d.name === AN_DB)) return; }
+    if (!globalThis.dictaVozAndroidStore?.audio && indexedDB.databases) { const list = await indexedDB.databases(); if (!list.some(d => d.name === AN_DB)) return; }
     if (!(await anLockOk())) return;
     const db = await anDb(), metas = await anListMeta(db), counts = {};
     // El recorrido E2 solo sabe abrir audios cifrados. Nunca borrar ni declarar dañada

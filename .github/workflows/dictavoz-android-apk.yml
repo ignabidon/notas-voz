@@ -131,6 +131,35 @@ jobs:
             ./gradlew assembleDebug --no-daemon
           fi
 
+      - name: Preparar APK anterior e instrumentación con la misma firma efímera
+        if: env.TIPO_APK == 'experimental'
+        env:
+          DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          mkdir -p dist-storage
+          (cd android && ./gradlew assembleDebugAndroidTest --no-daemon)
+          cp "$(find android/app/build/outputs/apk/androidTest -name '*.apk' -print -quit)" dist-storage/instrumentation.apk
+          git fetch --no-tags origin fe4f21d95bb3714b70924ed2c0902e936158e245
+          git worktree add --detach "$RUNNER_TEMP/dv-before-storage" FETCH_HEAD
+          (
+            cd "$RUNNER_TEMP/dv-before-storage"
+            npm ci --no-audit --no-fund
+            node scripts/prepare-android-web.mjs
+            npx cap sync android
+            cd android
+            chmod +x gradlew
+            DICTAVOZ_VERSION_CODE=1 ./gradlew assembleDebug --no-daemon
+          )
+          cp "$RUNNER_TEMP/dv-before-storage/android/app/build/outputs/apk/debug/app-debug.apk" dist-storage/previous.apk
+
+      - name: Subir insumos de prueba de almacenamiento
+        if: env.TIPO_APK == 'experimental'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictavoz-emulador-almacenamiento-${{ github.run_number }}
+          path: dist-storage/*.apk
+          retention-days: 2
+
       - name: Limpiar keystore temporal
         if: always() && env.TIPO_APK == 'estable'
         run: rm -f "$RUNNER_TEMP/dictavoz-release.jks"
@@ -181,6 +210,12 @@ jobs:
           name: dictavoz-apk-experimental-${{ github.run_number }}
           path: dist-apk
 
+      - name: Descargar APK anterior e instrumentación
+        uses: actions/download-artifact@v4
+        with:
+          name: dictavoz-emulador-almacenamiento-${{ github.run_number }}
+          path: dist-storage
+
       - name: Habilitar KVM en el runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -196,4 +231,4 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash scripts/test-android-startup.sh
+          script: bash scripts/test-android-storage.sh && bash scripts/test-android-startup.sh

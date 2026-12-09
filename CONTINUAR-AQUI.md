@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 8/12/2026 (`main` hasta `b3f45ce`, PR #92 unido; **fix de cierre nativo de Android WebView (`fix/android-webview-speech-crash`, PR #93)** evitando `SpeechRecognition.available({ processLocally: true })` en Android WebView/Capacitor, protegiendo `onRenderProcessGone` y sumando `ApplicationExitInfo` en modo prueba).  
+> **Última actualización:** 9/12/2026. Corrección del arranque Android #93 unida a main (`fe4f21d`); Ignacio confirmó instalación, apertura y uso básico en el Motorola G56 5G. Fase 2B propuesta en rama separada.
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -40,15 +40,15 @@
 
 ---
 
-## Trabajo en curso (8/12/2026)
+## Trabajo en curso (9/12/2026)
 
-- **Fix cierre nativo WebView al segundo de abrir (`fix/android-webview-speech-crash`, PR #93, base `b3f45ce`):** desactiva la llamada automática a `SpeechRecognition.available({ processLocally: true })` dentro de Android WebView / Capacitor (causa de crash nativo C++ en `libwebviewchromium.so` en WebViews modernos), maneja `onRenderProcessGone` devolviendo `true` para que Chromium nunca aborte la app host y consulta `ApplicationExitInfo` del kernel en compilaciones de prueba. Se une con CI + emulador en verde según `W2`.
+- **Fase 2B, sin unir a main:** notas y registros en SQLite privado y fragmentos en archivos privados, conservando cifrado y formato de copia. CI preparado para probar actualización y restauración con datos inventados. Todavía no validada en el Motorola.
 
 ---
 
 ## Próximos pasos (orden aprobado en `M4`)
 
-1. **Probar físicamente el primer APK experimental en el Motorola G56 5G** (datos 100 % inventados): instalar el `.apk` generado por GitHub Actions, probar micrófono, transcripción en **modo avión** tras reiniciar el teléfono, pantalla apagada y tiempos reales.
+1. **Completar la prueba física en el Motorola G56 5G** (datos 100 % inventados): confirmar transcripción con Whisper Base en **modo avión** tras reiniciar, grabación con pantalla apagada y tiempos reales. El arranque y uso básico ya están confirmados para el APK anterior.
 2. **PR 3 · Fase 2B:** almacenamiento nativo propio (SQLite + archivos privados de audio, preservando el cifrado AES-GCM) detrás de `vault.records`, más prueba temprana de copias cifradas, restauración y actualización del APK sin pérdida de datos. *(Recomendado hacer revisión cruzada con ChatGPT en este PR por tocar cifrado/almacenamiento).*
 3. **PR 4 · Fase 3:** biometría nativa (`BiometricPrompt` + Android Keystore), exportación directa al gestor de archivos y originales recuperables cifrados (`AO`, cerrando `Q2`).
 
@@ -61,6 +61,6 @@
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
-  - **Pendiente de validar en el Motorola:** instalación y prueba del **primer APK experimental** (micrófono, modo avión con Whisper Base incluido, pantalla apagada y tiempos).
+  - **9/12/2026 (APK experimental anterior):** instalación, arranque y uso básico confirmados por Ignacio. **Pendiente:** Fase 2B y los casos de modo avión, pantalla apagada y tiempos no confirmados.
 
 Bitácora técnica completa: [CAMBIOS.md](CAMBIOS.md).

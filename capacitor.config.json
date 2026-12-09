@@ -2,6 +2,7 @@
   "appId": "ar.dictavoz.app",
   "appName": "DictaVoz",
   "webDir": "www",
+  "loggingBehavior": "none",
   "server": {
     "androidScheme": "https"
   },
