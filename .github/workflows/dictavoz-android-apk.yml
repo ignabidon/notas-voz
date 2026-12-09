@@ -137,7 +137,7 @@ jobs:
           DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
         run: |
           mkdir -p dist-storage
-          (cd android && ./gradlew assembleDebugAndroidTest --no-daemon)
+          (cd android && ./gradlew :app:assembleDebugAndroidTest --no-daemon)
           cp "$(find android/app/build/outputs/apk/androidTest -name '*.apk' -print -quit)" dist-storage/instrumentation.apk
           git fetch --no-tags origin fe4f21d95bb3714b70924ed2c0902e936158e245
           git worktree add --detach "$RUNNER_TEMP/dv-before-storage" FETCH_HEAD
