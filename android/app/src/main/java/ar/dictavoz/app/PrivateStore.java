@@ -186,7 +186,7 @@ public final class PrivateStore extends Plugin {
             // The DB never points to a file that has not finished writing.
             if (f.getBaseFile().length() != data.length || !f.getBaseFile().isFile()) throw new IOException();
             try {
-                FileDescriptor dir = Os.open(chunks.getAbsolutePath(), OsConstants.O_RDONLY | OsConstants.O_DIRECTORY, 0);
+                FileDescriptor dir = Os.open(chunks.getAbsolutePath(), OsConstants.O_RDONLY, 0);
                 try { Os.fsync(dir); } finally { Os.close(dir); }
             } catch (Exception e) { f.delete(); throw e; }
             staged.add(name);
