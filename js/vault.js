@@ -169,7 +169,7 @@ async function vaultOpenRecord(key, id, name, raw){
 function createVault(storage, opts){
   const v = {state: 'off', header: null, key: null, audioKey: null, cache: new Map(), pending: new Set(), queue: Promise.resolve(), scheduled: false,
     error: '', leftovers: [], damaged: [], frozen: new Set(), onError: () => {},
-    readOnly: false, disableGuard: null, nativeStorage: !!storage.native,
+    readOnly: false, disableGuard: null, nativeStorage: !!storage.native, transitioning: false,
     // Candado universal (K2, 17/11/2026): true mientras otra pestaña tenga el candado (o no se haya confirmado). Bloquea TODA escritura, con o sin bóveda.
     otherTab: false,
     // Candado de una sola pestaña (segunda revisión de E2): se toma ANTES de cualquier escritura de datos protegidos o de la cabecera.
@@ -187,6 +187,18 @@ function createVault(storage, opts){
      ni notas, ni borrador, ni personas, ni diccionario, ni la cabecera. Así no pisa lo que guarda la primera. */
   const readOnlyError = () => { const e = new Error('DictaVoz está abierta en otra pestaña: en esta no se guarda nada. Cerrala y recargá esta.'); e.name = 'OtraPestana'; return e; };
   const assertWritable = () => { if (v.readOnly) throw readOnlyError(); };
+  // El render puede seguir activo mientras SQLite confirma una transición. Ninguna
+  // escritura del editor puede entrar entre la última nota en claro y la cabecera.
+  const checkTransition = k => {
+    if (v.transitioning && isProtected(k)) throw new Error('Esperá a que termine el cambio de protección.');
+  };
+  const nativeTransition = fn => async (...args) => {
+    if (!v.nativeStorage) return fn(...args);
+    if (v.transitioning) throw new Error('Ya hay un cambio de protección en curso.');
+    v.transitioning = true;
+    try { await storage.flush(); return await fn(...args); }
+    finally { v.transitioning = false; }
+  };
   // Pide el candado. Si no se consigue (otra pestaña lo tiene, el navegador no lo ofrece o falla), falla cerrada: solo lectura.
   v.acquire = async () => {
     let ok = false;
@@ -216,8 +228,8 @@ function createVault(storage, opts){
   const schedule = k => { v.pending.add(k); if (!v.scheduled) { v.scheduled = true; setTimeout(() => { v.scheduled = false; v.flush(); }, 0); } };
   v.store = {
     getItem(k){ if (!isProtected(k) || v.state === 'off') return storage.getItem(k); if (v.state !== 'open') return null; return v.cache.has(k) ? v.cache.get(k) : null; },
-    setItem(k, value){ if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.setItem(k, value); if (v.state !== 'open') return; assertWritable(); v.cache.set(k, String(value)); schedule(k); },
-    removeItem(k){ if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.removeItem(k); if (v.state !== 'open') return; assertWritable(); v.cache.delete(k); schedule(k); }
+    setItem(k, value){ checkTransition(k); if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.setItem(k, value); if (v.state !== 'open') return; assertWritable(); v.cache.set(k, String(value)); schedule(k); },
+    removeItem(k){ checkTransition(k); if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.removeItem(k); if (v.state !== 'open') return; assertWritable(); v.cache.delete(k); schedule(k); }
   };
   // Recibe la clave de datos en bruto y la pone en cero al terminar, salga bien o mal (diseño 2.4).
   async function openWith(dek){
@@ -265,7 +277,7 @@ function createVault(storage, opts){
     } finally { dek.fill(0); }
   };
   v.unlockBio = async prfOutput => { await openWith(await vaultUnwrapBio(v.header, prfOutput)); };
-  v.enable = async password => {
+  v.enable = nativeTransition(async password => {
     if (v.state !== 'off') throw new Error('La protección ya está activada.');
     // El candado se pide ANTES de mirar o escribir nada: dos activaciones simultáneas no pueden reemplazarse la cabecera.
     if (!(await v.acquire())) throw lockDenied();
@@ -300,7 +312,7 @@ function createVault(storage, opts){
       dek.fill(0);
       throw e;
     }
-  };
+  });
   v.checkPassword = password => vaultUnwrapPassword(v.header, password);
   // Copia cifrada (K1): los registros cifrados tal como están guardados, sin descifrarlos ni tocarlos, con v.records.all(). Solo lectura.
   v.changePassword = async (current, next) => {
@@ -343,7 +355,7 @@ function createVault(storage, opts){
   };
   /* Quitar la protección borra la cabecera, y con ella la única forma de abrir los audios cifrados por nota.
      Hasta que exista el recorrido completo (copia + borrar audios, D3/AO), disableGuard lo impide si hay audios. */
-  v.disable = async password => {
+  v.disable = nativeTransition(async password => {
     assertWritable();
     const why = v.disableGuard ? await v.disableGuard() : '';
     if (why) throw new Error(why);
@@ -371,7 +383,7 @@ function createVault(storage, opts){
     }
     v.state = 'off'; v.header = null; v.key = null; v.audioKey = null; v.cache = new Map();
     v.frozen = new Set(); v.damaged = []; v.leftovers = []; v.setError('');
-  };
+  });
   return v;
 }
 /*VAULT-CORE-END*/

@@ -76,6 +76,18 @@ test('Android: activar la bóveda confirma cabecera y cifrado juntos, sin texto 
   await locked.unlockPassword(pass);
   assert.equal(locked.store.getItem(NOTE), SAMPLE);
 });
+test('Android: la edición no puede volver a escribir en claro mientras se activa la bóveda', async () => {
+  const p = fakePlugin(), store = A.disk(p, new Map(), local()), v = createVault(store);
+  await v.store.setItem(NOTE, SAMPLE);
+  let release; p.delay(new Promise(r => { release = r; }));
+  const converting = v.enable('frase inventada larga');
+  assert.equal(v.transitioning, true);
+  assert.throws(() => v.store.setItem(NOTE, 'otro dato inventado'), /cambio de protección/);
+  release();
+  const {dek} = await converting; dek.fill(0);
+  assert.equal(v.transitioning, false);
+  assert.equal((await A.snapshot(p)).has(NOTE), false);
+});
 test('Android: fallo al agrupar ficha y fragmento no deja fragmentos publicados', async () => {
   const calls = [], plugin = {
     stageAudio:async ({encoded})=>({value:{file:atob(encoded),size:1,mime:'audio/wav'}}),

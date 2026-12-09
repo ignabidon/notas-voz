@@ -341,6 +341,8 @@ function draftWriteFailed(){
   return false;
 }
 function saveDraft(){
+  // En Android se vuelve a intentar con el estado nuevo cuando termine la transición.
+  if (vault.transitioning) return Promise.resolve(false);
   const value = snap(), version = ++draftWriteVersion;
   if (vault.state === 'off' && !vault.nativeStorage) {
     if (vault.otherTab) return Promise.resolve(false);   // otra pestaña escribe (el aviso ya está a la vista)

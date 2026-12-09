@@ -2127,7 +2127,7 @@ test('revisión 2: la aplicación falla cerrada sin Web Locks y el candado se pi
   assert.match(html, /const ok = !!l\.ok && l\.soportado !== false;/, 'sin Web Locks queda en solo lectura');
   assert.match(html, /anTakeLock\(\)\.catch\(\(\) => \(\{ok: false, soportado: true, fallo: true/, 'un error del candado también');
   const core = html.match(/\/\*VAULT-CORE-START\*\/([\s\S]*?)\/\*VAULT-CORE-END\*\//)[1];
-  const enable = core.slice(core.indexOf('v.enable = async'), core.indexOf('v.checkPassword'));
+  const enable = core.slice(core.indexOf('v.enable = nativeTransition(async'), core.indexOf('v.checkPassword'));
   assert.ok(enable.indexOf('await v.acquire()') > 0 && enable.indexOf('await v.acquire()') < enable.indexOf('storage.getItem(VAULT_HEADER)'), 'enable pide el candado antes de mirar la cabecera');
   const rec = core.slice(core.indexOf('v.unlockRecovery = async'), core.indexOf('v.unlockBio'));
   assert.ok(rec.indexOf('await v.acquire()') > 0 && rec.indexOf('await v.acquire()') < rec.indexOf('storage.setItem(VAULT_HEADER'), 'la recuperación pide el candado antes de escribir la cabecera');

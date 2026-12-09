@@ -10,7 +10,9 @@ APK=$(find dist-apk -name 'DictaVoz-prueba-*.apk' -print -quit)
 [[ -f "$APK" && -f dist-storage/previous.apk && -f dist-storage/instrumentation.apk ]]
 run_case() {
   local phase=$1 copy=${2:-} output
-  output=$(adb shell am instrument -w -r -e class "$TEST" -e phase "$phase" -e copy "$copy" "$RUN")
+  local -a fixture_args=()
+  if [[ -n "$copy" ]]; then fixture_args=(-e copy "$copy"); fi
+  output=$(adb shell am instrument -w -r -e class "$TEST" -e phase "$phase" "${fixture_args[@]}" "$RUN")
   printf '%s\n' "$output"
   grep -q 'OK (1 test)' <<<"$output"
 }
