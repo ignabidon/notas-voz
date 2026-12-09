@@ -1,25 +1,38 @@
 package ar.dictavoz.app;
 
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
 
     private static final String CRASH_FILE = "last_debug_crash.txt";
+    private static final String DEBUG_PREFS = "dictavoz_debug_diag";
+    private static final String KEY_LAST_EXIT_TS = "last_exit_ts";
 
     private boolean isDebugBuild() {
         return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -65,7 +78,53 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private String consumeNativeExitReason() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return null;
+            List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(getPackageName(), 0, 1);
+            if (exits == null || exits.isEmpty()) return null;
+            ApplicationExitInfo info = exits.get(0);
+            long ts = info.getTimestamp();
+            SharedPreferences prefs = getSharedPreferences(DEBUG_PREFS, Context.MODE_PRIVATE);
+            long seenTs = prefs.getLong(KEY_LAST_EXIT_TS, 0L);
+            prefs.edit().putLong(KEY_LAST_EXIT_TS, ts).apply();
+            int reason = info.getReason();
+            if (ts <= seenTs) return null;
+            if (reason != ApplicationExitInfo.REASON_CRASH_NATIVE
+                && reason != ApplicationExitInfo.REASON_CRASH
+                && reason != ApplicationExitInfo.REASON_ANR) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("Cierre previo detectado por Android (")
+              .append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+              .append(", API ").append(Build.VERSION.SDK_INT).append(")\n")
+              .append("reason=").append(reason)
+              .append(" status=").append(info.getStatus())
+              .append(" pss=").append(info.getPss() / 1024).append("MB")
+              .append("\ndesc=").append(info.getDescription()).append("\n");
+            try (InputStream is = info.getTraceInputStream()) {
+                if (is != null) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] chunk = new byte[1024];
+                    int total = 0, read;
+                    while (total < 3000 && (read = is.read(chunk, 0, Math.min(chunk.length, 3000 - total))) > 0) {
+                        bos.write(chunk, 0, read);
+                        total += read;
+                    }
+                    sb.append("\ntrace:\n").append(bos.toString(StandardCharsets.UTF_8.name()));
+                }
+            } catch (Throwable ignored) {}
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private void showCrashDialog(final String details) {
+        if (isFinishing() || isDestroyed()) return;
         new AlertDialog.Builder(this)
             .setTitle("Diagnóstico técnico (Prueba)")
             .setMessage(details)
@@ -77,14 +136,43 @@ public class MainActivity extends BridgeActivity {
             .show();
     }
 
+    private void registerSafeRendererRecovery(final boolean debug) {
+        bridgeBuilder.addWebViewListener(new WebViewListener() {
+            @Override
+            public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+                boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null && detail.didCrash();
+                int prio = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null ? detail.rendererPriorityAtExit() : -1;
+                if (webView != null) {
+                    ViewParent parent = webView.getParent();
+                    if (parent instanceof ViewGroup) {
+                        ((ViewGroup) parent).removeView(webView);
+                    }
+                    try { webView.destroy(); } catch (Throwable ignored) {}
+                }
+                if (debug) {
+                    final String msg = "El proceso WebView se detuvo (didCrash=" + crashed + ", priority=" + prio
+                        + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", API " + Build.VERSION.SDK_INT + ").";
+                    runOnUiThread(() -> showCrashDialog(msg));
+                } else {
+                    runOnUiThread(() -> recreate());
+                }
+                return true;
+            }
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        boolean debug = isDebugBuild();
+        final boolean debug = isDebugBuild();
         String prevCrash = null;
         if (debug) {
             installDebugCrashHandler();
             prevCrash = consumePreviousCrash();
+            if (prevCrash == null) {
+                prevCrash = consumeNativeExitReason();
+            }
         }
+        registerSafeRendererRecovery(debug);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {

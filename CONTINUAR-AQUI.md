@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 8/12/2026 (`main` hasta `f5c02f4`, PR #91 unido; **fix de arranque Android 15/Motorola (`fix/android-startup-crash`, PR #92)** con tema AppCompat directo sin `Theme.SplashScreen`, `captureInput: false`, prueba automática en emulador Android 15 y diagnóstico técnico solo en builds de prueba).  
+> **Última actualización:** 8/12/2026 (`main` hasta `b3f45ce`, PR #92 unido; **fix de cierre nativo de Android WebView (`fix/android-webview-speech-crash`, PR #93)** evitando `SpeechRecognition.available({ processLocally: true })` en Android WebView/Capacitor, protegiendo `onRenderProcessGone` y sumando `ApplicationExitInfo` en modo prueba).  
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -42,7 +42,7 @@
 
 ## Trabajo en curso (8/12/2026)
 
-- **Fix de arranque Android (`fix/android-startup-crash`, PR #92, base `f5c02f4`):** tras el reporte real de cierre al iniciar en el Motorola G56 5G sobre el primer APK, agrega prueba real en emulador Android 15 (`probar-arranque-emulador`), reemplaza `Theme.SplashScreen` por `AppTheme.NoActionBar` con fondo marfil `#F7F2EA`, define `colors.xml`, fija `captureInput: false` y añade diagnóstico técnico de crash solo en `DictaVoz (Prueba)` (`FLAG_DEBUGGABLE`). Se une con CI + emulador en verde según `W2`.
+- **Fix cierre nativo WebView al segundo de abrir (`fix/android-webview-speech-crash`, PR #93, base `b3f45ce`):** desactiva la llamada automática a `SpeechRecognition.available({ processLocally: true })` dentro de Android WebView / Capacitor (causa de crash nativo C++ en `libwebviewchromium.so` en WebViews modernos), maneja `onRenderProcessGone` devolviendo `true` para que Chromium nunca aborte la app host y consulta `ApplicationExitInfo` del kernel en compilaciones de prueba. Se une con CI + emulador en verde según `W2`.
 
 ---
 
@@ -57,7 +57,7 @@
 ## Estado de las pruebas (tres niveles, siempre separados)
 
 - **Código guardado:** `main` en `339637c` (PR #90). PR 2 (`feat/android-capacitor-apk`) con proyecto Android Capacitor + workflow de APK.
-- **Pruebas técnicas:** **209 pruebas en Node** (5 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome** (`tests/dictavoz-ui-*.mjs`) y compilación automática de APK experimental en `.github/workflows/dictavoz-android-apk.yml`.
+- **Pruebas técnicas:** **210 pruebas en Node** (5 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome** (`tests/dictavoz-ui-*.mjs`), compilación automática de APK experimental y arranque en emulador Android 15 en `.github/workflows/dictavoz-android-apk.yml`.
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
