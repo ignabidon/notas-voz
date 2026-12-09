@@ -18,6 +18,10 @@ on:
         type: boolean
   pull_request:
     paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'vendor/**'
       - 'android/**'
       - 'capacitor.config.json'
       - 'package.json'

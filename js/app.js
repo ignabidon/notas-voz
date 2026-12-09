@@ -1200,6 +1200,8 @@ async function checkNativeAvailability() {
     setNativeAvailability(false, detail + ' [' + code + ']. Usá Whisper (recomendado). No se activará dictado en línea.', !!SR);
     $('nativePrepare').textContent = 'Volver a comprobar compatibilidad';
   };
+  const inAndroidApp = Boolean((window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) || /;\s*wv\)/i.test((window.navigator && window.navigator.userAgent) || ''));
+  if (inAndroidApp) return unavailable('app-android', 'En la aplicación Android se usa Whisper local');
   if (!window.isSecureContext) return unavailable('insecure-context', 'El dictado necesita HTTPS');
   if (!SR) return unavailable('SpeechRecognition-ausente', 'Este navegador no ofrece reconocimiento de voz para esta página');
   if (!nativeLocal) return unavailable('processLocally-ausente', 'Este navegador no permite exigir dictado local. Tener micrófono o dictado del teclado no garantiza esta función web');

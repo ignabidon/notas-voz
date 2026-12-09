@@ -747,6 +747,8 @@ function nativeHarness(options = {}){
   };
   Recognition.install = async opts => {calls.push(['install',opts]);return options.installed !== false;};
   const win={isSecureContext:options.secure!==false};
+  if(options.capacitorNative) win.Capacitor={isNativePlatform:()=>true};
+  if(options.userAgent) win.navigator={userAgent:options.userAgent};
   if(!options.noAPI) win[options.prefixed?'webkitSpeechRecognition':'SpeechRecognition']=Recognition;
   let code=html.slice(html.indexOf('/* Dictado del navegador:'),html.indexOf('/* ---------- Whisper local:'));
   code=code.replace('\ncheckNativeAvailability();\n','\nconst initialNativeCheck = checkNativeAvailability();\n');
@@ -784,6 +786,15 @@ test('dictado: consulta solo paquetes locales y prefiere español instalado sobr
   assert.equal(h.api.get().lang,'es-ES');assert.equal(h.api.get().ready,true);assert.match(h.api.note(),/acento/);
   assert.equal(h.calls.filter(c=>c[0]==='install').length,0);
   for(const [,opts] of h.calls.filter(c=>c[0]==='available'))assert.equal(opts.processLocally,true);
+});
+test('dictado: en Android WebView o Capacitor no invoca SpeechRecognition.available para evitar cierres nativos de WebView',async()=>{
+  for(const opts of [{capacitorNative:true,prefixed:true},{userAgent:'Mozilla/5.0 (Linux; Android 15; motorola edge; wv) AppleWebKit/537.36 Chrome/142.0.0.0 Mobile Safari/537.36',prefixed:true}]){
+    const h=nativeHarness(opts);await h.api.initial;
+    assert.equal(h.calls.length,0,'no debe invocar SpeechRecognition.available en Android WebView');
+    assert.equal(h.api.get().ready,false);
+    assert.equal(h.nativeRadio.disabled,true);
+    assert.match(h.api.note(),/app-android/);
+  }
 });
 test('dictado: downloadable/downloading/unavailable no habilitan Grabar; instalación requiere confirmación',async()=>{
   for(const status of ['downloadable','downloading','unavailable']){
