@@ -3,6 +3,7 @@ package ar.dictavoz.app;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.os.StatFs;
@@ -47,11 +48,11 @@ public final class PrivateStore extends Plugin {
             db.execSQL("CREATE TABLE audio_meta (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)");
             db.execSQL("CREATE TABLE audio_chunks (id TEXT NOT NULL, part INTEGER NOT NULL, seq INTEGER NOT NULL,"
                 + " file TEXT UNIQUE NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY(id,part,seq))");
-            db.execSQL("PRAGMA secure_delete=ON");
         }
         @Override public void onOpen(SQLiteDatabase db) {
             super.onOpen(db);
-            db.execSQL("PRAGMA secure_delete=ON");
+            if (DatabaseUtils.longForQuery(db, "PRAGMA secure_delete=ON", null) != 1L)
+                throw new IllegalStateException("secure delete not available");
             db.execSQL("PRAGMA synchronous=FULL");
         }
         @Override public void onUpgrade(SQLiteDatabase db, int old, int version) {
@@ -117,7 +118,7 @@ public final class PrivateStore extends Plugin {
                 throw new SecurityException();
             call.resolve(op.execute(db()));
         }
-        catch (Exception e) { call.reject("No se pudo confirmar el almacenamiento privado."); }
+        catch (Exception e) { call.reject("No se pudo confirmar el almacenamiento privado.", "DV_" + e.getClass().getSimpleName()); }
     }
     @PluginMethod public void freeBytes(PluginCall call) {
         execute(call, db -> out(new StatFs(getContext().getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes()));

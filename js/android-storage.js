@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const BLOCK = 262144, MARKER = 'android.storage.ready';
+  let startupPhase = 'bridge';
   const SOURCE_DB = 'notasvoz-dictanota-audio';
   const KEYS = new Set(['notasvoz.boveda.v1', 'notasvoz.gamma.v1', 'notasvoz.gamma.draft.v1', 'notasvoz.gamma.undo.v1',
     'notasvoz.gamma.people.v1', 'notasvoz.gamma.dict.v1', 'notasvoz.dictanota.v2']);
@@ -163,7 +164,13 @@
     if (!(blob instanceof Blob)) throw new Error('Falta un fragmento');
     return bytes64(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())));
   }
+  function canonical(data) {
+    if (data === null || typeof data !== 'object') return JSON.stringify(data);
+    if (Array.isArray(data)) return '[' + data.map(canonical).join(',') + ']';
+    return '{' + Object.keys(data).sort().map(k => JSON.stringify(k) + ':' + canonical(data[k])).join(',') + '}';
+  }
   async function copyLegacyAudio(idb, aud, copy) {
+    startupPhase = 'audio-legacy-open';
     const db = await openLegacy(idb);
     if (!db) return false;
     const metas = ['meta'], chunks = ['chunks'];
@@ -171,14 +178,18 @@
       const oldMeta = await legacyGet(db, 'meta', 'getAll');
       for (const m of oldMeta) {
         if (!m || typeof m.id !== 'string') throw new Error('Ficha anterior inválida');
+        startupPhase = 'audio-meta-copy';
         if (copy) await aud.tx(metas, 'readwrite', t => t.objectStore('meta').put(m));
+        startupPhase = 'audio-meta-verify';
         const after = await aud.tx(metas, 'readonly', t => t.objectStore('meta').get(m.id));
-        if (JSON.stringify(m) !== JSON.stringify(after)) throw new Error('Ficha anterior no confirmada');
+        if (canonical(m) !== canonical(after)) throw new Error('Ficha anterior no confirmada');
       }
       const oldKeys = await legacyGet(db, 'chunks', 'getAllKeys');
       for (const key of oldKeys) {
         const blob = await legacyGet(db, 'chunks', 'get', key);
+        startupPhase = 'audio-chunk-copy';
         if (copy) await aud.tx(chunks, 'readwrite', t => t.objectStore('chunks').put(blob, key));
+        startupPhase = 'audio-chunk-verify';
         const after = await aud.tx(chunks, 'readonly', t => t.objectStore('chunks').get(key));
         if (!after || blob.size !== after.size || blob.type !== after.type || await digest(blob) !== await digest(after))
           throw new Error('Audio anterior no confirmado');
@@ -187,6 +198,7 @@
     } finally { db.close(); }
   }
   async function prepare(plugin, local, idb) {
+    startupPhase = 'records-open';
     let saved = await snapshot(plugin);
     const legacy = Array.from({length: local.length}, (_, i) => local.key(i))
       .filter(k => k && managed(k)).map(k => [k, local.getItem(k)]);
@@ -196,12 +208,14 @@
     // Nothing is removed from the previous APK until all native copies have
     // been reread. On interruption before the marker, retry is idempotent.
     const hadAudio = await copyLegacyAudio(idb, aud, copy);
+    startupPhase = 'records-copy';
     if (copy) {
       await write(plugin, [...legacy, [MARKER, '1']]);
       saved = await snapshot(plugin);
       if (saved.get(MARKER) !== '1') throw new Error('Migración privada no confirmada');
     }
     for (const [k, v] of legacy) if (saved.get(k) !== v) throw new Error('Hay dos versiones de los datos');
+    startupPhase = 'legacy-cleanup';
     if (hadAudio) await deleteLegacy(idb);
     for (const [k] of legacy) local.removeItem(k);
     return {disk: disk(plugin, saved, local), audio: aud, freeBytes: async () => (await plugin.freeBytes()).value};
@@ -218,6 +232,7 @@
     });
     Object.defineProperty(window, 'dictaVozAndroidStore', {value: storage});
     for (const tag of document.querySelectorAll('script[data-android-src]')) {
+      startupPhase = 'module-' + tag.dataset.androidSrc.split('/').at(-1);
       const script = document.createElement('script');
       await new Promise((resolve, reject) => {
         script.src = tag.dataset.androidSrc;
@@ -240,7 +255,13 @@
     if (document.getElementById('vaultLock').hidden) vaultSetInert(false);
     document.documentElement.dataset.androidStorage = 'ready';
   }
-  function fail() {
+  function fail(error) {
+    // Only operation and exception codes, never message payloads, notes or audio.
+    document.documentElement.dataset.androidStorage = 'blocked';
+    document.documentElement.dataset.androidStoragePhase = startupPhase;
+    const code = error?.code || error?.name;
+    if (typeof code === 'string' && /^(DV_[A-Za-z0-9_]{1,75}|[A-Za-z]{1,35}Error|UNIMPLEMENTED)$/.test(code))
+      document.documentElement.dataset.androidStorageError = code;
     document.getElementById('androidStoreStartup').textContent =
       'No se pudo verificar el almacenamiento privado. No borres los datos ni desinstales DictaVoz. Cerrá la app y volvé a intentar.';
   }

@@ -53,8 +53,14 @@ public class PrivateStorageTest {
         try {
             WebView view = activity.getBridge().getWebView();
             assertNotNull(view);
-            waitFor(view, legacy ? "typeof k2RestoreEmpty==='function'" : "document.documentElement.dataset.androidStorage==='ready'",
-                "La app no terminó de inicializar el almacenamiento");
+            Object ready = waitFor(view, legacy ? "typeof k2RestoreEmpty==='function'" :
+                    "document.documentElement && document.documentElement.dataset.androidStorage",
+                "La app no terminó de inicializar el almacenamiento; el plugin está registrado: "
+                    + (activity.getBridge().getPlugin("DictaVozPrivateStore") != null));
+            if (!legacy && !"ready".equals(ready)) {
+                throw new AssertionError("Inicio bloqueado: " + js(view, "JSON.stringify([document.documentElement.dataset.androidStoragePhase,"
+                    + "document.documentElement.dataset.androidStorageError])"));
+            }
             String copy = args.getString("copy");
             String pass = JSONObject.quote(PASS);
             String backup = "const made = await copiaMake(null,{completa:true});"
