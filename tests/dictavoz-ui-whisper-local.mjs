@@ -125,6 +125,74 @@ try {
   const externalReqs = netUrls.filter(u => !u.startsWith(baseUrl) && !u.startsWith('blob:') && !u.startsWith('data:'));
   assert.deepEqual(externalReqs, [], 'no debe haber peticiones externas al inicializar Whisper local');
 
+  // Comparar el remuestreo anterior y el actual con ondas sintéticas, sin descargar modelos.
+  // Las mediciones son de preparación de PCM en laboratorio, no de inferencia en el Motorola.
+  const pcmCheck = await run(`(async () => {
+    const oldConvert = async (blocks, rate) => {
+      const n = blocks.reduce((s, b) => s + b.length, 0), all = new Float32Array(n);
+      let offset = 0; blocks.forEach(b => { all.set(b, offset); offset += b.length; });
+      const off = new OfflineAudioContext(1, Math.ceil(n * 16000 / rate), 16000);
+      const buf = off.createBuffer(1, n, rate); buf.copyToChannel(all, 0);
+      const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+      return new Float32Array((await off.startRendering()).getChannelData(0));
+    };
+    const result = [];
+    for (const rate of [16000, 44100, 48000]) {
+      const n = rate * 29, blocks = [];
+      for (let offset = 0; offset < n; offset += 4096) {
+        const b = new Float32Array(Math.min(4096, n - offset));
+        for (let i = 0; i < b.length; i++) b[i] = 0.2 * Math.sin(2 * Math.PI * 440 * (offset + i) / rate);
+        blocks.push(b);
+      }
+      const expected = await oldConvert(blocks, rate), actual = await toMono16k(blocks, rate);
+      let maxDiff = 0;
+      for (let i = 0; i < actual.length; i++) maxDiff = Math.max(maxDiff, Math.abs(actual[i] - expected[i]));
+      const baseline = [], optimized = [];
+      for (let k = 0; k < 7; k++) {
+        let t = performance.now(); await oldConvert(blocks, rate); baseline.push(performance.now() - t);
+        t = performance.now(); await toMono16k(blocks, rate); optimized.push(performance.now() - t);
+      }
+      const median = a => a.sort((a,b) => a-b)[3];
+      result.push({rate, samples: actual.length, expectedSamples: expected.length, maxDiff,
+        baselineMs: median(baseline), optimizedMs: median(optimized)});
+    }
+    return result;
+  })()`);
+  for (const r of pcmCheck) {
+    assert.equal(r.samples, 29 * 16000, 'se conserva la duración a ' + r.rate + ' Hz');
+    assert.equal(r.samples, r.expectedSamples);
+    assert.equal(r.maxDiff, 0, 'las muestras deben coincidir con el conversor anterior');
+  }
+
+  // Cola real de la página con respuestas de Whisper simuladas: texto y diagnóstico al detener.
+  const stopCheck = await run(`(async () => {
+    const originalEnsure = ensureModel, originalCall = call;
+    let finish;
+    try {
+      ensureModel = () => Promise.resolve();
+      call = () => new Promise(resolve => { finish = resolve; });
+      resetPipeline(); $('text').value = ''; recording = true; recEng = 'whisper';
+      const blocks = Array.from({length: 4}, () => new Float32Array(4096).fill(0.05));
+      onSegment(blocks, 16000);
+      await chain;
+      while (!finish) await new Promise(r => setTimeout(r, 0));
+      recording = false; stopWhisper();
+      const before = $('diag').textContent;
+      finish({text: 'Texto de prueba X-901.', backend: 'CPU'});
+      while (busy || outstanding) await new Promise(r => setTimeout(r, 0));
+      maybeDone();
+      return {before, after: $('diag').textContent, text: $('text').value, pending: outstanding};
+    } finally {
+      ensureModel = originalEnsure; call = originalCall; clearInterval(timer); timer = null;
+    }
+  })()`);
+  assert.doesNotMatch(stopCheck.before, /Espera desde Detener hasta finalizar/);
+  assert.equal((stopCheck.after.match(/Espera desde Detener hasta finalizar/g) || []).length, 1);
+  assert.match(stopCheck.after, /Preparación de audio: \d+ ms/);
+  assert.match(stopCheck.text, /Texto de prueba X-901/);
+  assert.equal(stopCheck.pending, 0);
+  console.log('PREPARACIÓN PCM (29 s, medianas de 7):', JSON.stringify(pcmCheck));
+
   // Confirmar que jsDelivr queda efectivamente bloqueado por la CSP.
   const blocked = await run(`(async () => {
     try {
