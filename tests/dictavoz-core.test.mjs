@@ -111,6 +111,43 @@ test('segmentador: una grabación larga se corta sin perder audio con voz', () =
   assert.equal(parts[0].info.why, 'limite');
 });
 
+/* Adelanto en vivo (#95 + ajuste): 8 s de voz y 2 s de pausa, solo con Whisper libre. */
+const runLive = (fn, idle) => {
+  const parts = [];
+  const sg = pure.makeSegmenter(RATE, (blocks, info) => parts.push({blocks, info}), {live: true, idle});
+  fn(sg);
+  return {parts, sg};
+};
+const SPEECH_9S = Math.ceil(9 * RATE / 4096), PAUSE_3S = Math.ceil(3 * RATE / 4096);
+test('segmentador en vivo: adelanta un tramo de 8 s tras 2 s de pausa si Whisper está libre', () => {
+  const {parts} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S); }, () => true);
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].info.why, 'silencio');
+});
+test('segmentador en vivo: con Whisper ocupado no adelanta y conserva todo el audio', () => {
+  const {parts, sg} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S); push(sg, 0.1, 36); }, () => false);
+  assert.equal(parts.length, 0);
+  sg.flush();
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].blocks.length, SPEECH_9S + 9 + 36);   // pausa comprimida a 0,8 s
+});
+test('segmentador en vivo: si Whisper se libera durante la pausa, adelanta en ese momento', () => {
+  let free = false, asked = 0;
+  const {parts} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, Math.ceil(2.2 * RATE / 4096)); free = true; push(sg, 0.001, 3); },
+    () => { asked++; return free; });
+  assert.ok(asked > 1);
+  assert.equal(parts.length, 1);
+});
+test('segmentador: sin modo en vivo (archivos importados) mantiene el mínimo de 20 s', () => {
+  const parts = [];
+  const sg = pure.makeSegmenter(RATE, (blocks, info) => parts.push({blocks, info}), {idle: () => true});
+  push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S);
+  assert.equal(parts.length, 0);
+});
+test('dictado en vivo: el adelanto pregunta si Whisper está libre (cola vacía y sin trabajo)', () => {
+  assert.match(html, /makeSegmenter\(rate, [^\n]*\{live: true, idle: \(\) => !busy && outstanding === 0 && !dead/);
+});
+
 test('segmentador: un golpecito corto no cuenta como voz', () => {
   const {parts, skipped} = run(sg => { push(sg, 0.001, 20); push(sg, 0.2, 2); push(sg, 0.001, 5); });
   assert.equal(parts.length, 0);

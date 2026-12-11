@@ -194,7 +194,9 @@ function makeSegmenter(rate, emit, o) {
       const thr = Math.min(0.015, Math.max(0.004, 2.5 * Math.min.apply(null, ring)));
       const s = r < thr;
       silRun = s ? silRun + 1 : 0;
-      if (s && silRun > cap) { if (seg.length >= minEff || (o.live && seg.length >= earlyMin && silRun >= longPause)) out(seg.length, 'silencio'); return; }
+      /* En vivo, un tramo de 8 s o más se adelanta tras 2 s de pausa solo si Whisper está libre
+         (o.idle): así aprovecha tiempo ocioso sin sumar fragmentos a una cola atrasada. */
+      if (s && silRun > cap) { if (seg.length >= minEff || (o.live && seg.length >= earlyMin && silRun >= longPause && (!o.idle || o.idle()))) out(seg.length, 'silencio'); return; }
       seg.push({d: b, r, s});
       if (seg.length >= maxEff) {
         let k = seg.length - 1, best = Infinity;
