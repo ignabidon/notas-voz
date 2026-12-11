@@ -173,6 +173,7 @@ function makeSegmenter(rate, emit, o) {
   o = o || {};
   const d = 4096 / rate;
   const minEff = Math.round((o.minSec || 20) / d), maxEff = Math.round((o.maxSec || 29) / d);
+  const earlyMin = Math.ceil(8 / d), longPause = Math.ceil(2 / d);
   const cap = Math.round((o.capSil || 0.8) / d), look = Math.round(2.5 / d), keepN = Math.ceil(0.25 / d), floorN = Math.round(8 / d);
   let seg = [], silRun = 0; const ring = [];
   const rms = b => { let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); };
@@ -193,7 +194,7 @@ function makeSegmenter(rate, emit, o) {
       const thr = Math.min(0.015, Math.max(0.004, 2.5 * Math.min.apply(null, ring)));
       const s = r < thr;
       silRun = s ? silRun + 1 : 0;
-      if (s && silRun > cap) { if (seg.length >= minEff) out(seg.length, 'silencio'); return; }
+      if (s && silRun > cap) { if (seg.length >= minEff || (o.live && seg.length >= earlyMin && silRun >= longPause)) out(seg.length, 'silencio'); return; }
       seg.push({d: b, r, s});
       if (seg.length >= maxEff) {
         let k = seg.length - 1, best = Infinity;
