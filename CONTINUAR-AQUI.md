@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 11/12/2026 (`main` en `fe4f21d`, PR #93 unido; PR #94 y #95 abiertos). Foco actual: reducir y medir la espera desde Detener hasta texto completo.
+> **Última actualización:** 11/12/2026 (`main` en `fe4f21d`, PR #93 unido; PR #94, #95 y #96 abiertos). Foco actual: reducir y medir la espera desde Detener hasta texto completo.
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -46,7 +46,7 @@
 
 - **PR [#94](https://github.com/ignabidon/notas-voz/pull/94), borrador:** almacenamiento privado Android, actualización y copias; no unido a `main`.
 - **PR [#95](https://github.com/ignabidon/notas-voz/pull/95):** adelanta fragmentos durante pausas largas del dictado. CI web, APK y arranque de emulador en verde; sin medición física del tiempo final.
-- **Rama `perf/preparacion-audio-transcripcion`:** elimina preparación redundante de PCM y agrega tiempos en el diagnóstico. No cambia los cortes del segmentador ni las ramas de #94/#95. Evidencia y prueba corta en [el tablero de rendimiento](docs/RENDIMIENTO-TRANSCRIPCION.md).
+- **PR [#96](https://github.com/ignabidon/notas-voz/pull/96), rama `perf/preparacion-audio-transcripcion`:** elimina preparación redundante de PCM y agrega tiempos en el diagnóstico. No cambia los cortes del segmentador ni las ramas de #94/#95. Evidencia y prueba corta en [el tablero de rendimiento](docs/RENDIMIENTO-TRANSCRIPCION.md).
 
 ---
 
@@ -63,7 +63,7 @@
 ## Estado de las pruebas (tres niveles, siempre separados)
 
 - **Código guardado:** `main` en `fe4f21d` (PR #93); las mejoras de rendimiento están en ramas separadas.
-- **Pruebas técnicas:** `main` y #95 tienen CI web y Android en verde. Esta rama agrega pruebas de PCM y espera a las 5 suites Node y 23 de Chrome existentes; resultados de la entrega en el PR. La medición de preparación usa PCM sintético y no equivale a inferencia real en el teléfono.
+- **Pruebas técnicas:** `main` y #95 tienen CI web y Android en verde. Esta rama pasa **213/213 pruebas Node** y agrega pruebas de PCM y espera a las suites existentes; resultados de Chrome/CI en el PR #96. La medición de preparación usa PCM sintético y no equivale a inferencia real en el teléfono.
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.

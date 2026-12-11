@@ -1,6 +1,6 @@
 # DictaVoz · Demora de transcripción
 
-Estado al 11/12/2026. Objetivo pedido por Ignacio: reducir el tiempo entre **Detener** y la transcripción terminada. Base revisada: `main` en `fe4f21d` (PR #93).
+Estado al 11/12/2026. Objetivo pedido por Ignacio: reducir el tiempo entre **Detener** y la transcripción terminada. Base revisada: `main` en `fe4f21d` (PR #93). Entrega: PR [#96](https://github.com/ignabidon/notas-voz/pull/96).
 
 ## Hallazgos y trabajo concreto
 
