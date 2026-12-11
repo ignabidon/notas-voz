@@ -117,6 +117,7 @@ function vaultParseHeader(text){
   if (!h.pw || h.pw.kdf !== 'PBKDF2-SHA256' || !Number.isSafeInteger(h.pw.it) || h.pw.it < 100000 || h.pw.it > 5000000 || typeof h.pw.salt !== 'string' || !okBox(h.pw.box)) throw new Error('cabecera inválida');
   if (!h.rec || h.rec.kdf !== 'HKDF-SHA256' || typeof h.rec.salt !== 'string' || !okBox(h.rec.box)) throw new Error('cabecera inválida');
   if (h.bio !== null && (!h.bio || typeof h.bio.cred !== 'string' || h.bio.cred.length > 1400 || typeof h.bio.salt !== 'string' || typeof h.bio.hkdf !== 'string' || !okBox(h.bio.box))) throw new Error('cabecera inválida');
+  if (h.android !== undefined && h.android !== null && (!h.android || typeof h.android.alias !== 'string' || !/^dictavoz\.bio\.[a-f0-9]{16,32}$/.test(h.android.alias) || !okBox(h.android.box))) throw new Error('cabecera inválida');
   return h;
 }
 async function vaultCreate(password){
@@ -277,6 +278,11 @@ function createVault(storage, opts){
     } finally { dek.fill(0); }
   };
   v.unlockBio = async prfOutput => { await openWith(await vaultUnwrapBio(v.header, prfOutput)); };
+  // Cuarta envoltura opcional en Android (BiometricPrompt + Keystore). No altera registros ni formato K1/K2.
+  v.unlockAndroidBio = async unwrapFn => {
+    if (!v.header || !v.header.android) throw new Error('La huella nativa no está configurada.');
+    await openWith(await unwrapFn(v.header.android, vaultAad(v.header.id, 'clave-android')));
+  };
   v.enable = nativeTransition(async password => {
     if (v.state !== 'off') throw new Error('La protección ya está activada.');
     // El candado se pide ANTES de mirar o escribir nada: dos activaciones simultáneas no pueden reemplazarse la cabecera.
@@ -332,6 +338,13 @@ function createVault(storage, opts){
     if (!same) throw new Error('La verificación de la huella falló.');
     await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
   };
+  v.addAndroidBio = async entry => {
+    assertWritable();
+    if (!entry || typeof entry.alias !== 'string' || !/^dictavoz\.bio\.[a-f0-9]{16,32}$/.test(entry.alias) || !entry.box || typeof entry.box.iv !== 'string' || typeof entry.box.ct !== 'string')
+      throw new Error('Envoltura biométrica inválida.');
+    const header = {...v.header, android: {alias: entry.alias, box: {iv: entry.box.iv, ct: entry.box.ct}}};
+    await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+  };
   v.newRecovery = async password => {
     assertWritable();
     const dek = await vaultUnwrapPassword(v.header, password);
@@ -349,7 +362,7 @@ function createVault(storage, opts){
   };
   v.removeBio = () => {
     assertWritable();
-    const header = {...v.header, bio: null}, saved = storage.setItem(VAULT_HEADER, JSON.stringify(header));
+    const header = {...v.header, bio: null, android: null}, saved = storage.setItem(VAULT_HEADER, JSON.stringify(header));
     if (storage.native) return saved.then(() => { v.header = header; });
     v.header = header;
   };
@@ -405,8 +418,18 @@ function vaultWhenReady(fn){
 }
 function vaultSetHooks(busy, beforeLock){ vaultBusy = busy; vaultBeforeLock = beforeLock; }
 const vaultEl = id => document.getElementById(id);
+function vaultAndroidBioPlugin(){
+  const cap = globalThis.Capacitor;
+  return cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.DictaVozBiometric || null;
+}
 function vaultFriendly(e){
-  const n = e && e.name;
+  const n = e && e.name, c = e && e.code;
+  if (c === 'DV_BIO_CANCEL') return 'Se canceló la verificación de la huella.';
+  if (c === 'DV_BIO_LOCKOUT') return 'Demasiados intentos con huella. Usá tu contraseña.';
+  if (c === 'DV_BIO_NOT_ENROLLED') return 'No hay ninguna huella configurada en el celular. Agregala en Ajustes de Android.';
+  if (c === 'DV_BIO_UNAVAILABLE') return 'Este celular no tiene lector biométrico fuerte disponible.';
+  if (c === 'DV_BIO_INVALIDATED') return 'La huella dejó de ser válida (por ejemplo, se agregaron huellas nuevas en el celular). Entrá con tu contraseña y volvé a activarla.';
+  if (c === 'DV_BIO_BUSY') return 'Ya hay una verificación de huella en curso.';
   if (n === 'OperationError') return 'La contraseña, el código o la huella no coinciden.';
   if (n === 'NotAllowedError') return 'Se canceló o venció la verificación de la huella.';
   if (n === 'SecurityError') return 'El navegador no permite la huella en esta dirección.';
@@ -421,8 +444,9 @@ function vaultShowLock(){
   const broken = vault.state === 'broken';
   vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold;
   vaultEl('vaultLockMsg').textContent = broken ? 'Los datos de la protección están dañados. No se modificó nada: no borres los datos del sitio y pedí ayuda revisando SEGURIDAD.md.' : '';
-  vaultEl('vaultBioUnlock').hidden = broken || vaultPrivacyHold || !(vault.header && vault.header.bio);
-  if (!broken && (vaultPrivacyHold || !(vault.header && vault.header.bio))) setTimeout(() => vaultEl('vaultLockPass').focus(), 50);
+  const canBio = !!(vault.header && ((vault.header.android && vaultAndroidBioPlugin()) || vault.header.bio));
+  vaultEl('vaultBioUnlock').hidden = broken || vaultPrivacyHold || !canBio;
+  if (!broken && (vaultPrivacyHold || !canBio)) setTimeout(() => vaultEl('vaultLockPass').focus(), 50);
 }
 /* Candado de una sola pestaña (diseño 2.5): la primera pestaña que abre la protección es la única que escribe.
    Se toma ANTES de cargar notas y borrador; si otra pestaña lo tiene, esta queda en solo lectura (vault.readOnly). */
@@ -501,6 +525,21 @@ async function vaultBioEvaluate(credId, prfSalt){
   return new Uint8Array(out);
 }
 async function vaultBioRegister(dek){
+  const nativeBio = vaultAndroidBioPlugin();
+  if (nativeBio) {
+    const info = await nativeBio.isAvailable();
+    if (!info || !info.available) {
+      const err = new Error('Biometría no disponible.');
+      err.code = info && info.reason === 'not_enrolled' ? 'DV_BIO_NOT_ENROLLED' : 'DV_BIO_UNAVAILABLE';
+      throw err;
+    }
+    const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
+    const wrapped = await nativeBio.wrapKey({dek: vb64(dek), aad: vb64(vaultAad(vault.header.id, 'clave-android'))});
+    try { await vault.addAndroidBio(wrapped); }
+    catch (e) { await nativeBio.deleteKey({alias: wrapped.alias}).catch(() => {}); throw e; }
+    if (prevAlias && prevAlias !== wrapped.alias) await nativeBio.deleteKey({alias: prevAlias}).catch(() => {});
+    return;
+  }
   if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) throw new Error('Este navegador no permite usar la huella para DictaVoz.');
   const prfSalt = vaultRandom(32);
   const cred = await navigator.credentials.create({publicKey: {
@@ -525,7 +564,8 @@ function vaultRefreshPanel(){
     ? 'Desactivada: las notas, borradores, personas y diccionario se guardan sin cifrar en este navegador.'
     : 'Activada: notas, borrador, deshacer, personas y diccionario se guardan cifrados (AES-256). Se bloquea tras 15 minutos sin uso. Los audios nuevos se cifran; los audios que ya estaban SIN CIFRAR no se convierten automáticamente, aunque estén en Cuadernos.';
   if (on) {
-    vaultEl('vaultBioAdd').hidden = !!vault.header.bio; vaultEl('vaultBioRemove').hidden = !vault.header.bio;
+    const hasBio = !!(vault.header.bio || vault.header.android);
+    vaultEl('vaultBioAdd').hidden = hasBio; vaultEl('vaultBioRemove').hidden = !hasBio;
     const extra = [];
     if (vault.leftovers.length) extra.push('Quedó una copia sin cifrar distinta de: ' + vault.leftovers.join(', ') + ' (probablemente de una pestaña abierta antes de activar la protección). No se borró.');
     if (vault.damaged.length) extra.push('No se pudo leer: ' + vault.damaged.join(', ') + '. Se apartó intacto sin borrarlo.');
@@ -609,7 +649,18 @@ function vaultInitUI(){
   });
   vaultEl('vaultBioUnlock').addEventListener('click', async () => {
     vaultEl('vaultLockMsg').textContent = 'Esperando la huella…';
-    try { const h = vault.header; await vault.unlockBio(await vaultBioEvaluate(vunb64(h.bio.cred, 1400), vunb64(h.bio.salt, 64))); await vaultAfterUnlock(); }
+    try {
+      const h = vault.header, nativeBio = vaultAndroidBioPlugin();
+      if (h && h.android && nativeBio) {
+        await vault.unlockAndroidBio(async (entry, aad) => {
+          const r = await nativeBio.unwrapKey({alias: entry.alias, iv: entry.box.iv, ct: entry.box.ct, aad: vb64(aad)});
+          return vunb64(r.dek, 128);
+        });
+      } else {
+        await vault.unlockBio(await vaultBioEvaluate(vunb64(h.bio.cred, 1400), vunb64(h.bio.salt, 64)));
+      }
+      await vaultAfterUnlock();
+    }
     catch (e) { vaultEl('vaultLockMsg').textContent = vaultFriendly(e) + ' Podés usar la contraseña.'; }
   });
   vaultEl('vaultRecoverOpen').addEventListener('click', () => { vaultEl('vaultRecoverForm').hidden = false; vaultEl('vaultRecCode').focus(); });
@@ -664,8 +715,17 @@ function vaultInitUI(){
     try { const dek = await vault.checkPassword(pw); await vaultOfferBio(dek); } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
   vaultEl('vaultBioRemove').addEventListener('click', async () => {
-    if (!confirm('¿Dejar de usar la huella? Vas a desbloquear solo con la contraseña. La llave de acceso («DictaNota» si la creaste antes del cambio de nombre, o «DictaVoz») se puede borrar después desde el Administrador de contraseñas de Google.')) return;
-    try { await vault.removeBio(); vaultRefreshPanel(); vaultPanelMsg('Ya no se usa la huella.'); } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
+    const nativeBio = vaultAndroidBioPlugin();
+    const msg = nativeBio
+      ? '¿Dejar de usar la huella en este celular? Vas a desbloquear solo con la contraseña.'
+      : '¿Dejar de usar la huella? Vas a desbloquear solo con la contraseña. La llave de acceso («DictaNota» si la creaste antes del cambio de nombre, o «DictaVoz») se puede borrar después desde el Administrador de contraseñas de Google.';
+    if (!confirm(msg)) return;
+    const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
+    try {
+      await vault.removeBio();
+      if (prevAlias && nativeBio) await nativeBio.deleteKey({alias: prevAlias}).catch(() => {});
+      vaultRefreshPanel(); vaultPanelMsg('Ya no se usa la huella.');
+    } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
   vaultEl('vaultChangePw').addEventListener('click', async () => {
     const cur = await vaultAskPassword('Contraseña actual'); if (cur === null) return;
@@ -681,7 +741,13 @@ function vaultInitUI(){
     if (why) { vaultPanelMsg(why); return; }
     if (!confirm('¿Quitar la protección? Las notas, el borrador, las personas y el diccionario vuelven a guardarse SIN cifrar en este navegador.')) return;
     const pw = await vaultAskPassword('Confirmá tu contraseña para quitar la protección'); if (pw === null) return;
-    try { await vault.disable(pw); vaultRefreshPanel(); vaultPanelMsg('Protección quitada. Los datos quedaron sin cifrar en este navegador.'); } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
+    const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
+    const nativeBio = vaultAndroidBioPlugin();
+    try {
+      await vault.disable(pw);
+      if (prevAlias && nativeBio) await nativeBio.deleteKey({alias: prevAlias}).catch(() => {});
+      vaultRefreshPanel(); vaultPanelMsg('Protección quitada. Los datos quedaron sin cifrar en este navegador.');
+    } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
   // Bloqueo automático tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.
   const touch = () => { vaultLastActivity = Date.now(); };

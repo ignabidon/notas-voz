@@ -14,6 +14,11 @@
 - Se mantiene la fuente anterior hasta releer las copias de registros y verificar por SHA-256 los fragmentos. No es borrado forense: el almacenamiento flash y una copia anterior pueden retener datos. La app no reemplaza una copia de seguridad cifrada.
 - **No instalar sobre una versión con otra firma ni desinstalar para solucionar un error de firma** sin antes exportar y verificar una copia cifrada. La prueba automática usa una misma firma de prueba desechable para ambos APK; eso no garantiza que coincida con la firma del APK que ya está en un teléfono. No usar datos de pacientes antes de la validación física.
 
+### Android · biometría nativa Fase 3A (11/12/2026)
+
+- El plugin `DictaVozBiometric` (`BiometricVault.java`) genera una clave AES-256-GCM en `AndroidKeyStore` con `setUserAuthenticationRequired(true)`, `setInvalidatedByBiometricEnrollment(true)` y `AUTH_BIOMETRIC_STRONG` (sin ventana temporal: exige huella en cada operación vía `CryptoObject`).
+- La envoltura `android` en `notasvoz.boveda.v1` usa AAD `dictanota|v1|<id>|clave-android`, nunca viaja en copias `.dictanota`, y los bytes de la DEK se ponen en cero en Java tras envolver/desenvolver. El plugin exige el mismo puente moderno y origen `https://localhost` que `PrivateStore`. Si se agregan huellas nuevas en Android, la clave del Keystore se invalida y el usuario vuelve a entrar con contraseña.
+
 ---
 
 ## 1. Reglas obligatorias para cualquier IA que edite el código
