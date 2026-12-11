@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 8/12/2026 (`main` hasta `b3f45ce`, PR #92 unido; **fix de cierre nativo de Android WebView (`fix/android-webview-speech-crash`, PR #93)** evitando `SpeechRecognition.available({ processLocally: true })` en Android WebView/Capacitor, protegiendo `onRenderProcessGone` y sumando `ApplicationExitInfo` en modo prueba).  
+> **Última actualización:** 11/12/2026 (`main` en `fe4f21d`, PR #93 unido; PR #94, #95 y #96 abiertos). Foco actual: reducir y medir la espera desde Detener hasta texto completo.
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -14,6 +14,7 @@
 - **Plan de renombrado unificado de pruebas y CI:** [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)
 - Tablero histórico/técnico de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
 - Guía corta para pruebas en el Motorola: [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md)
+- Rendimiento de transcripción y mediciones: [docs/RENDIMIENTO-TRANSCRIPCION.md](docs/RENDIMIENTO-TRANSCRIPCION.md)
 
 ---
 
@@ -28,7 +29,7 @@
 
 ---
 
-## Qué está en `main` (hasta `339637c`, PR #90)
+## Qué está en `main` (hasta `fe4f21d`, PR #93)
 
 | Bloque funcional | Hitos / PR |
 |---|---|
@@ -36,17 +37,22 @@
 | Almacenamiento cifrado, biblioteca única de audio por nota (con y sin bóveda), reproductor compacto y espacio | E1 #45, E2 #50, E3 #55, #59, #60, #71 |
 | Copias cifradas verificables (K1, formato 1 y 2) y restauración experimental (K2 vacía y reemplazo), capa única `vault.records` y formulario visible | K1 #51, K2 #61/#65, Capa #64, #73 |
 | Whisper local rioplatense, diccionario de voseo, reintento «Transcribir audio» y acceso a anonimizar por nota | #74, #77, #79, #80, #82 |
+| Primer APK Capacitor con Base offline, correcciones de arranque y defensa ante cierre nativo WebView | #91, #92, #93 |
 | Higiene de repo/CI (`main` protegida `U11`), Fase 1 (C1–C5, A4–A8), Fase 2 (A1–A3), P6 (retiro de audio suelto y `lamejs`), modularización + CSP sin `'unsafe-inline'`, fix paso 5, renombrado `dictavoz-*` (`M3`) y **Whisper/WASM local sin jsDelivr (`U10`)** | #83 (`dc61aef`), #84 (`11e7692`), #85 (`19d954a`), #86 (`a71cdcf`), #87 (`e15fd7f`), #88 (`70f020c`), #89 (`bdfc6bc`), #90 (`339637c`) |
 
 ---
 
-## Trabajo en curso (8/12/2026)
+## Trabajo en curso (11/12/2026)
 
-- **Fix cierre nativo WebView al segundo de abrir (`fix/android-webview-speech-crash`, PR #93, base `b3f45ce`):** desactiva la llamada automática a `SpeechRecognition.available({ processLocally: true })` dentro de Android WebView / Capacitor (causa de crash nativo C++ en `libwebviewchromium.so` en WebViews modernos), maneja `onRenderProcessGone` devolviendo `true` para que Chromium nunca aborte la app host y consulta `ApplicationExitInfo` del kernel en compilaciones de prueba. Se une con CI + emulador en verde según `W2`.
+- **PR [#94](https://github.com/ignabidon/notas-voz/pull/94), borrador:** almacenamiento privado Android, actualización y copias; no unido a `main`.
+- **PR [#95](https://github.com/ignabidon/notas-voz/pull/95):** adelanta fragmentos durante pausas largas del dictado. CI web, APK y arranque de emulador en verde; sin medición física del tiempo final.
+- **PR [#96](https://github.com/ignabidon/notas-voz/pull/96), rama `perf/preparacion-audio-transcripcion`:** elimina preparación redundante de PCM y agrega tiempos en el diagnóstico. No cambia los cortes del segmentador ni las ramas de #94/#95. Evidencia y prueba corta en [el tablero de rendimiento](docs/RENDIMIENTO-TRANSCRIPCION.md).
 
 ---
 
 ## Próximos pasos (orden aprobado en `M4`)
+
+**Prioridad de esta tarea:** verificar las mejoras de transcripción y medir en Motorola con la misma configuración y audio inventado; separar tiempo de preparación, procesamiento y espera después de Detener. El orden de arquitectura `M4` sigue vigente:
 
 1. **Probar físicamente el primer APK experimental en el Motorola G56 5G** (datos 100 % inventados): instalar el `.apk` generado por GitHub Actions, probar micrófono, transcripción en **modo avión** tras reiniciar el teléfono, pantalla apagada y tiempos reales.
 2. **PR 3 · Fase 2B:** almacenamiento nativo propio (SQLite + archivos privados de audio, preservando el cifrado AES-GCM) detrás de `vault.records`, más prueba temprana de copias cifradas, restauración y actualización del APK sin pérdida de datos. *(Recomendado hacer revisión cruzada con ChatGPT en este PR por tocar cifrado/almacenamiento).*
@@ -56,8 +62,8 @@
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` en `339637c` (PR #90). PR 2 (`feat/android-capacitor-apk`) con proyecto Android Capacitor + workflow de APK.
-- **Pruebas técnicas:** **210 pruebas en Node** (5 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome** (`tests/dictavoz-ui-*.mjs`), compilación automática de APK experimental y arranque en emulador Android 15 en `.github/workflows/dictavoz-android-apk.yml`.
+- **Código guardado:** `main` en `fe4f21d` (PR #93); las mejoras de rendimiento están en ramas separadas.
+- **Pruebas técnicas:** `main` y #95 tienen CI web y Android en verde. Esta rama pasa **213/213 pruebas Node** y agrega pruebas de PCM y espera a las suites existentes; resultados de Chrome/CI en el PR #96. La medición de preparación usa PCM sintético y no equivale a inferencia real en el teléfono.
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
