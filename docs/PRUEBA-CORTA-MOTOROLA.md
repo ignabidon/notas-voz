@@ -1,47 +1,38 @@
-# DictaVoz · Prueba corta en el celular
+# DictaVoz · Prueba corta en el Motorola G56 5G (Fase 4)
 
 > **Para:** Ignacio. Este archivo conserva su nombre fijo. Lo actualiza la IA que cierre cambios visibles.  
-> **Criterio de pruebas (`W3`):** todo lo verificable en laboratorio se prueba antes; acá va **solo** lo que únicamente se confirma en el Motorola G56 5G, en pasos cortos.  
-> **Usá solo datos inventados.** Nada de pacientes reales.  
-> **Última actualización:** 8/12/2026 (sobre `main` `e15fd7f` + correcciones del paso 5).
+> **Criterio (`W3`):** todo lo verificable en laboratorio ya pasó (230+ pruebas Node, 23 suites Chrome, emulador Android 15). Acá va **solo** lo que únicamente se confirma en el Motorola real, en unos 5–10 minutos.  
+> **Usá solo datos 100 % inventados** («Persona Inventada Uno», código `X-901`). Nada de pacientes reales.  
+> **Última actualización:** 11/12/2026 (sobre `main` con Fases 2B, 3A, 3B, 3C y modelos offline Tiny/Small).
 
 ---
 
-## Qué ya quedó confirmado en el Motorola G56 5G (Brave)
+## Qué ya quedó confirmado antes
 
-- **8/12/2026:**
-  - Carga modular en GitHub Pages bajo la **CSP nueva sin `'unsafe-inline'`** (paso 1).
-  - **Modo nocturno + texto Grande** sin problemas ni destello claro (paso 2).
-  - **Grabación y transcripción local con Whisper** con texto inventado (paso 3).
-  - **Reproductor móvil:** reproducir, arrastrar la barra a la mitad, pausar y reanudar (paso 4).
-- **21/11/2026:** cerrar/reabrir, recuperar contraseña con código de recuperación, descargar y verificar copia cifrada (10 cuadernos, 16 notas, 9 audios).
-- **Correcciones preparadas tras tu reporte del paso 5 (listas para re-verificar al unir el PR):**
-  1. Copiar sin anonimizar ahora avisa (incluye teléfonos, fechas y tabla de personas) y suma respaldo de portapapeles en Android.
-  2. Teléfonos dictados con comas (`11, 5555, 1234`) o en palabras ahora se ocultan como `[número]`.
-  3. **Deshacer** en Anonimizar se guarda en el borrador, funciona incluso tras guardar en la misma sesión, se oculta si no está disponible y suma **«Copiar texto anonimizado»** directo.
+- **9/12/2026 (APK experimental anterior):** instalación, arranque y uso básico confirmados.
+- **8/12/2026 (Brave web):** carga modular con CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
+- **21/11/2026 (Brave web):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
 
 ---
 
-## Lo que queda por probar (corto)
+## Checklist corto del APK nuevo (Fase 4)
 
-Abrí `https://ignabidon.github.io/notas-voz/` en **una sola pestaña** de Brave (cerrá pestañas viejas antes). Usá solo datos inventados.
+Instalá el último APK de GitHub Actions (`DictaVoz · Compilar APK Android` en `main`). No desinstales antes si querés probar la actualización sobre el APK previo.
 
-| # | Qué hacés | Qué debería pasar | Estado (8/12) |
-|---|---|---|---|
-| 1 | Abrir URL y recorrer las 4 pestañas. | Carga normal con la CSP sin `'unsafe-inline'`. | ✔ bien (8/12) |
-| 2 | Modo nocturno + texto Grande. | Se aplica sin problemas ni destello claro. | ✔ bien (8/12) |
-| 3 | Grabar y leer texto inventado con Whisper. | Transcribe y guarda la nota con audio. | ✔ bien (8/12) |
-| 4 | Reproducir, arrastrar barra a la mitad, pausar y reanudar. | Salta al punto elegido y sigue sonando. | ✔ bien (8/12) |
-| 5 | En una nota **sin anonimizar**, tocar **Copiar**. Luego **⋯ → Anonimizar → Anonimizar nota**, probar **Copiar texto anonimizado** y **Deshacer**. | Al copiar sin anonimizar avisa; al anonimizar oculta nombre **y** teléfono (con espacios, comas o palabras); **Deshacer** recupera el texto original. | ☐ re-probar tras fix |
-| 6 | *(Opcional)* **Ajustes → Copias de seguridad → Restaurar** (en pestaña incógnito vacía con una copia inventada). | Selecciona el archivo de copia y restaura notas + audios. | ☐ sin probar |
-| 7 | *(Opcional)* **Ajustes → Espacio y audios guardados → Solicitar almacenamiento persistente**. | Anotar si responde **Sí** o **No** (y confirmar que ya no aparece bloque de audio suelto viejo). | ☐ sin probar |
-
-> Cuando avancemos con la **app personal instalada en Android** ([HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md)), esta guía pasará a cubrir la instalación del APK, grabación sin internet y huella nativa.
+| # | Qué hacés | Qué debería pasar |
+|---|---|---|
+| 1 | **Arranque y almacenamiento privado (2B):** abrir la app y crear/guardar una nota inventada. Cerrar la app por completo y volver a abrirla. | Abre sin errores; la nota sigue ahí y en *Ajustes › Espacio* dice *«Espacio privado de DictaVoz»*. |
+| 2 | **Bóveda + huella nativa (3A):** en *Ajustes › Protección*, activar contraseña, anotar el código y activar **huella**. Tocar **Bloquear** y desbloquear con tu huella del Motorola. | Aparece el aviso nativo de huella de Android (sin Google Password Manager) y desbloquea directo. |
+| 3 | **Modo avión tras reiniciar (Fase 1 + 2A):** activar **modo avión**, **reiniciar el teléfono**, abrir DictaVoz, grabar ~15 s con una pausa de 3 s leyendo texto inventado con **Whisper Base** y tocar **Detener**. | Transcribe sin internet. En *Ajustes › Diagnóstico › Detalles técnicos*, copiar la línea **«Espera desde Detener hasta finalizar»**. |
+| 4 | **Pantalla apagada:** iniciar una grabación corta (~30 s), apagar la pantalla con el botón lateral, hablar unos segundos, encender y tocar **Detener**. | La grabación no se corta ni pierde audio. |
+| 5 | **Original recuperable cifrado (3C · AO):** en Cuadernos, tocar **⋯ → Anonimizar esta nota** sobre una nota con «Persona Inventada Uno» y un teléfono; guardar. Luego tocar **⋯ → Ver original** y probar **Copiar cuaderno**. | Guarda la versión anonimizada con etiqueta *«original cifrado»*; **Ver original** abre el cuadro temporal de solo lectura; al copiar el cuaderno pregunta qué versión usar y avisa si hay notas sin anonimizar. |
+| 6 | **Exportación directa (3B):** en *Ajustes › Copias de seguridad*, tocar **Crear copia cifrada** (`.dictanota`) y elegir una carpeta en el selector de Android. Luego tocar **Verificar una copia** y elegir ese archivo. | El selector nativo guarda el archivo y confirma el guardado; la verificación da **válida**. |
+| 7 | *(Opcional)* **Modelo Tiny/Small offline (M4):** con Wi-Fi, en *Ajustes › Transcripción → Modelos sin internet*, descargar **Whisper Tiny** (~45 MB). Activar modo avión y transcribir con Tiny. | Descarga con progreso, verifica SHA-256 y funciona sin internet. |
 
 ---
 
 ## Cómo contarlo
 
-Una línea alcanza (captura solo si algo falló):
+Con una línea alcanza (captura solo si algo falla):
 
-`5 bien · 6 omitido · 7 persistente: Sí/No`
+`1-6 bien · espera Detener: X,XX s · 7 omitido/bien`

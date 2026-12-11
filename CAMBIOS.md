@@ -1,3 +1,10 @@
+## 11/12/2026 · Android: descarga en 1 toque de modelos Tiny/Small offline (M4), guía Fase 4 y protocolo multi-IA (Antigravity; rama `feat/modelos-offline-y-docs`, base `bd43103`)
+
+- **Modelos opcionales offline (`ModelManager.java`, `MainActivity.java`, `index.html`, `js/app.js`):** agrega el plugin `DictaVozModels` para descargar **Whisper Tiny** (~45 MB) y **Whisper Small** (~253 MB) en 1 toque desde *Ajustes › Transcripción*, con verificación SHA-256 de cada archivo (revisiones fijadas de Hugging Face), almacenamiento permanente en `noBackupFilesDir/dictavoz-models/` (sobrevive reinicios y actualizaciones del APK), servidor local en `shouldInterceptRequest` (`https://localhost/models/...`) y bloqueo de descargas silenciosas durante la transcripción en Android (`M4`).
+- **Documentación:** actualiza [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md) con el checklist corto de Fase 4 y crea [docs/COORDINACION-IA.md](docs/COORDINACION-IA.md) (enlazado desde `AGENTS.md` y `docs/INDICE.md`).
+- **Pruebas:** nueva prueba en `tests/dictavoz-android-storage.test.mjs` (**233/233 pruebas Node**).
+- **Tres niveles:** (a) código, plugin y docs en rama `feat/modelos-offline-y-docs`; (b) 233/233 pruebas Node + 23 suites Chrome + compilación APK + emulador Android 15 en GitHub Actions; (c) **pendiente de validar en el Motorola G56 5G** (Fase 4).
+
 ## 11/12/2026 · Fase 3C: original recuperable cifrado (`AO`, cerrando `Q2`: `D1`, `D3`, `D9`, `U8`) (Antigravity; rama `feat/original-recuperable-3c`, base `5657720`)
 
 - **Guardado solo con protección activa (`D1`, `js/pure.js`, `js/app.js`):** al guardar una nota anonimizada con la bóveda abierta (`vault.state === 'open'`), el texto original se guarda en el campo `originalText` dentro del registro cifrado de cuadernos (`CONV_KEY`), sin cambiar el esquema ni el formato de copias K1/K2. Con protección desactivada nunca se guarda el original.

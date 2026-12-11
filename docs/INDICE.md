@@ -1,7 +1,7 @@
 # DictaVoz · Índice de documentos (qué es cada uno y cuál manda)
 
 > **Para qué sirve:** que cada documento tenga **un solo rol** y que cualquier persona o IA que lea el proyecto reciba exactamente la misma información, sin contradicciones ni nombres mezclados.  
-> **Última actualización:** 11/12/2026 (tablero de demora de transcripción).
+> **Última actualización:** 11/12/2026 (tablero de demora de transcripción y protocolo de coordinación entre IA).
 
 ---
 
@@ -17,7 +17,7 @@
 
 ---
 
-## 2. Mapa de documentos esenciales (15 archivos)
+## 2. Mapa de documentos esenciales (16 archivos)
 
 | Documento | Rol único | Estado | Cuándo se actualiza |
 |---|---|---|---|
@@ -31,6 +31,7 @@
 | [RENDIMIENTO-TRANSCRIPCION.md](RENDIMIENTO-TRANSCRIPCION.md) | Hallazgos, mejoras y mediciones de espera entre Detener y texto completo | **En curso** | Al medir o mejorar el flujo de transcripción |
 | [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md) | Mapa exacto del renombrado de pruebas y CI bajo `dictavoz-*` | **Vigente (aplicado en `chore/renombrar-pruebas-dictavoz`)** | Solo si cambia la convención de suites |
 | [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md) | Tablero histórico y vigente de etapas técnicas (E1–E3, K1–K2, P1–P6, T diferido a app, AO) | **Vigente** | Al cambiar el estado de un hito |
+| [COORDINACION-IA.md](COORDINACION-IA.md) | Reglas prácticas para coordinar dos o más IA sobre `ignabidon/notas-voz` sin pisarse | **Vigente** | Si cambia el flujo de ramas o permisos |
 | [PEDIDOS.md](PEDIDOS.md) | Plantillas de pedidos listas para copiar y pegar a cualquier IA | **Vigente** | Cuando cambia el foco de trabajo o las reglas |
 | [PRUEBA-CORTA-MOTOROLA.md](PRUEBA-CORTA-MOTOROLA.md) | Guía breve de verificación física en el Motorola G56 5G (solo datos inventados) | **Vigente** | Al cambiar algo visible o confirmar un paso en el teléfono |
 | [../DISENO-CIFRADO.md](../DISENO-CIFRADO.md) | Especificación de la bóveda cifrada AES-GCM y arquitectura de huella para Android | **Vigente** | Solo ante una versión nueva del formato de cifrado |

@@ -246,6 +246,11 @@
       </select>
       <div class="hint" id="modelHint" role="status">Small: para mayor precisión. Requiere más memoria y tiempo de procesamiento.</div>
       <div class="hint">Cambiar de modelo puede requerir una descarga.</div>
+      <div id="androidModelsBox" class="privacy-group" hidden>
+        <div class="gl">Modelos sin internet (Android)</div>
+        <p class="hint" id="androidModelsMsg" role="status">Whisper Base viene incluido en la app. Tiny y Small se descargan aparte y se conservan al actualizar.</p>
+        <div id="androidModelsList"></div>
+      </div>
         <details class="settings-inner" open><summary>Micrófono y rendimiento</summary><div class="settings-inner-content"><label for="accel" class="mt-14">Velocidad de cálculo</label>
       <select id="accel">
         <option value="auto" selected>Automática (usa la placa de video si puede)</option>

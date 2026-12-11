@@ -13,10 +13,13 @@ import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.WebViewListener;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -176,6 +179,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrivateStore.class);
         registerPlugin(BiometricVault.class);
         registerPlugin(FileExporter.class);
+        registerPlugin(ModelManager.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {
@@ -191,6 +195,18 @@ public class MainActivity extends BridgeActivity {
             scroll.addView(tv);
             setContentView(scroll);
             return;
+        }
+        if (getBridge() != null) {
+            getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if (request != null) {
+                        WebResourceResponse local = ModelManager.serveLocalModelFile(MainActivity.this, request.getUrl());
+                        if (local != null) return local;
+                    }
+                    return super.shouldInterceptRequest(view, request);
+                }
+            });
         }
         if (debug && prevCrash != null) {
             final String msg = prevCrash;

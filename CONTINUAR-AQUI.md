@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 11/12/2026 (`main` con Fases 2B #94, 3A #98, 3B #99 y 3C `AO` al unirse este PR). **Fase 3 completa en código y CI.** Sigue **Fase 4** (validación física integral en el Motorola G56 5G con datos inventados).
+> **Última actualización:** 11/12/2026 (`main` con Fases 2B #94, 3A #98, 3B #99, 3C #100 y modelos offline Tiny/Small + docs de Fase 4 y coordinación multi-IA al unirse este PR). **Listo para Fase 4** (validación física en el Motorola G56 5G).
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -42,7 +42,8 @@
 | Android Fase 2B: almacenamiento privado nativo (SQLite + archivos privados en `noBackupFilesDir`, migración verificada con SHA-256, copias/restauración) | #94 (`f6bb3cd`) |
 | Android Fase 3A: biometría nativa (`BiometricPrompt` + Android Keystore, cuarta envoltura `android` en bóveda) | #98 (`3d3748a`) |
 | Android Fase 3B: exportación directa de `.dictanota`, `.txt` y Word con selector nativo (`ACTION_CREATE_DOCUMENT`, transmisión por bloques de 512 KiB) | #99 (`5657720`) |
-| Fase 3C (`AO`): original recuperable cifrado (`D1`, `D3`, `D9`, `U8`, `Q2`), menú «Ver original» y selector de versión al exportar cuadernos | Fase 3C (`feat/original-recuperable-3c`) |
+| Fase 3C (`AO`): original recuperable cifrado (`D1`, `D3`, `D9`, `U8`, `Q2`), menú «Ver original» y selector de versión al exportar cuadernos | #100 (`bd43103`) |
+| Android modelos offline opcionales (`M4`): descarga en 1 toque de Tiny/Small verificados por SHA-256 en `noBackupFilesDir`, guía Fase 4 y `docs/COORDINACION-IA.md` | `feat/modelos-offline-y-docs` |
 | Higiene de repo/CI (`main` protegida `U11`), Fase 1 (C1–C5, A4–A8), Fase 2 (A1–A3), P6 (retiro de audio suelto y `lamejs`), modularización + CSP sin `'unsafe-inline'`, fix paso 5, renombrado `dictavoz-*` (`M3`) y **Whisper/WASM local sin jsDelivr (`U10`)** | #83 (`dc61aef`), #84 (`11e7692`), #85 (`19d954a`), #86 (`a71cdcf`), #87 (`e15fd7f`), #88 (`70f020c`), #89 (`bdfc6bc`), #90 (`339637c`) |
 
 ---
@@ -63,8 +64,8 @@
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`), Fase 2B (#94, `f6bb3cd`), Fase 3A (#98, `3d3748a`), Fase 3B (#99, `5657720`) y Fase 3C al unirse este PR.
-- **Pruebas técnicas:** **232/232 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
+- **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`), Fase 2B (#94, `f6bb3cd`), Fase 3A (#98, `3d3748a`), Fase 3B (#99, `5657720`), Fase 3C (#100, `bd43103`) y `feat/modelos-offline-y-docs` al unirse este PR.
+- **Pruebas técnicas:** **233/233 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
