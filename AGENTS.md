@@ -9,6 +9,7 @@
 > - Hoja de ruta a la app personal Android: [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)
 > - Plan de renombrado de pruebas y CI: [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)
 > - Tablero de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
+> - Coordinación entre dos o más IA: [docs/COORDINACION-IA.md](docs/COORDINACION-IA.md)
 > - Pedidos tipo: [docs/PEDIDOS.md](docs/PEDIDOS.md)
 
 **Leer también [README.md](README.md) y [CAMBIOS.md](CAMBIOS.md) antes de editar código.**

@@ -323,3 +323,20 @@ test('Android exportación: FileExporter.java usa SAF (ACTION_CREATE_DOCUMENT), 
   const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
   assert.match(mainAct, /registerPlugin\(FileExporter\.class\)/);
 });
+
+/* ---- Pruebas de descarga permanente de modelos Tiny/Small offline (M4) ---- */
+test('Android modelos offline: ModelManager.java verifica SHA-256, guarda en noBackupFilesDir y bloquea descargas silenciosas', () => {
+  const java = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/ModelManager.java', import.meta.url), 'utf8');
+  assert.match(java, /Xenova\/whisper-tiny/);
+  assert.match(java, /Xenova\/whisper-small/);
+  assert.match(java, /getNoBackupFilesDir\(\)/);
+  assert.match(java, /MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(java, /https:\/\/localhost/);
+  assert.match(java, /serveLocalModelFile/);
+  const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(mainAct, /registerPlugin\(ModelManager\.class\)/);
+  assert.match(mainAct, /ModelManager\.serveLocalModelFile/);
+  const html = loadApp().html;
+  assert.match(html, /if \(androidModelPlugin\(\) && !bundledModels\.includes\(model\)\)/);
+  assert.match(html, /id="androidModelsBox"/);
+});

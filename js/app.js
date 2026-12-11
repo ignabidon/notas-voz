@@ -1696,20 +1696,97 @@ function withDeadline(task, ms, stage){
 }
 
 let backend = 'CPU', ready = null, readyKey = '', modelLoading = false, modelErr = '';
+const androidLocalModels = new Set(Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []);
+let androidModelBusy = false;
+function androidModelPlugin(){
+  const cap = globalThis.Capacitor;
+  return cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.DictaVozModels || null;
+}
 function ensureModel(){
   const model = $('model').value, accel = $('accel').value, key = model + '|' + accel;
   if (ready && readyKey === key) return ready;
-  readyKey = key; modelLoading = true; modelErr = ''; $('bar').style.display = 'block'; $('barI').style.width = '0';
   const hasLoc = Boolean(globalThis.location && globalThis.location.href && globalThis.location.href !== 'about:blank');
   const vendorBase = hasLoc ? new URL('vendor/transformers/', globalThis.location.href).href : 'vendor/transformers/';
   const modelsBase = hasLoc ? new URL('models/', globalThis.location.href).href : 'models/';
-  const bundledModels = Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS.slice() : [];
+  const bundledModels = [...new Set([...(Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []), ...androidLocalModels])];
+  // M4: en Android impedir descargas silenciosas durante la transcripción si el modelo no está descargado.
+  if (androidModelPlugin() && !bundledModels.includes(model)) {
+    modelErr = 'Este modelo no está descargado. Tocá «Descargar sin internet» en Ajustes › Transcripción o elegí Whisper Base (incluido).';
+    logDiag('Modelo no descargado en Android: ' + model);
+    return Promise.reject(new Error(modelErr));
+  }
+  readyKey = key; modelLoading = true; modelErr = ''; $('bar').style.display = 'block'; $('barI').style.width = '0';
   const loadStarted = Date.now();
   const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; logDiag('Preparación del modelo: ' + ((Date.now() - loadStarted) / 1000).toFixed(1) + ' s'); return r; });
   p.then(() => { if (ready === p) { modelLoading = false; $('bar').style.display = 'none'; } },
          e => { if (ready === p) { ready = null; modelLoading = false; modelErr = e.message || String(e); $('bar').style.display = 'none'; logDiag('No se pudo preparar el modelo' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + modelErr); } });
   return ready = p;
 }
+/* M4 (Android): gestor de descarga permanente en 1 toque para Tiny y Small verificados por SHA-256. */
+async function initAndroidModels(){
+  const plugin = androidModelPlugin(), box = $('androidModelsBox'), list = $('androidModelsList'), msg = $('androidModelsMsg');
+  if (!plugin || !box || !list) return;
+  box.hidden = false;
+  const labelOf = id => id.endsWith('tiny') ? 'Whisper Tiny (rápido)' : id.endsWith('small') ? 'Whisper Small (preciso)' : id;
+  const mbStr = b => Math.round((b || 0) / (1024 * 1024)) + ' MB';
+  const render = async () => {
+    let info;
+    try { info = await plugin.listModels(); } catch (e) { msg.textContent = 'No se pudo consultar el estado de los modelos locales.'; return; }
+    androidLocalModels.clear();
+    (Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []).forEach(m => androidLocalModels.add(m));
+    (info && Array.isArray(info.installed) ? info.installed : []).forEach(m => androidLocalModels.add(m));
+    list.textContent = '';
+    const baseRow = document.createElement('div'); baseRow.className = 'row';
+    const baseTxt = document.createElement('span'); baseTxt.className = 'hint';
+    baseTxt.textContent = 'Whisper Base (equilibrado): incluido en la app · listo sin internet.';
+    baseRow.append(baseTxt); list.append(baseRow);
+    for (const item of (info && Array.isArray(info.catalog) ? info.catalog : [])) {
+      const row = document.createElement('div'); row.className = 'row';
+      const txt = document.createElement('span'); txt.className = 'hint';
+      txt.textContent = labelOf(item.id) + ' · ~' + mbStr(item.bytes) + (item.installed ? ' · listo sin internet' : ' · no descargado');
+      row.append(txt);
+      if (item.installed) {
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'ghost'; del.textContent = 'Quitar';
+        del.disabled = androidModelBusy;
+        del.onclick = async () => {
+          if (androidModelBusy || !confirm('¿Quitar ' + labelOf(item.id) + ' del almacenamiento local? Podés volver a descargarlo después.')) return;
+          try { await plugin.deleteModel({model: item.id}); ready = null; msg.textContent = labelOf(item.id) + ' eliminado.'; await render(); }
+          catch (e) { msg.textContent = (e && e.message) || 'No se pudo quitar el modelo.'; }
+        };
+        row.append(del);
+      } else {
+        const dl = document.createElement('button'); dl.type = 'button'; dl.textContent = 'Descargar sin internet';
+        dl.disabled = androidModelBusy;
+        dl.onclick = async () => {
+          if (androidModelBusy) return;
+          androidModelBusy = true; msg.textContent = 'Descargando ' + labelOf(item.id) + '…'; await render();
+          try {
+            await plugin.downloadModel({model: item.id});
+            ready = null;
+            msg.textContent = labelOf(item.id) + ' verificado y listo para usar sin internet.';
+          } catch (e) {
+            msg.textContent = (e && e.code === 'DV_MODEL_CANCEL') ? 'Descarga cancelada.' : ((e && e.message) || 'No se pudo descargar el modelo.');
+          } finally { androidModelBusy = false; await render(); }
+        };
+        row.append(dl);
+      }
+      list.append(row);
+    }
+    if (androidModelBusy) {
+      const cRow = document.createElement('div'); cRow.className = 'row';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ghost'; cancel.textContent = 'Cancelar descarga';
+      cancel.onclick = () => void plugin.cancelDownload().catch(() => {});
+      cRow.append(cancel); list.append(cRow);
+    }
+  };
+  if (typeof plugin.addListener === 'function') {
+    plugin.addListener('modelProgress', p => {
+      if (p && msg) msg.textContent = 'Descargando ' + labelOf(p.model || '') + ': ' + (p.pct || 0) + '% (' + mbStr(p.doneBytes) + ' / ' + mbStr(p.totalBytes) + ')';
+    });
+  }
+  await render();
+}
+void initAndroidModels();
 
 /* Captura de audio: bloques de 4096 muestras, sin pasar por MediaRecorder */
 const WL = "class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===4096){const o=this.b;this.port.postMessage(o,[o.buffer]);this.b=new Float32Array(4096);this.n=0}}}return true}}registerProcessor('cap',P)";
