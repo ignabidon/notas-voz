@@ -173,6 +173,7 @@ public class MainActivity extends BridgeActivity {
             }
         }
         registerSafeRendererRecovery(debug);
+        registerPlugin(PrivateStore.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {

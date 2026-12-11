@@ -51,9 +51,18 @@ function createRecordStore(backend){
     // Tamaño aproximado de todos los registros, con la misma cuenta que el panel de espacio (2 por carácter, clave y valor).
     bytes: () => keys().reduce((t, k) => t + 2 * (k.length + (store.getItem(k) || '').length), 0),
     // Aparta intacto un registro que no se pudo leer (queda como «.danado.<fecha>») y libera su lugar. Si falla, lanza.
-    quarantine: (name, raw) => { store.setItem(key(name) + '.danado.' + Date.now(), raw); store.removeItem(key(name)); },
+    quarantine: (name, raw) => {
+      const damaged = key(name) + '.danado.' + Date.now();
+      if (store.atomic) return store.atomic([[damaged, raw], [key(name), null]]);
+      store.setItem(damaged, raw); store.removeItem(key(name));
+    },
     // Borra todos los registros conocidos (al quitar la protección). Los apartados por dañados se conservan.
-    clear: () => { for (const name of names()) store.removeItem(key(name)); },
+    clear: () => {
+      if (store.atomic) return store.atomic(names().map(n => [key(n), null]));
+      for (const name of names()) store.removeItem(key(name));
+    },
+    // Android: cabecera, ciphertext y variantes en claro se confirman en una transacción.
+    transition: (entries, other) => store.atomic([...entries].map(([n, raw]) => [key(n), raw]).concat(other)),
     // Cambia el almacén de fondo y devuelve el anterior. Para pruebas (almacén falso en memoria) y para T.
     useBackend: next => { const previous = store; store = next; return previous; }
   };
@@ -160,7 +169,7 @@ async function vaultOpenRecord(key, id, name, raw){
 function createVault(storage, opts){
   const v = {state: 'off', header: null, key: null, audioKey: null, cache: new Map(), pending: new Set(), queue: Promise.resolve(), scheduled: false,
     error: '', leftovers: [], damaged: [], frozen: new Set(), onError: () => {},
-    readOnly: false, disableGuard: null,
+    readOnly: false, disableGuard: null, nativeStorage: !!storage.native, transitioning: false,
     // Candado universal (K2, 17/11/2026): true mientras otra pestaña tenga el candado (o no se haya confirmado). Bloquea TODA escritura, con o sin bóveda.
     otherTab: false,
     // Candado de una sola pestaña (segunda revisión de E2): se toma ANTES de cualquier escritura de datos protegidos o de la cabecera.
@@ -178,6 +187,18 @@ function createVault(storage, opts){
      ni notas, ni borrador, ni personas, ni diccionario, ni la cabecera. Así no pisa lo que guarda la primera. */
   const readOnlyError = () => { const e = new Error('DictaVoz está abierta en otra pestaña: en esta no se guarda nada. Cerrala y recargá esta.'); e.name = 'OtraPestana'; return e; };
   const assertWritable = () => { if (v.readOnly) throw readOnlyError(); };
+  // El render puede seguir activo mientras SQLite confirma una transición. Ninguna
+  // escritura del editor puede entrar entre la última nota en claro y la cabecera.
+  const checkTransition = k => {
+    if (v.transitioning && isProtected(k)) throw new Error('Esperá a que termine el cambio de protección.');
+  };
+  const nativeTransition = fn => async (...args) => {
+    if (!v.nativeStorage) return fn(...args);
+    if (v.transitioning) throw new Error('Ya hay un cambio de protección en curso.');
+    v.transitioning = true;
+    try { await storage.flush(); return await fn(...args); }
+    finally { v.transitioning = false; }
+  };
   // Pide el candado. Si no se consigue (otra pestaña lo tiene, el navegador no lo ofrece o falla), falla cerrada: solo lectura.
   v.acquire = async () => {
     let ok = false;
@@ -187,16 +208,17 @@ function createVault(storage, opts){
   };
   const lockDenied = () => { const e = new Error('No se cambió nada: DictaVoz está abierta en otra pestaña, o este navegador no permite comprobarlo. Cerrá las demás pestañas y recargá esta.'); e.name = 'OtraPestana'; return e; };
   // ¿Llegó cifrado al almacenamiento? (no basta con la copia en memoria: diseño 2.1, punto 3)
-  v.saved = k => !v.pending.has(k) && !v.frozen.has(k);
+  v.saved = k => !v.pending.has(k) && !v.frozen.has(k) && (v.state !== 'off' || !storage.saved || storage.saved(k));
   v.flush = () => {
     v.queue = v.queue.then(async () => {
+      if (storage.flush) await storage.flush();
       if (v.readOnly || v.state !== 'open' || !v.key || !v.header) return;
       const keys = [...v.pending]; v.pending.clear();
       for (const k of keys) {
         if (v.frozen.has(k)) { v.setError('Hay datos cifrados dañados que no se pueden reemplazar sin espacio libre; los cambios de esa parte no se guardan.'); continue; }
         try {
-          if (!v.cache.has(k)) v.records.remove(VAULT_KEYS[k]);
-          else { const value = v.cache.get(k); v.records.set(VAULT_KEYS[k], await vaultSealRecord(v.key, v.header.id, VAULT_KEYS[k], value)); }
+          if (!v.cache.has(k)) await v.records.remove(VAULT_KEYS[k]);
+          else { const value = v.cache.get(k); await v.records.set(VAULT_KEYS[k], await vaultSealRecord(v.key, v.header.id, VAULT_KEYS[k], value)); }
           if (v.error) v.setError('');
         } catch (e) { v.pending.add(k); v.setError('No se pudo guardar cifrado (' + (e && e.name || 'error') + '). Liberá espacio y volvé a intentar.'); }
       }
@@ -206,8 +228,8 @@ function createVault(storage, opts){
   const schedule = k => { v.pending.add(k); if (!v.scheduled) { v.scheduled = true; setTimeout(() => { v.scheduled = false; v.flush(); }, 0); } };
   v.store = {
     getItem(k){ if (!isProtected(k) || v.state === 'off') return storage.getItem(k); if (v.state !== 'open') return null; return v.cache.has(k) ? v.cache.get(k) : null; },
-    setItem(k, value){ if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.setItem(k, value); if (v.state !== 'open') return; assertWritable(); v.cache.set(k, String(value)); schedule(k); },
-    removeItem(k){ if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.removeItem(k); if (v.state !== 'open') return; assertWritable(); v.cache.delete(k); schedule(k); }
+    setItem(k, value){ checkTransition(k); if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.setItem(k, value); if (v.state !== 'open') return; assertWritable(); v.cache.set(k, String(value)); schedule(k); },
+    removeItem(k){ checkTransition(k); if (v.otherTab) throw readOnlyError(); if (!isProtected(k) || v.state === 'off') return storage.removeItem(k); if (v.state !== 'open') return; assertWritable(); v.cache.delete(k); schedule(k); }
   };
   // Recibe la clave de datos en bruto y la pone en cero al terminar, salga bien o mal (diseño 2.4).
   async function openWith(dek){
@@ -226,7 +248,7 @@ function createVault(storage, opts){
         // Nunca sobrescribir un registro que no se pudo leer: se aparta intacto y se avisa.
         v.damaged.push(name);
         if (!soloLectura) {
-          try { v.records.quarantine(name, raw); }
+          try { await v.records.quarantine(name, raw); }
           catch (e2) { v.frozen.add(k); }
         }
       }
@@ -238,8 +260,8 @@ function createVault(storage, opts){
       const plain = storage.getItem(k);
       if (plain === null) continue;
       if (soloLectura) { if (!cache.has(k)) { cache.set(k, plain); v.leftovers.push(VAULT_KEYS[k]); } else if (cache.get(k) !== plain) v.leftovers.push(VAULT_KEYS[k]); continue; }
-      if (!cache.has(k)) { cache.set(k, plain); v.pending.add(k); await v.flush(); if (!v.pending.has(k)) storage.removeItem(k); }
-      else if (cache.get(k) === plain) storage.removeItem(k);
+      if (!cache.has(k)) { cache.set(k, plain); v.pending.add(k); await v.flush(); if (!v.pending.has(k)) await storage.removeItem(k); }
+      else if (cache.get(k) === plain) await storage.removeItem(k);
       else v.leftovers.push(VAULT_KEYS[k]);
     }
   }
@@ -250,12 +272,12 @@ function createVault(storage, opts){
       // Cambiar la contraseña reescribe la cabecera: solo la pestaña que tiene el candado puede hacerlo, y se pide ANTES de escribir.
       if (!(await v.acquire())) throw lockDenied();
       const header = await vaultWithPassword(v.header, dek, newPassword);
-      storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+      await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
       await openWithRaw(dek, false);
     } finally { dek.fill(0); }
   };
   v.unlockBio = async prfOutput => { await openWith(await vaultUnwrapBio(v.header, prfOutput)); };
-  v.enable = async password => {
+  v.enable = nativeTransition(async password => {
     if (v.state !== 'off') throw new Error('La protección ya está activada.');
     // El candado se pide ANTES de mirar o escribir nada: dos activaciones simultáneas no pueden reemplazarse la cabecera.
     if (!(await v.acquire())) throw lockDenied();
@@ -272,23 +294,25 @@ function createVault(storage, opts){
         if (await vaultOpenRecord(key, header.id, name, rec) !== plain) throw new Error('La verificación del cifrado falló; no se cambió nada.');
         cache.set(k, plain); records.set(name, rec);
       }
-      try {
-        for (const [name, rec] of records) v.records.set(name, rec);
-        storage.setItem(VAULT_HEADER, JSON.stringify(header));
+      if (storage.atomic) {
+        await v.records.transition(records, [[VAULT_HEADER, JSON.stringify(header)], ...[...cache.keys()].map(k => [k, null])]);
+      } else try {
+        for (const [name, rec] of records) await v.records.set(name, rec);
+        await storage.setItem(VAULT_HEADER, JSON.stringify(header));
         for (const [name, rec] of records) if (v.records.get(name) !== rec) throw new Error('relectura distinta');
       } catch (e) {
-        for (const name of records.keys()) try { v.records.remove(name); } catch (e2) {}
+        for (const name of records.keys()) try { await v.records.remove(name); } catch (e2) {}
         try { storage.removeItem(VAULT_HEADER); } catch (e2) {}
         throw new Error('No hay espacio para guardar la copia cifrada; no se cambió nada.');
       }
-      for (const k of cache.keys()) storage.removeItem(k);
+      if (!storage.atomic) for (const k of cache.keys()) storage.removeItem(k);
       v.header = header; v.key = key; v.audioKey = audioKey; v.cache = cache; v.state = 'open'; v.leftovers = []; v.damaged = [];
       return {recovery, dek};
     } catch (e) {
       dek.fill(0);
       throw e;
     }
-  };
+  });
   v.checkPassword = password => vaultUnwrapPassword(v.header, password);
   // Copia cifrada (K1): los registros cifrados tal como están guardados, sin descifrarlos ni tocarlos, con v.records.all(). Solo lectura.
   v.changePassword = async (current, next) => {
@@ -296,7 +320,7 @@ function createVault(storage, opts){
     const dek = await vaultUnwrapPassword(v.header, current);
     try {
       const header = await vaultWithPassword(v.header, dek, next);
-      storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+      await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
     } finally { dek.fill(0); }
   };
   v.addBio = async (dek, credId, prfSalt, prfOutput) => {
@@ -306,7 +330,7 @@ function createVault(storage, opts){
     const same = check.length === dek.length && check.every((x, i) => x === dek[i]);
     check.fill(0);
     if (!same) throw new Error('La verificación de la huella falló.');
-    storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+    await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
   };
   v.newRecovery = async password => {
     assertWritable();
@@ -319,14 +343,19 @@ function createVault(storage, opts){
       const same = check.length === dek.length && check.every((x, i) => x === dek[i]);
       check.fill(0);
       if (!same) throw new Error('La verificación del código nuevo falló; se conserva el anterior.');
-      storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
+      await storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header;
       return recovery;
     } finally { dek.fill(0); }
   };
-  v.removeBio = () => { assertWritable(); const header = {...v.header, bio: null}; storage.setItem(VAULT_HEADER, JSON.stringify(header)); v.header = header; };
+  v.removeBio = () => {
+    assertWritable();
+    const header = {...v.header, bio: null}, saved = storage.setItem(VAULT_HEADER, JSON.stringify(header));
+    if (storage.native) return saved.then(() => { v.header = header; });
+    v.header = header;
+  };
   /* Quitar la protección borra la cabecera, y con ella la única forma de abrir los audios cifrados por nota.
      Hasta que exista el recorrido completo (copia + borrar audios, D3/AO), disableGuard lo impide si hay audios. */
-  v.disable = async password => {
+  v.disable = nativeTransition(async password => {
     assertWritable();
     const why = v.disableGuard ? await v.disableGuard() : '';
     if (why) throw new Error(why);
@@ -336,24 +365,32 @@ function createVault(storage, opts){
     if (v.frozen.size) throw new Error('Hay datos cifrados dañados sin respaldar; no se quitó la protección para no borrarlos.');
     // Si una escritura o la relectura falla (por ejemplo, almacenamiento lleno), se deshace lo ya escrito en claro
     // antes de avisar: la protección sigue activa y no queda texto clínico legible (revisión externa, 17/11).
-    const previous = new Map();
-    try {
-      for (const [k, value] of v.cache) { previous.set(k, storage.getItem(k)); storage.setItem(k, value); }
-      for (const [k, value] of v.cache) if (storage.getItem(k) !== value) throw new Error('No se pudo escribir la copia sin cifrar; la protección sigue activa.');
-    } catch (e) {
-      for (const [k, old] of previous) { try { if (old === null) storage.removeItem(k); else storage.setItem(k, old); } catch (e2) {} }
-      throw e;
+    if (storage.atomic) {
+      // No reemplazar remanentes anteriores en claro que no se pudieron reconciliar al abrir.
+      if (v.leftovers.length) throw new Error('Hay copias locales sin reconciliar; no se quitó la protección.');
+      await v.records.transition(Object.values(VAULT_KEYS).map(n => [n, null]), [[VAULT_HEADER, null], ...v.cache]);
+    } else {
+      const previous = new Map();
+      try {
+        for (const [k, value] of v.cache) { previous.set(k, storage.getItem(k)); storage.setItem(k, value); }
+        for (const [k, value] of v.cache) if (storage.getItem(k) !== value) throw new Error('No se pudo escribir la copia sin cifrar; la protección sigue activa.');
+      } catch (e) {
+        for (const [k, old] of previous) { try { if (old === null) storage.removeItem(k); else storage.setItem(k, old); } catch (e2) {} }
+        throw e;
+      }
+      await v.records.clear();
+      storage.removeItem(VAULT_HEADER);
     }
-    v.records.clear();
-    storage.removeItem(VAULT_HEADER);
     v.state = 'off'; v.header = null; v.key = null; v.audioKey = null; v.cache = new Map();
     v.frozen = new Set(); v.damaged = []; v.leftovers = []; v.setError('');
-  };
+  });
   return v;
 }
 /*VAULT-CORE-END*/
 
-const vault = createVault(localStorage);
+const vaultDisk = globalThis.dictaVozAndroidStore?.disk || localStorage;
+const vault = createVault(vaultDisk);
+if (vaultDisk.onError) vaultDisk.onError(msg => vault.setError(msg));
 vault.takeLock = () => vaultTakeTabLock();   // el candado real (Web Locks); la función se declara más abajo y se usa recién al desbloquear o activar
 const vaultStore = vault.store;
 // Candado universal: sin bóveda, nada se escribe hasta confirmar que esta es la única pestaña que escribe (se toma al arrancar).
@@ -397,7 +434,7 @@ function vaultTakeTabLock(){
     const ok = !!l.ok && l.soportado !== false;
     /* Sin bóveda, un navegador que no ofrece el candado sigue guardando como antes (no puede saber de otras pestañas);
        ahí K2 se niega a restaurar. Si otra pestaña tiene el candado o hubo un error, esta no escribe nada. */
-    const blocked = !ok && (vault.state !== 'off' || l.soportado !== false);
+    const blocked = !ok && (vault.nativeStorage || vault.state !== 'off' || l.soportado !== false);
     vault.readOnly = blocked; vault.otherTab = blocked;
     const w = vaultEl('tabLockWarn');
     const why = !blocked ? '' : l.fallo ? 'No se pudo comprobar si DictaVoz está abierta en otra pestaña (el navegador dio un error).'
@@ -626,9 +663,9 @@ function vaultInitUI(){
     const pw = await vaultAskPassword('Confirmá tu contraseña para activar la huella'); if (pw === null) return;
     try { const dek = await vault.checkPassword(pw); await vaultOfferBio(dek); } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
-  vaultEl('vaultBioRemove').addEventListener('click', () => {
+  vaultEl('vaultBioRemove').addEventListener('click', async () => {
     if (!confirm('¿Dejar de usar la huella? Vas a desbloquear solo con la contraseña. La llave de acceso («DictaNota» si la creaste antes del cambio de nombre, o «DictaVoz») se puede borrar después desde el Administrador de contraseñas de Google.')) return;
-    vault.removeBio(); vaultRefreshPanel(); vaultPanelMsg('Ya no se usa la huella.');
+    try { await vault.removeBio(); vaultRefreshPanel(); vaultPanelMsg('Ya no se usa la huella.'); } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
   vaultEl('vaultChangePw').addEventListener('click', async () => {
     const cur = await vaultAskPassword('Contraseña actual'); if (cur === null) return;

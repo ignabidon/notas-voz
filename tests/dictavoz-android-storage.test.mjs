@@ -1,0 +1,230 @@
+// Solo datos inventados. Prueba contrato JS/bridge; el APK real se prueba aparte.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {loadApp} from './load-app.mjs';
+
+const source = readFileSync(new URL('../js/android-storage.js', import.meta.url), 'utf8');
+const A = new Function('return ' + source.slice(source.indexOf('(() => {')).replace('else globalThis.androidStorageTest =', 'else return'),)();
+const core = loadApp().html.match(/\/\*VAULT-CORE-START\*\/([\s\S]*?)\/\*VAULT-CORE-END\*\//)[1];
+const {createVault, VAULT_HEADER, VAULT_KEYS} = new Function(core + ';return {createVault, VAULT_HEADER, VAULT_KEYS}')();
+const NOTE = Object.keys(VAULT_KEYS).at(-1), SAMPLE = 'Persona Inventada Uno X-901';
+const local = initial => {
+  const m = new Map(initial);
+  return {get length(){return m.size;}, key:i=>[...m.keys()][i]??null, getItem:k=>m.get(k)??null,
+    setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+};
+
+function fakePlugin() {
+  let records = new Map(), error = false, gate;
+  return {
+    get records(){return records;},
+    fail(){error = true;}, delay(p){gate = p;},
+    keys: async () => ({value:[...records].map(([k, parts])=>[k, parts.map(atob).join('').length])}),
+    read: async ({key,index}) => ({value:records.get(key)?.[index]??null}),
+    async commit({rows}) {
+      if (gate) await gate;
+      const next = new Map(records);
+      for (const [k,v] of rows) if (v===null) next.delete(k); else next.set(k,v);
+      if (error) {error=false; throw new Error('falla antes de confirmar');}
+      records = next;
+      return {value:true};
+    }
+  };
+}
+test('Android: texto grande en varios bloques y preservado tras reabrir, fuera del localStorage', async () => {
+  const data = SAMPLE + ' ñ🧉'.repeat(950000), p = fakePlugin(), l = local();
+  const store = A.disk(p, new Map(), l);
+  await store.setItem(NOTE, data);
+  assert.equal(l.getItem(NOTE), null);
+  assert.ok(p.records.get(NOTE).length > 20);
+  const reopened = A.disk(p, await A.snapshot(p), l);
+  assert.equal(reopened.getItem(NOTE), data);
+});
+test('Android: una escritura en curso no está confirmada; si falla, se recupera el valor anterior', async () => {
+  const p = fakePlugin(), store = A.disk(p, new Map([[NOTE,'antes']]), local());
+  let release; p.delay(new Promise(r => { release = r; })); p.fail();
+  const run = store.setItem(NOTE, SAMPLE);
+  assert.equal(store.saved(NOTE), false);
+  release();
+  await assert.rejects(run);
+  await store.flush();
+  assert.equal(store.saved(NOTE), false);
+  assert.equal(store.getItem(NOTE), 'antes');
+  await store.setItem(NOTE, SAMPLE);
+  assert.equal(store.saved(NOTE), true);
+});
+test('Android: activar la bóveda confirma cabecera y cifrado juntos, sin texto en claro', async () => {
+  const p = fakePlugin(), l = local(), store = A.disk(p, new Map(), l);
+  const pass = 'contraseña inventada X-901';
+  const v = createVault(store);
+  await v.store.setItem(NOTE, SAMPLE);
+  p.fail();
+  await assert.rejects(v.enable(pass));
+  assert.equal(v.state, 'off');
+  assert.equal(p.records.size, 1);
+  assert.equal(store.getItem(VAULT_HEADER), null);
+  assert.equal(store.getItem(NOTE), SAMPLE);
+  const enabled = await v.enable(pass);
+  enabled.dek.fill(0);
+  const saved = await A.snapshot(p);
+  assert.equal(saved.has(NOTE), false);
+  assert.equal(saved.has(VAULT_HEADER), true);
+  assert.ok(![...saved.values()].some(x=>x.includes(SAMPLE)));
+  const locked = createVault(A.disk(p, saved, l));
+  assert.equal(locked.state, 'locked');
+  await locked.unlockPassword(pass);
+  assert.equal(locked.store.getItem(NOTE), SAMPLE);
+});
+test('Android: la edición no puede volver a escribir en claro mientras se activa la bóveda', async () => {
+  const p = fakePlugin(), store = A.disk(p, new Map(), local()), v = createVault(store);
+  await v.store.setItem(NOTE, SAMPLE);
+  let release; p.delay(new Promise(r => { release = r; }));
+  const converting = v.enable('frase inventada larga');
+  assert.equal(v.transitioning, true);
+  assert.throws(() => v.store.setItem(NOTE, 'otro dato inventado'), /cambio de protección/);
+  release();
+  const {dek} = await converting; dek.fill(0);
+  assert.equal(v.transitioning, false);
+  assert.equal((await A.snapshot(p)).has(NOTE), false);
+});
+test('Android: fallo al agrupar ficha y fragmento no deja fragmentos publicados', async () => {
+  const calls = [], plugin = {
+    stageAudio:async ({encoded})=>({value:{file:atob(encoded),size:1,mime:'audio/wav'}}),
+    audioBatch:async ({ops})=>{calls.push(ops);throw new Error('no confirmado');},
+    discardAudio:async ({files})=>{calls.push(files);}
+  };
+  const store = A.audio(plugin);
+  await assert.rejects(store.tx(['meta','chunks'],'readwrite', t => {
+    t.objectStore('meta').put({id:'x-901'});
+    t.objectStore('chunks').put(new Blob(['x'],{type:'audio/wav'}), ['x-901',0,0]);
+  }));
+  assert.equal(calls[0].length,2);
+  assert.deepEqual(calls[1],['x']);
+});
+
+/* ---- Pruebas de migración prepare() (revisión cruzada Fase 2B) ---- */
+function fakeLegacyIdb(initialMeta = [], initialChunks = []) {
+  let exists = initialMeta.length > 0 || initialChunks.length > 0, deleted = false;
+  const metas = new Map(initialMeta.map(m => [m.id, m]));
+  const chunks = new Map(initialChunks.map(([k, v]) => [JSON.stringify(k), {k, v}]));
+  const db = {
+    close() {},
+    transaction(store) {
+      const tx = {oncomplete: null, onabort: null, onerror: null};
+      const done = value => {
+        const req = {result: value};
+        queueMicrotask(() => tx.oncomplete && tx.oncomplete());
+        return req;
+      };
+      return {
+        objectStore(name) {
+          assert.equal(name, store);
+          return {
+            getAll: () => done(store === 'meta' ? [...metas.values()] : [...chunks.values()].map(x => x.v)),
+            getAllKeys: () => done(store === 'chunks' ? [...chunks.values()].map(x => x.k) : [...metas.keys()]),
+            get: k => done(store === 'meta' ? metas.get(k) : chunks.get(JSON.stringify(k))?.v)
+          };
+        },
+        set oncomplete(fn) { tx.oncomplete = fn; },
+        set onabort(fn) { tx.onabort = fn; },
+        set onerror(fn) { tx.onerror = fn; }
+      };
+    }
+  };
+  return {
+    get deleted() { return deleted; },
+    open() {
+      const req = {onupgradeneeded: null, onerror: null, onsuccess: null, onblocked: null, result: db};
+      queueMicrotask(() => {
+        if (!exists) {
+          req.transaction = {abort() { queueMicrotask(() => req.onerror && req.onerror()); }};
+          req.onupgradeneeded && req.onupgradeneeded();
+        } else req.onsuccess && req.onsuccess();
+      });
+      return req;
+    },
+    deleteDatabase() {
+      const req = {onsuccess: null, onerror: null, onblocked: null};
+      queueMicrotask(() => { exists = false; deleted = true; req.onsuccess && req.onsuccess(); });
+      return req;
+    }
+  };
+}
+function fakeFullPlugin() {
+  const base = fakePlugin();
+  const meta = new Map(), chunkRef = new Map(), files = new Map();
+  let seq = 0;
+  return {
+    ...base,
+    get records() { return base.records; },
+    get meta() { return meta; },
+    get chunkRef() { return chunkRef; },
+    freeBytes: async () => ({value: 100 * 1024 * 1024}),
+    stageAudio: async ({encoded, mime}) => {
+      const file = '00000000-0000-0000-0000-' + String(++seq).padStart(12, '0');
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+      files.set(file, encoded);
+      return {value: {file, mime, size: bytes.length}};
+    },
+    discardAudio: async () => ({value: true}),
+    readAudio: async ({file}) => ({value: files.get(file)}),
+    audioBatch: async ({ops, write}) => {
+      if (write) {
+        for (const op of ops) {
+          if (op.store === 'meta' && op.action === 'put') meta.set(op.value.id, op.value);
+          if (op.store === 'chunks' && op.action === 'put') chunkRef.set(JSON.stringify(op.key), op.value);
+        }
+        return {value: true};
+      }
+      const op = ops[0];
+      if (op.store === 'meta' && op.action === 'get') return {value: meta.get(op.key) ?? null};
+      if (op.store === 'chunks' && op.action === 'get') return {value: chunkRef.get(JSON.stringify(op.key)) ?? null};
+      throw new Error('operación no simulada');
+    }
+  };
+}
+test('Android prepare(): migra registros y audios verificando SHA-256 antes de retirar el origen', async () => {
+  const p = fakeFullPlugin();
+  const l = local([[NOTE, SAMPLE], ['notasvoz.gamma.cfg.v1', '{"theme":"dark"}']]);
+  const blob = new Blob([new Uint8Array([7, 8, 9, 10])], {type: 'audio/webm'});
+  const idb = fakeLegacyIdb([{id: 'a-901', bytes: 4}], [[['a-901', 0, 0], blob]]);
+  const ready = await A.prepare(p, l, idb);
+  assert.equal(idb.deleted, true);
+  assert.equal(l.getItem(NOTE), null, 'el registro migrado se retira de localStorage');
+  assert.equal(l.getItem('notasvoz.gamma.cfg.v1'), '{"theme":"dark"}', 'los ajustes siguen en localStorage');
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+  assert.equal((await ready.audio.tx(['meta'], 'readonly', t => t.objectStore('meta').get('a-901'))).id, 'a-901');
+  const got = await ready.audio.tx(['chunks'], 'readonly', t => t.objectStore('chunks').get(['a-901', 0, 0]));
+  assert.deepEqual([...new Uint8Array(await got.arrayBuffer())], [7, 8, 9, 10]);
+});
+test('Android prepare(): si falla antes del marcador, no borra el origen y el reintento es idempotente', async () => {
+  const p = fakeFullPlugin();
+  const l = local([[NOTE, SAMPLE]]);
+  const blob = new Blob([new Uint8Array([1, 2, 3])], {type: 'audio/webm'});
+  const idb = fakeLegacyIdb([{id: 'a-902', bytes: 3}], [[['a-902', 0, 0], blob]]);
+  p.fail();
+  await assert.rejects(A.prepare(p, l, idb));
+  assert.equal(idb.deleted, false, 'no borra IndexedDB si falló la confirmación');
+  assert.equal(l.getItem(NOTE), SAMPLE, 'no borra localStorage si falló la confirmación');
+  const ready = await A.prepare(p, l, idb);
+  assert.equal(idb.deleted, true);
+  assert.equal(l.getItem(NOTE), null);
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+});
+test('Android prepare(): si se interrumpe tras confirmar el marcador, verifica y completa la limpieza; rechaza datos divergentes', async () => {
+  const p = fakeFullPlugin();
+  await p.commit({rows: [[NOTE, A.blocks(SAMPLE)], ['android.storage.ready', A.blocks('1')]]});
+  const lSame = local([[NOTE, SAMPLE]]);
+  const ready = await A.prepare(p, lSame, fakeLegacyIdb());
+  assert.equal(lSame.getItem(NOTE), null);
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+  const lDiff = local([[NOTE, 'otra versión distinta']]);
+  await assert.rejects(A.prepare(p, lDiff, fakeLegacyIdb()), /dos versiones/);
+  assert.equal(lDiff.getItem(NOTE), 'otra versión distinta', 'no borra el origen ante conflicto');
+});
+test('e3RequestPersist: define native localmente para no romper la persistencia en web', () => {
+  const fn = loadApp().html.match(/async function e3RequestPersist\(\)\{[\s\S]*?\n\}/);
+  assert.ok(fn, 'falta e3RequestPersist');
+  assert.match(fn[0], /const native = globalThis\.dictaVozAndroidStore;/);
+});

@@ -491,9 +491,10 @@ function k2DraftEmpty(raw){
 function k2LocalEmpty(){
   if (vault.state !== 'off') return false;
   if (vault.records.any()) return false;   // los registros cifrados se consultan por su capa, donde sea que estén guardados
-  for (let i=0;i<localStorage.length;i++){
-    const name=localStorage.key(i);
-    if (name===DRAFT && k2DraftEmpty(localStorage.getItem(name))) continue;
+  const disk = globalThis.dictaVozAndroidStore?.disk || localStorage;
+  for (let i=0;i<disk.length;i++){
+    const name=disk.key(i);
+    if (name===DRAFT && k2DraftEmpty(disk.getItem(name))) continue;
     if (name && name.startsWith('notasvoz.') && name !== K2_JOURNAL && name !== K2R_JOURNAL) return false;
   }
   return true;
@@ -584,7 +585,7 @@ function k2ParseJournal(raw){
 }
 async function k2Rollback(){
   const raw=localStorage.getItem(K2_JOURNAL);
-  if(!raw||localStorage.getItem(VAULT_HEADER))return false; // cabecera escrita = confirmación
+  if(!raw||(globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER))return false; // cabecera escrita = confirmación
   if(!(await vaultTakeTabLock())||vault.readOnly)throw new Error('Sin el candado de pestaña no se limpia nada.');
   const j=k2ParseJournal(raw);
   const db=await anDb();
@@ -597,7 +598,7 @@ async function k2Rollback(){
     if(m&&(m.createdAt!==a.createdAt||m.bytes!==a.bytes))throw new Error('Un audio del lote no coincide con lo restaurado; no se tocó nada.');
   }
   for(const a of mine) await anDelete(db,a.id);
-  for(const name of j.names) vault.records.remove(name);
+  for(const name of j.names) await vault.records.remove(name);
   localStorage.removeItem(CKEY);localStorage.removeItem(GKEY);   // la instalación estaba vacía antes de restaurar
   localStorage.removeItem(K2_JOURNAL);
   return true;
@@ -609,7 +610,7 @@ async function k2RestoreEmpty(file,secret){
   // Candado ANTES de cualquier limpieza o escritura: desde acá ninguna otra pestaña puede escribir (candado universal).
   if(!(await vaultTakeTabLock())||vault.readOnly||vault.otherTab)throw new Error('Cerrá las otras pestañas antes de restaurar.');
   // El borrador vacío de arranque (sin bóveda, pasa directo) no debe quedar en claro junto a la bóveda restaurada.
-  try{const d=vaultStore.getItem(DRAFT);if(d!==null&&k2DraftEmpty(d))vaultStore.removeItem(DRAFT);}catch(e){}
+  try{const d=vaultStore.getItem(DRAFT);if(d!==null&&k2DraftEmpty(d))await vaultStore.removeItem(DRAFT);}catch(e){}
   // Mientras se restaura, esta misma pestaña tampoco escribe (borrador, ajustes): solo escribe el restaurador.
   vault.otherTab=true;
   try{return await k2RestoreLocked(file,secret);}
@@ -669,22 +670,22 @@ async function k2RestoreLocked(file,secret){
       if(!health.ok)throw new Error('El audio '+meta.id+' no se guardó íntegro.');
     }
     for(const [name,raw] of plan.records){
-      vault.records.set(name,raw);
+      await vault.records.set(name,raw);
       if(vault.records.get(name)!==raw)throw new Error('Registro sin confirmar.');
     }
     if(plan.cfg.cfg!==null)localStorage.setItem(CKEY,plan.cfg.cfg);
     if(plan.cfg.generador!==null)localStorage.setItem(GKEY,plan.cfg.generador);
     // Punto de confirmación: todos los registros y audios ya fueron escritos y verificados.
     const serialized=JSON.stringify(plan.header);
-    localStorage.setItem(VAULT_HEADER,serialized);
-    if(localStorage.getItem(VAULT_HEADER)!==serialized)throw new Error('Cabecera sin confirmar.');
+    await (globalThis.dictaVozAndroidStore?.disk || localStorage).setItem(VAULT_HEADER,serialized);
+    if((globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER)!==serialized)throw new Error('Cabecera sin confirmar.');
     committed=true;
     try{localStorage.removeItem(K2_JOURNAL)}catch(e){}
     try{localStorage.removeItem(K2R_JOURNAL)}catch(e){}
     return verified;
   }catch(e){
     // Confirmación clara: si la cabecera quedó escrita completa, la restauración SÍ terminó (aunque fallara algo después).
-    let header=null;try{header=localStorage.getItem(VAULT_HEADER)}catch(e2){}
+    let header=null;try{header=(globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER)}catch(e2){}
     if(!committed&&header===JSON.stringify(plan.header)){try{localStorage.removeItem(K2_JOURNAL)}catch(e3){}try{localStorage.removeItem(K2R_JOURNAL)}catch(e3){}return verified;}
     if(!committed&&header!==null)throw new Error('Restauración en estado dudoso: no borres los datos del sitio y recargá DictaVoz. '+((e&&e.message)||''));
     if(!committed)try{await k2Rollback()}catch(cleanup){throw new Error('Restauración no confirmada; no borres los datos del sitio. Reintentá desde esta pestaña. '+cleanup.message);}
@@ -703,7 +704,7 @@ async function k2ResumeCleanup(){
   try{
     if(!localStorage.getItem(K2_JOURNAL))return;
     if(!(await vaultTakeTabLock())||vault.otherTab)return;   // solo la pestaña con el candado limpia
-    if(localStorage.getItem(VAULT_HEADER)){localStorage.removeItem(K2_JOURNAL);return;}
+    if((globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER)){localStorage.removeItem(K2_JOURNAL);return;}
     await k2Rollback();
   }catch(e){console.warn('K2: el lote interrumpido se conserva para recuperación, sin publicar datos.',e&&e.name);}
 }
@@ -741,6 +742,8 @@ async function k2CurrentBytes(){
 }
 async function k2Space(verified){
   const need = Math.ceil(verified.bytes * 1.1) + 262144;
+  const nativeDisk = globalThis.dictaVozAndroidStore;
+  if (nativeDisk) return k2SpaceCheck({quota: await nativeDisk.freeBytes(), usage: 0, freed: await k2CurrentBytes(), need});
   const e = globalThis.navigator && navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
   return k2SpaceCheck({quota: e && e.quota, usage: e && e.usage, freed: await k2CurrentBytes(), need});
 }
@@ -813,11 +816,12 @@ async function k2rWipe(){
   const db = await anDb();
   await anTx(db, ['meta', 'chunks'], 'readwrite', t => { t.objectStore('meta').clear(); t.objectStore('chunks').clear(); });
   await purgeLegacyAudioDb();
-  vault.records.clear();
+  await vault.records.clear();
+  const disk = globalThis.dictaVozAndroidStore?.disk || localStorage;
   const names = [];
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('notasvoz.') && k !== K2R_JOURNAL && k !== VAULT_HEADER && !vault.records.owns(k)) names.push(k); }
-  for (const k of names) localStorage.removeItem(k);
-  localStorage.removeItem(VAULT_HEADER);
+  for (let i = 0; i < disk.length; i++) { const k = disk.key(i); if (k && k.startsWith('notasvoz.') && k !== K2R_JOURNAL && k !== VAULT_HEADER && !vault.records.owns(k)) names.push(k); }
+  for (const k of names) await disk.removeItem(k);
+  await (globalThis.dictaVozAndroidStore?.disk || localStorage).removeItem(VAULT_HEADER);
   vault.state = 'off'; vault.header = null; vault.key = null; vault.audioKey = null; vault.cache = new Map(); vault.pending.clear();
   vault.frozen.clear(); vault.damaged = []; vault.leftovers = [];
   if (!(await k2StorageEmpty())) throw new Error('El borrado no quedó completo.');
@@ -894,7 +898,7 @@ async function k2rBoot(){
     const j = k2rParse(raw);
     if (!(await vaultTakeTabLock()) || vault.otherTab) return;
     if (j.phase === 'respaldo') { localStorage.removeItem(K2R_JOURNAL); return; }
-    if (j.phase === 'borrado' && localStorage.getItem(VAULT_HEADER)) localStorage.removeItem(K2R_JOURNAL);   // cabecera escrita = restauración confirmada (igual que K2)
+    if (j.phase === 'borrado' && (globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER)) localStorage.removeItem(K2R_JOURNAL);   // cabecera escrita = restauración confirmada (igual que K2)
   } catch (e) { console.warn('K2: el diario de reemplazo se conserva para recuperación.', e && e.name); }
 }
 void k2rBoot();
@@ -972,6 +976,11 @@ async function copiaMake(filePassword, opts){
     if (vault.pending.size) throw Object.assign(new Error('Hay cambios que todavía no se pudieron guardar cifrados. No se creó la copia.'), {plain: true});
     header = vault.header; key = vault.key;
   } else {
+    if (vault.nativeStorage) {
+      await vault.flush();
+      if (Object.keys(VAULT_KEYS).some(k => !vault.saved(k)))
+        throw Object.assign(new Error('Hay cambios todavía sin confirmar. No se creó la copia.'), {plain: true});
+    }
     copiaSay('Preparando la contraseña de la copia…');
     const c = await vaultCreate(filePassword);
     try { key = await vaultImportDataKey(c.dek); } finally { c.dek.fill(0); }
@@ -1158,7 +1167,7 @@ if (localStorage.getItem(K2R_JOURNAL) !== null) {
   try {
     const j = k2rParse(localStorage.getItem(K2R_JOURNAL));
     // «borrando»: el borrado empezó (puede quedar la cabecera, que se borra al final). «borrado»: ya está vacío; con la cabecera escrita, la restauración terminó.
-    if (j.phase === 'borrando' || (j.phase === 'borrado' && !localStorage.getItem(VAULT_HEADER)))
+    if (j.phase === 'borrando' || (j.phase === 'borrado' && !(globalThis.dictaVozAndroidStore?.disk || localStorage).getItem(VAULT_HEADER)))
       copiaSay('Quedó un reemplazo a medias: el borrado ' + (j.phase === 'borrado' ? 'ya se hizo' : 'empezó') + (j.previo ? ' y el respaldo previo se llama «' + j.previo.name + '»' : '') + '. Tocá «Reemplazar» y elegí la copia nueva o ese respaldo para terminar.');
   } catch (e) {}
 }

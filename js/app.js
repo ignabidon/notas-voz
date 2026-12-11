@@ -325,9 +325,18 @@ function renderConv(){
   refreshConvTarget();
 }
 function convOpen(id){ convComposeNew = false; convOpenId = id; if (!convTargetSet && !convEditingId) convTargetId = null; renderConv(); $('convPanel').scrollIntoView({block: 'start', behavior: 'smooth'}); }
-function convCommit(next, okMsg, undo){
-  const w = convStore.save(next);
-  if (!w.ok) { flash('No se guardó: ' + w.error); return false; }
+async function convCommit(next, okMsg, undo){
+  if (convSaving) { flash('Esperá a que termine el guardado actual.'); return false; }
+  convSaving = true;
+  try {
+    const before = convStore.data, raw = vaultStore.getItem(CONV_KEY);
+    const w = convStore.save(next);
+    if (!w.ok) { flash('No se guardó: ' + w.error); return false; }
+    if (vault.nativeStorage || vault.state === 'open') {
+      await vault.flush();
+      if (!vault.saved(CONV_KEY)) { convStore.revert(before, raw); renderConv(); flash('No se pudo confirmar el cambio.'); return false; }
+    }
+  } finally { convSaving = false; }
   renderConv(); if (okMsg) flash(okMsg);
   if (undo) convOfferUndo(undo, okMsg);
   return true;
@@ -336,11 +345,11 @@ function convOfferUndo(undo, text){
   convUndoData = undo; $('convUndoText').textContent = text; $('convUndoRow').hidden = false;
   clearTimeout(convUndoTimer); convUndoTimer = setTimeout(() => { $('convUndoRow').hidden = true; convUndoData = null; }, 15000);
 }
-$('convUndo').onclick = () => {
+$('convUndo').onclick = async () => {
   if (!convUndoData || !convStore.data) return;
   let next; try { next = convUndoMove(convStore.data, convUndoData); } catch (e) { return flash(e.message); }
   const back = convUndoData.moves[0].from;
-  if (convCommit(next, 'Listo: volvió a su cuaderno.')) { convUndoData = null; $('convUndoRow').hidden = true; convOpenId = back; renderConv(); }
+  if (await convCommit(next, 'Listo: volvió a su cuaderno.')) { convUndoData = null; $('convUndoRow').hidden = true; convOpenId = back; renderConv(); }
 };
 async function convCopy(text){
   if (!text.trim()) return flash('No hay texto para copiar.');
@@ -411,7 +420,7 @@ async function convRetranscribe(id){
   flash('Transcribiendo el audio de la nota. Cuando termine, revisá el texto y tocá Guardar.');
   return transcribeBlob(leer, e.durationMs == null ? null : e.durationMs, 'el audio de la nota');
 }
-function convDelete(id){
+async function convDelete(id){
   const e = convEntry(id), audioId = e && e.audioId;
   if (!convStore.data || !e) return;
   if (convEditingId === id && convAudioWork()) return flash('Esperá a que termine la grabación o el guardado de esta nota.');
@@ -421,10 +430,11 @@ function convDelete(id){
   const own = !!audioId && !shared;
   if (!confirm(own ? '¿Borrar esta nota y su audio? No se puede deshacer.' : '¿Borrar esta nota? No se puede deshacer.')) return;
   let next; try { next = convDeleteEntry(convStore.data, id); } catch (e) { return flash(e.message); }
-  if (convEditingId === id) convClearComposer();
-  if (lastAnonSaved && lastAnonSaved.id === id) lastAnonSaved = null;
   // Primero se borra la nota; recién después su audio (si se corta en el medio, queda un audio sin nota, nunca una nota rota).
-  if (!convCommit(next, shared ? 'Nota borrada. Su audio lo usa otra nota y se conserva.' : 'Nota borrada.') || !own) return;
+  if (!await convCommit(next, shared ? 'Nota borrada. Su audio lo usa otra nota y se conserva.' : 'Nota borrada.')) return;
+  if (convEditingId === id) { convClearComposer(); renderConv(); }
+  if (lastAnonSaved && lastAnonSaved.id === id) lastAnonSaved = null;
+  if (!own) return;
   vault.flush().then(() => { if (vault.saved(CONV_KEY) && !convAudioInUse(convStore.data, audioId) && convAudioId !== audioId) anDeleteAudio(audioId); });
 }
 function convAskMove(mode, entryId){
@@ -439,13 +449,13 @@ function convAskMove(mode, entryId){
   $('convMoveDialog').showModal();
 }
 $('convMoveCancel').onclick = () => $('convMoveDialog').close();
-$('convMoveForm').addEventListener('submit', ev => {
+$('convMoveForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const m = convMoveMode, to = $('convMoveSelect').value; $('convMoveDialog').close();
   if (!m || !convStore.data || !to) return;
   let r; try { r = m.mode === 'all' ? convMoveAll(convStore.data, m.from, to) : convMoveEntry(convStore.data, m.entryId, to); } catch (e) { return flash(e.message); }
   if (!r.undo) return;
-  convCommit(r.data, (m.mode === 'all' ? 'Se pasó todo a «' : 'Se movió a «') + convTitleOf(to) + '».', r.undo);
+  await convCommit(r.data, (m.mode === 'all' ? 'Se pasó todo a «' : 'Se movió a «') + convTitleOf(to) + '».', r.undo);
 });
 $('convMoveAllBtn').onclick = () => convAskMove('all');
 $('convBack').onclick = () => { convComposeNew = false; convOpenId = null; if (!convTargetSet && !convEditingId) convTargetId = null; renderConv(); };
@@ -468,11 +478,11 @@ $('convToolsToggle').onclick = () => {
   const tools = $('noteTools'); tools.open = !tools.open;
   if (tools.open) { tools.scrollIntoView({block:'start',behavior:'smooth'}); tools.querySelector('summary').focus(); }
 };
-$('convRename').onclick = () => {
+$('convRename').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
   const t = prompt('Nuevo nombre del cuaderno', convTitleOf(convOpenId)); if (t === null) return;
   let next; try { next = convRename(convStore.data, convOpenId, t); } catch (e) { return flash(e.message); }
-  convCommit(next, 'Cuaderno renombrado.');
+  await convCommit(next, 'Cuaderno renombrado.');
 };
 $('convCopyAll').onclick = () => { if (convStore.data && convOpenId) convCopy(convCopyText(convStore.data, convOpenId)); };
 $('convTxt').onclick = () => {
@@ -483,10 +493,10 @@ $('convTxt').onclick = () => {
   try { download(new File([body], name, {type: 'text/plain;charset=utf-8'})); flash('Descarga solicitada. El archivo sale sin cifrar.'); }
   catch (e) { flash('No se pudo iniciar la descarga.'); }
 };
-$('convDeleteEmpty').onclick = () => {
+$('convDeleteEmpty').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
   let next; try { next = convDeleteConversation(convStore.data, convOpenId); } catch (e) { return flash(e.message); }
-  convOpenId = null; convCommit(next, 'Cuaderno vacío borrado.');
+  if (await convCommit(next, 'Cuaderno vacío borrado.')) { convOpenId = null; renderConv(); }
 };
 /* Limpia el editor después de guardar: no deja copia para deshacer (ya está guardado) ni borra los avisos de lo aprendido. */
 function convClearComposer(){
@@ -594,12 +604,12 @@ async function convSave(){
     const w = convStore.save(next);
     if (!w.ok) return flash('No se guardó: ' + w.error + ' El texto sigue en el editor.');
     // Recién se da por guardado cuando llegó cifrado al almacenamiento (2.5, paso 4). Mientras, el editor no cambia.
-    if (vault.state === 'open') {
+    if (vault.state === 'open' || vault.nativeStorage) {
       let ok = false;
       await vault.flush(); ok = vault.saved(CONV_KEY);
       if (!ok) {
         convStore.revert(before, prevRaw); renderConv();
-        return flash('No se guardó: no hay espacio para guardar cifrado. El texto' + (convAudioId ? ' y su audio siguen' : ' sigue') + ' en el editor; liberá espacio y tocá Guardar de nuevo.');
+        return flash((vault.state === 'open' ? 'No se guardó: no hay espacio para guardar cifrado.' : 'No se pudo confirmar el guardado.') + ' El texto' + (convAudioId ? ' y su audio siguen' : ' sigue') + ' en el editor; liberá espacio y tocá Guardar de nuevo.');
       }
     }
     if ($('learnAuto').checked) learnFromEdits();
@@ -972,7 +982,7 @@ function anonOk(src){
   }
   return true;
 }
-$('undo').onclick = () => {
+$('undo').onclick = async () => {
   if (!anonBackup) return;
   const prev = anonBackup;
   $('title').value = prev.title;
@@ -987,9 +997,8 @@ $('undo').onclick = () => {
   if (lastAnonSaved && convEditingId === lastAnonSaved.id && convStore.data && !vault.readOnly) {
     try {
       const next = convEditText(convStore.data, convEditingId, prev.text, Date.now());
-      if (convStore.save(next).ok) {
-        if (vault.state === 'open') void vault.flush();
-        lastAnonSaved = null; revertedSaved = true; renderConv();
+      if (await convCommit(next)) {
+        lastAnonSaved = null; revertedSaved = true;
       }
     } catch (e) {}
   }

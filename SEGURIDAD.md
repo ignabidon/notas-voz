@@ -6,6 +6,14 @@
 > - **Alcance:** exclusivamente la propia aplicación de Ignacio (`index.html`, `css/app.css`, `js/*.js` en `main`, GitHub Pages y configuración del repositorio).
 > - **Regla de datos:** todas las pruebas usan información 100 % inventada. Nunca datos reales de pacientes en pruebas, capturas ni diagnósticos.
 
+
+### Android · alcance de la propuesta Fase 2B (9/12/2026)
+
+- El depósito amplio vive en `noBackupFilesDir`: SQLite para registros y fichas, archivos privados para fragmentos. Las claves chicas de preferencias (`notasvoz.gamma.cfg.v1`, `notasvoz.gamma.generador.v1`) y diarios K2 (`notasvoz.k2.lote.v3`, `notasvoz.k2.reemplazo.v1`), sin texto clínico, permanecen en `localStorage`. No se habilitan permisos ni orígenes adicionales. La app no escribe claves de descifrado en SQLite. Conserva encabezado, AES-GCM, AAD y formato de copias. Los datos de quien no activa la bóveda siguen **sin cifrar**.
+- La compilación Android deshabilita los logs de Capacitor también en debug: su log detallado puede incluir parámetros del puente. No se registran texto, audio ni contraseñas. Se exige el puente moderno, con origen local permitido y frame principal; se rechaza el puente legado.
+- Se mantiene la fuente anterior hasta releer las copias de registros y verificar por SHA-256 los fragmentos. No es borrado forense: el almacenamiento flash y una copia anterior pueden retener datos. La app no reemplaza una copia de seguridad cifrada.
+- **No instalar sobre una versión con otra firma ni desinstalar para solucionar un error de firma** sin antes exportar y verificar una copia cifrada. La prueba automática usa una misma firma de prueba desechable para ambos APK; eso no garantiza que coincida con la firma del APK que ya está en un teléfono. No usar datos de pacientes antes de la validación física.
+
 ---
 
 ## 1. Reglas obligatorias para cualquier IA que edite el código

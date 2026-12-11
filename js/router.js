@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded',function(){
+function initDictaVozRouter(){
   /* Las cuatro pantallas comparten un solo DOM para mantener la grabación activa al cambiar de vista. */
   const validDeltaViews = ['grabacion','transcripcion','anonimizar','ajustes'];
   function chooseDeltaView(view, scrollToTop=true) {
@@ -52,4 +52,6 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   const btn=document.getElementById('studioAnonSettings'),panel=document.getElementById('studioAnonConfig');
   if(btn&&panel){btn.addEventListener('click',function(){panel.open=!panel.open;btn.setAttribute('aria-expanded',String(panel.open));});}
-});
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDictaVozRouter, {once: true});
+else initDictaVozRouter();

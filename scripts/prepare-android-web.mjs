@@ -44,6 +44,17 @@ for (const item of ALLOWED_RUNTIME) {
   cpSync(join(ROOT, item), join(WWW, item), { recursive: true });
 }
 
+// Start the native store before loading any module that reads or writes notes.
+const androidIndex = join(WWW, 'index.html');
+let entry = readFileSync(androidIndex, 'utf8');
+const anchor = '<script src="js/router.js"></script>';
+if (!entry.includes(anchor)) throw new Error('No se encontró el inicio de los módulos Android');
+entry = entry.replace(/<script src="(js\/(?!theme\.js)[^"]+)"><\/script>/g,
+  '<script type="application/json" data-android-src="$1"></script>');
+entry = entry.replace('</body>',
+  '<p id="androidStoreStartup" role="status">Abriendo el almacenamiento privado…</p>\n<script src="js/android-storage.js"></script>\n</body>');
+writeFileSync(androidIndex, entry);
+
 const bundled = [];
 if (WITH_BASE) {
   bundled.push(verifyAndCopyWhisperBase());

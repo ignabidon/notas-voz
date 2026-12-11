@@ -326,7 +326,7 @@ const snap = () => JSON.stringify({title: $('title').value, text: $('text').valu
 /* Con bóveda, confirmar el volcado cifrado; sin bóveda, escribir sincrónicamente.
    La escritura sincrónica es necesaria en pagehide: una promesa en cola podría no ejecutarse al cerrar. */
 async function draftWriteConfirmed(value, store, protection){
-  store.setItem(DRAFT, value);
+  await store.setItem(DRAFT, value);
   if (protection.state === 'open') {
     await protection.flush();
     if (!protection.saved(DRAFT)) return false;
@@ -341,8 +341,10 @@ function draftWriteFailed(){
   return false;
 }
 function saveDraft(){
+  // En Android se vuelve a intentar con el estado nuevo cuando termine la transición.
+  if (vault.transitioning) return Promise.resolve(false);
   const value = snap(), version = ++draftWriteVersion;
-  if (vault.state === 'off') {
+  if (vault.state === 'off' && !vault.nativeStorage) {
     if (vault.otherTab) return Promise.resolve(false);   // otra pestaña escribe (el aviso ya está a la vista)
     // localStorage es sincrónico: no esperar a una microtarea para guardar la última edición.
     try {
@@ -355,7 +357,7 @@ function saveDraft(){
   const write = draftWriteQueue.then(async () => {
     // Si llegó otra versión mientras esperábamos en la cola, nunca pisar la más reciente.
     if (version !== draftWriteVersion) return false;
-    if (vault.readOnly || vault.state !== 'open') return false;
+    if (vault.readOnly || vault.otherTab || (vault.state !== 'open' && !(vault.nativeStorage && vault.state === 'off'))) return false;
     try {
       if (value === lastDraft && vault.saved(DRAFT) && vaultStore.getItem(DRAFT) === value) return true;
       const confirmed = await draftWriteConfirmed(value, vaultStore, vault);
@@ -448,12 +450,21 @@ function refreshLocalTextInfo() {
   $('localTextInfo').textContent = total + ' nota(s) guardada(s) · ' + (draft ? 'borrador almacenado' : 'sin borrador almacenado') + ' · ' + (undo ? 'copia para deshacer almacenada' : 'sin copia para deshacer');
 }
 $('localPrivacy').addEventListener('toggle', () => { if ($('localPrivacy').open) refreshLocalTextInfo(); });
-$('clearLocalTexts').onclick = () => {
+$('clearLocalTexts').onclick = async () => {
   if (recording || busy || outstanding > 0 || feeding) { flash('Primero detené y terminá de transcribir antes de borrar los textos locales.'); return; }
   if (convSaving || anBusyN > 0) { flash('Esperá a que termine el guardado actual antes de borrar los textos locales.'); return; }
   if (vault.readOnly) { flash('No se borraron los textos: DictaVoz está abierta en otra pestaña.'); return; }
   if (!confirm('¿Eliminar los cuadernos, notas y borradores de este navegador, incluido el texto visible y la opción de deshacer? No se puede revertir. Las descargas y los audios no se borrarán.')) return;
-  if (!removeLocalTextKeys(vaultStore, TEXT_STORAGE_KEYS)) { flash('No se pudieron eliminar todos los textos locales. Revisá la configuración del navegador.'); return; }
+  if (vault.nativeStorage && vault.state === 'off') {
+    try { await vaultDisk.atomic(TEXT_STORAGE_KEYS.map(k => [k, null])); }
+    catch (e) { flash('No se pudo confirmar el borrado. Los textos no se modificaron.'); return; }
+  } else {
+    if (!removeLocalTextKeys(vaultStore, TEXT_STORAGE_KEYS)) { flash('No se pudieron eliminar todos los textos locales. Revisá la configuración del navegador.'); return; }
+    if (vault.nativeStorage) {
+      await vault.flush();
+      if (TEXT_STORAGE_KEYS.some(k => !vault.saved(k))) { flash('No se pudo confirmar el borrado de todos los textos. No cierres DictaVoz.'); return; }
+    }
+  }
   notes = []; cur = null; tags = []; baseline = ''; clearBackup = null; lastAnonSaved = null;
   convStore.data = convEmpty(); convOpenId = null; convComposeNew = false; convEditingId = null;
   convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++; convResetPending();

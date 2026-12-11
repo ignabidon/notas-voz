@@ -29,6 +29,8 @@ jobs:
         run: node --test tests/dictavoz-audio-integridad.test.mjs
       - name: DictaVoz · Capa única de registros cifrados (Node)
         run: node --test tests/dictavoz-registros.test.mjs
+      - name: DictaVoz · Contrato del almacenamiento privado Android (Node)
+        run: node --test tests/dictavoz-android-storage.test.mjs
       - name: DictaVoz UI · General (Chrome, estados simulados)
         run: node tests/dictavoz-ui-general.mjs
         timeout-minutes: 3

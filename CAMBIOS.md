@@ -1,3 +1,14 @@
+## 11/12/2026 · Android Fase 2B: almacenamiento privado nativo (Codex #94 + revisión cruzada y correcciones Antigravity; rama `feat/android-almacenamiento-2b`, PR #94)
+
+- **Implementación base (Codex):** los datos de la bóveda y las notas en claro usan SQLite privado en `noBackupFilesDir`; los fragmentos de audio se guardan en archivos privados con `AtomicFile` + `fsync` y SQLite confirma su enlace con cada ficha. Se mantienen AES-GCM, AAD, PBKDF2 (600.000), la contraseña y los formatos de copia publicados (K1/K2). La web conserva `localStorage` e `IndexedDB`.
+- **Migración segura al actualizar APK:** se comprueban los fragmentos anteriores por SHA-256 y se releen todos los registros antes de retirar el almacenamiento anterior. Si falla la verificación, se bloquea el arranque sin borrar datos ni abrir una instalación vacía.
+- **Correcciones de revisión cruzada (Antigravity):**
+  - Se corrige `ReferenceError: native is not defined` en `e3RequestPersist()` (`js/audio.js`), que impedía mostrar correctamente la persistencia en navegadores web.
+  - Se agrega `await` en los llamadores de `convCommit` (`js/app.js`) para no cerrar cuadernos ni avanzar antes de confirmar el guardado en SQLite.
+  - Se elimina el listener duplicado de `visibilitychange` en Android (`js/init.js`) y se documenta en `SEGURIDAD.md` que los ajustes (`cfg`, `generador`) y diarios K2 permanecen en `localStorage`.
+  - Se agregan pruebas unitarias de migración `prepare()` en `tests/dictavoz-android-storage.test.mjs` (migración completa, interrupción antes/después del marcador y rechazo por versiones divergentes).
+- **Tres niveles:** (a) código y pruebas en PR #94; (b) 6 suites Node + 23 suites Chrome + compilación APK + prueba instrumentada en emulador Android 15 (actualización desde APK previo, migración y copia/restauración); (c) **pendiente en Motorola G56 5G** (Ignacio confirmó arranque y uso básico del APK anterior; Fase 2B, modo avión tras reiniciar, pantalla apagada y tiempos finales siguen pendientes).
+
 ## 11/12/2026 · Menor espera al terminar un dictado con pausa, solo con Whisper libre (Codex #95 + ajuste Antigravity; rama `antigravity/dictado-pausa-whisper-libre`, PR #97, base `aae3e6c`)
 
 - **Codex (#95):** en captura en vivo, una pausa de dos segundos después de un tramo de al menos ocho permite adelantar ese tramo a Whisper. El diagnóstico local registra la duración de la preparación del modelo. En una simulación de 15 s a 48 kHz, la misma entrada llegó al motor unos cuatro segundos antes.
