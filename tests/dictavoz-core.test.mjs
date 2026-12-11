@@ -2608,3 +2608,40 @@ test('Correcciones prueba Motorola (paso 5): teléfonos con comas/palabras, avis
   assert.match(html, /id="anonCopy"/);
   assert.match(html, /lastAnonSaved = \{id: editing\.id/);
 });
+
+/* ---- Fase 3C · AO (Original recuperable cifrado: D1, D3, D9, U8, Q2) ---- */
+test('AO (Fase 3C): original recuperable en modelo de cuadernos, restauración, exportación y retiro al desactivar bóveda', () => {
+  const ao = new Function(convSrc + ';return {convEmpty, convAddEntry, convEditText, convSetOriginal, convRestoreOriginal, convStripOriginals, convOriginalsCount, convCopyText, convExportStats, convValid, convCheckWrite};')();
+  const T1 = Date.UTC(2026, 11, 11, 15, 0), T2 = T1 + 60000;
+  let d = ao.convEmpty();
+  const r1 = ao.convAddEntry(d, {kind: 'texto', savedAt: T1, tzOffsetMin: 180, text: '[Persona 1] (X-901) vino hoy.', originalText: 'Persona Inventada Uno (X-901) vino hoy.'}, {title: 'Cuaderno X-901'});
+  d = r1.data;
+  const r2 = ao.convAddEntry(d, {conversationId: r1.conversation.id, kind: 'texto', savedAt: T2, tzOffsetMin: 180, text: 'Nota sin anonimizar de prueba.'});
+  d = r2.data;
+  assert.equal(ao.convOriginalsCount(d), 1);
+  // Exportación: por defecto sale anonimizada; con mode='original' sale el original; stats cuenta sin anonimizar (D9)
+  assert.match(ao.convCopyText(d, r1.conversation.id), /\[Persona 1\]/);
+  assert.doesNotMatch(ao.convCopyText(d, r1.conversation.id), /Persona Inventada Uno/);
+  assert.match(ao.convCopyText(d, r1.conversation.id, {mode: 'original'}), /Persona Inventada Uno/);
+  assert.deepEqual(ao.convExportStats(d, r1.conversation.id), {total: 2, withOriginal: 1, unanonymized: 1});
+  // convValid conserva originalText sin alterar sellos
+  const re = ao.convValid(JSON.parse(JSON.stringify(d)));
+  assert.equal(re.ok, true);
+  assert.equal(re.data.entries[0].originalText, 'Persona Inventada Uno (X-901) vino hoy.');
+  // Restaurar original preserva savedAt y limpia originalText
+  const restored = ao.convRestoreOriginal(d, r1.entry.id, T2 + 5000);
+  assert.equal(ao.convCheckWrite(d, restored), '');
+  assert.equal(restored.entries[0].text, 'Persona Inventada Uno (X-901) vino hoy.');
+  assert.equal(restored.entries[0].originalText, null);
+  assert.equal(ao.convOriginalsCount(restored), 0);
+  // convStripOriginals (D1/D3) retira todos los originales conservando las versiones anonimizadas
+  const stripped = ao.convStripOriginals(d);
+  assert.equal(ao.convOriginalsCount(stripped), 0);
+  assert.equal(stripped.entries[0].text, '[Persona 1] (X-901) vino hoy.');
+  // Invariantes UI: D1 (solo con bóveda abierta), U8/Q2 (menú Ver original + diálogo), D9 (aviso con cantidad), D3 (aviso al quitar protección)
+  assert.match(html, /const keepOrig = !!anonBackup && vault\.state === 'open';/);
+  assert.match(html, /item\('Ver original', \(\) => convShowOriginal\(e\.id\)\)/);
+  assert.match(html, /id="convOrigDialog"/);
+  assert.match(html, /id="convExportDialog"/);
+  assert.match(html, /convStripOriginals\(convStore\.data\)/);
+});

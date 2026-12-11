@@ -109,5 +109,5 @@ Una fila con ID nuevo, fecha, la decisión de Ignacio lo más fiel posible y la 
 | ID | Pregunta | Dónde aplica |
 |---|---|---|
 | Q1 | ¿Mantener el formato 2 de copia tal como funciona hoy en la web o diseñar un formato limpio para **DictaVoz Móvil** (compatible en lectura con `.dictanota`)? | [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md) |
-| Q2 | Reglas detalladas de **AO** (original recuperable): qué se muestra al exportar (anonimizada / original) y cuándo avisar | [DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md](DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md) §2.3; D9 |
+| Q2 | **Definida (11/12/2026, Fase 3C `AO`):** «Ver original» se abre desde el menú «⋯» de la burbuja en un cuadro temporal de solo lectura con botón «Restaurar original»; al exportar o copiar un cuaderno con originales se elige entre versión anonimizada u original y, si faltan notas por anonimizar, se avisa cuántas son antes de continuar (`D9`). | [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md); D1, D3, D9, U8 |
 | Q3 | Pendiente menor: deshacer una edición guardada. *(La estrategia de modelos Whisper quedó definida el 8/12 en **M4**, Opción A híbrida: Base en APK + Tiny/Small descargables permanentes offline)* | [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md) |

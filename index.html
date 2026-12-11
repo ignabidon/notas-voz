@@ -572,6 +572,25 @@
     <div class="dialog-actions"><button id="convMoveCancel" type="button">Cancelar</button><button class="p" type="submit">Mover</button></div>
   </form>
 </dialog>
+<dialog id="convOrigDialog" aria-labelledby="convOrigTitle">
+  <h2 id="convOrigTitle">Texto original (cifrado)</h2>
+  <p class="hint">Vista temporal de solo lectura. Cerrá este cuadro para volver a la versión anonimizada.</p>
+  <pre id="convOrigText" class="conv-orig-text"></pre>
+  <div class="dialog-actions">
+    <button id="convOrigClose" type="button">Cerrar</button>
+    <button id="convOrigCopy" type="button">Copiar original</button>
+    <button id="convOrigRestore" type="button" class="p">Restaurar original</button>
+  </div>
+</dialog>
+<dialog id="convExportDialog" aria-labelledby="convExportTitle">
+  <h2 id="convExportTitle">¿Qué versión querés exportar?</h2>
+  <p class="hint" id="convExportHint"></p>
+  <div class="dialog-actions">
+    <button id="convExportCancel" type="button">Cancelar</button>
+    <button id="convExportOrig" type="button">Versión original</button>
+    <button id="convExportAnon" type="button" class="p">Versión anonimizada</button>
+  </div>
+</dialog>
 <div id="vaultLock" class="vault-lock" role="dialog" aria-modal="true" aria-labelledby="vaultLockTitle" hidden>
   <div class="vault-lock-card">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>

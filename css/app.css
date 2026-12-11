@@ -996,3 +996,6 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 .mt-12{margin-top:12px}
 .mt-14{margin-top:14px}
 .mt-16{margin-top:16px}
+
+/* AO (Fase 3C): cuadro temporal de solo lectura para texto original cifrado. */
+.conv-orig-text{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink);white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto;font:inherit}
