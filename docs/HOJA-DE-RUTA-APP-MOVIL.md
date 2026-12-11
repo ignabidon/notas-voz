@@ -52,9 +52,9 @@ En lugar de reescribir la aplicación desde cero en otro lenguaje (Kotlin/Flutte
 - **Fase 2B (PR 3 · almacenamiento propio amplio + copias, propuesta en rama separada):** almacenamiento nativo (SQLite + archivos privados de audio, preservando el cifrado AES-GCM y las garantías de `DISENO-CIFRADO.md`) detrás de la capa única `vault.records`, y verificar exportación/restauración de copias cifradas y actualización del APK sin pérdida de datos. Como no hay datos clínicos reales que migrar desde pruebas web (`W4` y `M2`), la app nace limpia bajo **DictaVoz**, conservando compatibilidad de lectura con copias `.dictanota`.
 
 ### Fase 3 · Biometría nativa, copias y funciones clínicas pendientes
-- Integrar **Android Keystore + `BiometricPrompt`** para desbloqueo diario con huella (manteniendo contraseña y código de recuperación).
-- Integrar exportación/verificación/restauración de copias cifradas usando el gestor de archivos nativo de Android.
-- Implementar **AO** (anonimización con original recuperable cifrado, `D1`/`D3`/`U8`/`Q2`) ya sobre el almacenamiento amplio de la app, sin el límite de 5 MB del navegador.
+- **Fase 3A (hecha en código y CI, `feat/android-biometria-3a`):** **Android Keystore + `BiometricPrompt`** (`BiometricVault.java`) para desbloqueo diario con huella (`AUTH_BIOMETRIC_STRONG`, invalidación al sumar huellas nuevas, cuarta envoltura opcional `android` en la cabecera; contraseña y código de recuperación intactos). Pendiente de prueba física en Motorola.
+- **Fase 3B (pendiente):** integrar exportación/verificación/restauración de copias cifradas y exportaciones usando el selector nativo de archivos de Android (`ACTION_CREATE_DOCUMENT`).
+- **Fase 3C (pendiente):** implementar **AO** (anonimización con original recuperable cifrado, `D1`/`D3`/`U8`/`Q2`) ya sobre el almacenamiento amplio de la app, sin el límite de 5 MB del navegador.
 
 ### Fase 4 · Validación física en el Motorola G56 5G y pase a uso personal
 - Generar APK firmado e instalarlo en el Motorola G56 5G.

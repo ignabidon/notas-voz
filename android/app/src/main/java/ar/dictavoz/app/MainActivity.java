@@ -174,6 +174,7 @@ public class MainActivity extends BridgeActivity {
         }
         registerSafeRendererRecovery(debug);
         registerPlugin(PrivateStore.class);
+        registerPlugin(BiometricVault.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {

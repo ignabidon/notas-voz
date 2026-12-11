@@ -228,3 +228,51 @@ test('e3RequestPersist: define native localmente para no romper la persistencia 
   assert.ok(fn, 'falta e3RequestPersist');
   assert.match(fn[0], /const native = globalThis\.dictaVozAndroidStore;/);
 });
+
+/* ---- Pruebas de biometría nativa Android (Fase 3A) ---- */
+test('Android biometría: cuarta envoltura android en cabecera, desbloqueo, rechazo de alias inválido y retiro', async () => {
+  const p = fakePlugin(), l = local(), store = A.disk(p, new Map(), l);
+  const pass = 'frase de prueba inventada 3a';
+  const v = createVault(store);
+  await v.store.setItem(NOTE, SAMPLE);
+  const {dek} = await v.enable(pass);
+  const hwKey = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const aad = new TextEncoder().encode('dictanota|v1|' + v.header.id + '|clave-android');
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv, additionalData: aad}, hwKey, dek));
+  dek.fill(0);
+  const b64 = bytes => Buffer.from(bytes).toString('base64');
+  const alias = 'dictavoz.bio.0123456789abcdef01234567';
+  await assert.rejects(v.addAndroidBio({alias: '../malo', box: {iv: b64(iv), ct: b64(ct)}}), /inválida/);
+  await v.addAndroidBio({alias, box: {iv: b64(iv), ct: b64(ct)}});
+  const saved = await A.snapshot(p);
+  const reopened = createVault(A.disk(p, saved, l));
+  assert.equal(reopened.state, 'locked');
+  assert.equal(reopened.header.android.alias, alias);
+  await reopened.unlockAndroidBio(async (entry, expectedAad) => {
+    assert.equal(entry.alias, alias);
+    assert.equal(new TextDecoder().decode(expectedAad), 'dictanota|v1|' + reopened.header.id + '|clave-android');
+    const pt = await crypto.subtle.decrypt(
+      {name: 'AES-GCM', iv: Buffer.from(entry.box.iv, 'base64'), additionalData: expectedAad},
+      hwKey, Buffer.from(entry.box.ct, 'base64'));
+    return new Uint8Array(pt);
+  });
+  assert.equal(reopened.state, 'open');
+  assert.equal(reopened.store.getItem(NOTE), SAMPLE);
+  await reopened.removeBio();
+  assert.equal(reopened.header.android, null);
+  assert.equal(reopened.header.bio, null);
+});
+
+test('Android biometría: BiometricVault.java exige Keystore fuerte, invalidación, origen https://localhost y borra DEK de memoria', () => {
+  const java = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/BiometricVault.java', import.meta.url), 'utf8');
+  assert.match(java, /setUserAuthenticationRequired\(true\)/);
+  assert.match(java, /setInvalidatedByBiometricEnrollment\(true\)/);
+  assert.match(java, /AUTH_BIOMETRIC_STRONG/);
+  assert.match(java, /BIOMETRIC_STRONG/);
+  assert.match(java, /https:\/\/localhost/);
+  assert.match(java, /Arrays\.fill\(.*\(byte\) 0\)/);
+  assert.match(java, /KeyPermanentlyInvalidatedException/);
+  const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(mainAct, /registerPlugin\(BiometricVault\.class\)/);
+});
