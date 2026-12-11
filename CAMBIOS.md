@@ -1,3 +1,10 @@
+## 11/12/2026 · Fix pantalla de bloqueo `#vaultLock` sin respuesta al reabrir en Android (Antigravity; rama `fix/android-vaultlock-inert`, base `a2ca911`)
+
+- **Reporte en Motorola G56 5G (APK `a2ca911`):** tras activar contraseña y huella, cerrar y reabrir la app, `#vaultLock` se mostraba correctamente pero ignoraba toques y teclado.
+- **Causa raíz:** `js/android-storage.js` marcaba `el.inert = true` en todos los hijos de `<body>` (incluido `#vaultLock`) al arrancar, y al terminar solo llamaba a `vaultSetInert(false)` si `#vaultLock` estaba oculto; `vaultShowLock()` tampoco limpiaba `box.inert`.
+- **Corrección:** `js/android-storage.js` y `vaultShowLock()` (`js/vault.js`) fijan explícitamente `inert = false` en `#vaultLock`, manteniendo el resto del documento `inert = true` mientras esté bloqueada. Nueva prueba de regresión en `tests/dictavoz-android-storage.test.mjs` (**234/234 pruebas Node**).
+- **Tres niveles:** (a) fix y prueba en rama `fix/android-vaultlock-inert`; (b) 234/234 pruebas Node + 23 suites Chrome + APK + emulador en GitHub Actions; (c) **pendiente de re-probar desbloqueo en el Motorola G56 5G**.
+
 ## 11/12/2026 · Android: descarga en 1 toque de modelos Tiny/Small offline (M4), guía Fase 4 y protocolo multi-IA (Antigravity; rama `feat/modelos-offline-y-docs`, base `bd43103`)
 
 - **Modelos opcionales offline (`ModelManager.java`, `MainActivity.java`, `index.html`, `js/app.js`):** agrega el plugin `DictaVozModels` para descargar **Whisper Tiny** (~45 MB) y **Whisper Small** (~253 MB) en 1 toque desde *Ajustes › Transcripción*, con verificación SHA-256 de cada archivo (revisiones fijadas de Hugging Face), almacenamiento permanente en `noBackupFilesDir/dictavoz-models/` (sobrevive reinicios y actualizaciones del APK), servidor local en `shouldInterceptRequest` (`https://localhost/models/...`) y bloqueo de descargas silenciosas durante la transcripción en Android (`M4`).

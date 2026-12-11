@@ -251,8 +251,10 @@
     }
     const startup = document.getElementById('androidStoreStartup');
     startup.hidden = true;
-    // A vault locked by its own UI must remain inert.
-    if (document.getElementById('vaultLock').hidden) vaultSetInert(false);
+    // A vault locked by its own UI must remain interactive (#vaultLock.inert = false) while the rest stays inert.
+    const lockEl = document.getElementById('vaultLock');
+    if (lockEl) lockEl.inert = false;
+    if (!lockEl || lockEl.hidden) vaultSetInert(false);
     document.documentElement.dataset.androidStorage = 'ready';
   }
   function fail(error) {

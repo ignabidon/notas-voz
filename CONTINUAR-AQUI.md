@@ -65,7 +65,7 @@
 ## Estado de las pruebas (tres niveles, siempre separados)
 
 - **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`), Fase 2B (#94, `f6bb3cd`), Fase 3A (#98, `3d3748a`), Fase 3B (#99, `5657720`), Fase 3C (#100, `bd43103`) y `feat/modelos-offline-y-docs` al unirse este PR.
-- **Pruebas técnicas:** **233/233 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
+- **Pruebas técnicas:** **234/234 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
