@@ -1,3 +1,10 @@
+## 11/12/2026 · Menor espera al terminar un dictado con pausa, solo con Whisper libre (Codex #95 + ajuste Antigravity; rama `antigravity/dictado-pausa-whisper-libre`, PR #97, base `aae3e6c`)
+
+- **Codex (#95):** en captura en vivo, una pausa de dos segundos después de un tramo de al menos ocho permite adelantar ese tramo a Whisper. El diagnóstico local registra la duración de la preparación del modelo. En una simulación de 15 s a 48 kHz, la misma entrada llegó al motor unos cuatro segundos antes.
+- **Ajuste Antigravity:** el adelanto se aplica solo si Whisper está libre (`idle: () => !busy && outstanding === 0 && !dead` en `makeSegmenter`). Con la cola ocupada se mantiene el corte de `main` (20–29 s), para no sumar ventanas de 30 s a una cola atrasada. Archivos importados, `minSec`/`maxSec`, modelo y Worker sin cambios. #95 se cierra sin modificar su rama.
+- **Pruebas:** 5 nuevas en `tests/dictavoz-core.test.mjs` (adelanto con Whisper libre, sin adelanto con Whisper ocupado y sin pérdida de audio, adelanto al liberarse durante la pausa, importados con mínimo 20 s, condición estática en `startWhisper`). **218/218 pruebas Node.**
+- **Tres niveles:** (a) código en PR #97; (b) Node local + CI en GitHub Actions, sin inferencia real; (c) tiempo final pendiente en Motorola. Caso límite: detener pocos segundos después de un adelanto deja dos tramos seguidos.
+
 ## 11/12/2026 · Preparación de audio y medición de espera después de Detener (Codex; rama `perf/preparacion-audio-transcripcion`, base `fe4f21d`)
 
 - `toMono16k` evita renderizar de nuevo PCM a 16 kHz; a otras frecuencias copia los bloques directamente al canal, eliminando un buffer completo (5,31 MiB a 48 kHz / 29 s). Conserva muestras, Worker, modelos, fragmentación y reintentos.

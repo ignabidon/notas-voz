@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 11/12/2026 (`main` en `fe4f21d`, PR #93 unido; PR #94, #95 y #96 abiertos). Foco actual: reducir y medir la espera desde Detener hasta texto completo.
+> **Última actualización:** 11/12/2026 (`main` con #96 unido en `aae3e6c` y #97 —ajuste de #95— al unirse este PR; #94 en borrador con revisión cruzada de Antigravity). Foco actual: reducir y medir la espera desde Detener hasta texto completo.
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -29,7 +29,7 @@
 
 ---
 
-## Qué está en `main` (hasta `fe4f21d`, PR #93)
+## Qué está en `main` (hasta PR #97)
 
 | Bloque funcional | Hitos / PR |
 |---|---|
@@ -38,15 +38,15 @@
 | Copias cifradas verificables (K1, formato 1 y 2) y restauración experimental (K2 vacía y reemplazo), capa única `vault.records` y formulario visible | K1 #51, K2 #61/#65, Capa #64, #73 |
 | Whisper local rioplatense, diccionario de voseo, reintento «Transcribir audio» y acceso a anonimizar por nota | #74, #77, #79, #80, #82 |
 | Primer APK Capacitor con Base offline, correcciones de arranque y defensa ante cierre nativo WebView | #91, #92, #93 |
+| Menor espera al transcribir: preparación de PCM sin remuestreo redundante, medición «Espera desde Detener hasta finalizar» y adelanto de tramos en pausas largas solo con Whisper libre | #96 (`aae3e6c`), #97 (reemplaza #95) |
 | Higiene de repo/CI (`main` protegida `U11`), Fase 1 (C1–C5, A4–A8), Fase 2 (A1–A3), P6 (retiro de audio suelto y `lamejs`), modularización + CSP sin `'unsafe-inline'`, fix paso 5, renombrado `dictavoz-*` (`M3`) y **Whisper/WASM local sin jsDelivr (`U10`)** | #83 (`dc61aef`), #84 (`11e7692`), #85 (`19d954a`), #86 (`a71cdcf`), #87 (`e15fd7f`), #88 (`70f020c`), #89 (`bdfc6bc`), #90 (`339637c`) |
 
 ---
 
 ## Trabajo en curso (11/12/2026)
 
-- **PR [#94](https://github.com/ignabidon/notas-voz/pull/94), borrador:** almacenamiento privado Android, actualización y copias; no unido a `main`.
-- **PR [#95](https://github.com/ignabidon/notas-voz/pull/95):** adelanta fragmentos durante pausas largas del dictado. CI web, APK y arranque de emulador en verde; sin medición física del tiempo final.
-- **PR [#96](https://github.com/ignabidon/notas-voz/pull/96), rama `perf/preparacion-audio-transcripcion`:** elimina preparación redundante de PCM y agrega tiempos en el diagnóstico. No cambia los cortes del segmentador ni las ramas de #94/#95. Evidencia y prueba corta en [el tablero de rendimiento](docs/RENDIMIENTO-TRANSCRIPCION.md).
+- **PR [#94](https://github.com/ignabidon/notas-voz/pull/94), borrador (Codex):** almacenamiento privado Android, actualización y copias; no unido a `main`. Antigravity hace la revisión cruzada de cifrado y almacenamiento antes de unirlo; necesita actualizarse con `main` (#96 y #97 tocan `js/app.js`).
+- **Coordinación entre IA:** una rama y un PR por tarea; no se edita la rama de otra IA (por eso #95 se reemplazó por #97 en lugar de modificarse).
 
 ---
 
@@ -62,11 +62,11 @@
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` en `fe4f21d` (PR #93); las mejoras de rendimiento están en ramas separadas.
-- **Pruebas técnicas:** `main` y #95 tienen CI web y Android en verde. Esta rama pasa **213/213 pruebas Node** y agrega pruebas de PCM y espera a las suites existentes; resultados de Chrome/CI en el PR #96. La medición de preparación usa PCM sintético y no equivale a inferencia real en el teléfono.
+- **Código guardado:** `main` con #96 (`aae3e6c`) y #97 al unirse este PR.
+- **Pruebas técnicas:** **218/218 pruebas Node** (5 suites) y 23 suites de Chrome + APK + emulador en GitHub Actions. Las mediciones de preparación y adelanto usan audio sintético, sin inferencia real de Whisper.
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
-  - **Pendiente de validar en el Motorola:** instalación y prueba del **primer APK experimental** (micrófono, modo avión con Whisper Base incluido, pantalla apagada y tiempos).
+  - **Pendiente de validar en el Motorola:** instalación y prueba del **primer APK experimental** (micrófono, modo avión con Whisper Base incluido, pantalla apagada y tiempos) y la espera real después de Detener con #96/#97 (opcional: copiar la línea «Espera desde Detener hasta finalizar» de Ajustes › Diagnóstico).
 
 Bitácora técnica completa: [CAMBIOS.md](CAMBIOS.md).

@@ -1582,7 +1582,8 @@ function ensureModel(){
   const vendorBase = hasLoc ? new URL('vendor/transformers/', globalThis.location.href).href : 'vendor/transformers/';
   const modelsBase = hasLoc ? new URL('models/', globalThis.location.href).href : 'models/';
   const bundledModels = Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS.slice() : [];
-  const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; return r; });
+  const loadStarted = Date.now();
+  const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; logDiag('Preparación del modelo: ' + ((Date.now() - loadStarted) / 1000).toFixed(1) + ' s'); return r; });
   p.then(() => { if (ready === p) { modelLoading = false; $('bar').style.display = 'none'; } },
          e => { if (ready === p) { ready = null; modelLoading = false; modelErr = e.message || String(e); $('bar').style.display = 'none'; logDiag('No se pudo preparar el modelo' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + modelErr); } });
   return ready = p;
@@ -1915,7 +1916,7 @@ async function startWhisper(){
   const rate = cap.rate; capRate = rate;
   logDiag('Modelo ' + $('model').value.replace('Xenova/', '') + ' · aceleración ' + $('accel').value + ' · micrófono ' + $('mic').value + ' · ' + rate + ' Hz');
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
-  seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {onSkip: skipDiag});
+  seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
   ensureModel().catch(() => {}); // carga el modelo mientras hablás
   timer = setInterval(refreshStatus, 500); refreshStatus();
