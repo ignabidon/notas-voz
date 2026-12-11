@@ -303,6 +303,7 @@ function renderConv(){
     m.append(st);
     if (e.kind === 'heredado') { const h = document.createElement('span'); h.textContent = 'registrada antes'; m.append(h); }
     if (e.textEditedAt !== null) { const h = document.createElement('span'); h.textContent = 'editado ' + convStamp(e.textEditedAt); m.append(h); }
+    if (e.originalText && vault.state === 'open') { const h = document.createElement('span'); h.textContent = 'original cifrado'; m.append(h); }
     // B3: Copiar y Editar quedan a la vista; lo menos frecuente (Mover, Borrar) va en el menú «⋯» de la nota.
     const acts = document.createElement('div'); acts.className = 'conv-actions';
     const menu = document.createElement('div'); menu.className = 'conv-menu'; menu.id = 'convMenu-' + e.id; menu.setAttribute('role', 'menu'); menu.hidden = true;
@@ -311,7 +312,7 @@ function renderConv(){
     more.setAttribute('aria-label', 'Más acciones de esta nota'); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-controls', menu.id);
     const item = (label, fn, cls) => { const b = convButton(label, () => { convCloseMenu(false); fn(); }, cls); b.setAttribute('role', 'menuitem'); return b; };
     // Revisión 22/11: la burbuja muestra solo el texto, la hora y «⋯»; todas las acciones de la nota viven en ese menú.
-    menu.append(item('Copiar', () => convCopy(e.text)), item('Editar', () => convEdit(e.id)), ...(e.text.trim() ? [item('Anonimizar esta nota', () => convAnon(e.id))] : []), item('Mover a otro cuaderno', () => convAskMove('one', e.id)), item('Borrar esta nota', () => convDelete(e.id), 'ghost danger'));
+    menu.append(item('Copiar', () => convCopy(e.text)), item('Editar', () => convEdit(e.id)), ...(e.text.trim() ? [item('Anonimizar esta nota', () => convAnon(e.id))] : []), ...(e.originalText && vault.state === 'open' ? [item('Ver original', () => convShowOriginal(e.id))] : []), item('Mover a otro cuaderno', () => convAskMove('one', e.id)), item('Borrar esta nota', () => convDelete(e.id), 'ghost danger'));
     // U14: una nota con audio y sin texto (la transcripción falló o se cortó) ofrece volver a transcribir en lugar de «Copiar».
     const sinTexto = !!e.audioId && !e.text.trim();
     acts.append(sinTexto ? convButton('Transcribir audio', () => void convRetranscribe(e.id)) : convButton('Copiar', () => convCopy(e.text)), more);
@@ -484,11 +485,81 @@ $('convRename').onclick = async () => {
   let next; try { next = convRename(convStore.data, convOpenId, t); } catch (e) { return flash(e.message); }
   await convCommit(next, 'Cuaderno renombrado.');
 };
-$('convCopyAll').onclick = () => { if (convStore.data && convOpenId) convCopy(convCopyText(convStore.data, convOpenId)); };
+/* AO (Fase 3C · U8 + Q2): ver y restaurar el texto original cifrado desde el menú «⋯» de la nota. */
+let convOrigId = null;
+function convShowOriginal(id){
+  if (vault.state !== 'open') return flash('Los originales solo se pueden consultar con la protección cifrada activa.');
+  const e = convEntry(id);
+  if (!e || !e.originalText) return flash('Esta nota no tiene texto original guardado.');
+  convOrigId = id;
+  $('convOrigText').textContent = e.originalText;
+  $('convOrigDialog').showModal();
+}
+$('convOrigClose').onclick = () => $('convOrigDialog').close();
+$('convOrigDialog').addEventListener('close', () => { convOrigId = null; $('convOrigText').textContent = ''; });
+$('convOrigCopy').onclick = async () => {
+  const e = convOrigId && convEntry(convOrigId);
+  if (!e || !e.originalText) return;
+  if (!confirm('El texto original sale sin anonimizar y sin cifrar al portapapeles. ¿Copiar igual?')) return;
+  try { await navigator.clipboard.writeText(e.originalText); flash('Original copiado (sin cifrar).'); }
+  catch (err) { flash('No se pudo copiar al portapapeles.'); }
+};
+$('convOrigRestore').onclick = async () => {
+  const id = convOrigId, e = id && convEntry(id);
+  if (!e || !e.originalText) return;
+  if (!confirm('¿Restaurar el texto original sobre esta nota? Se reemplazará la versión anonimizada.')) return;
+  let next; try { next = convRestoreOriginal(convStore.data, id, Date.now()); } catch (err) { return flash(err.message); }
+  if (await convCommit(next, 'Original restaurado en la nota.')) $('convOrigDialog').close();
+};
+/* AO (Fase 3C · D9 + Q2): si el cuaderno tiene originales cifrados, pregunta qué versión exportar y avisa cuántas notas faltan anonimizar. */
+function convChooseExportVersion(convId, actionLabel){
+  const stats = convExportStats(convStore.data, convId, ANON_TAG_RE);
+  if (vault.state !== 'open' || stats.withOriginal === 0) return Promise.resolve('default');
+  return new Promise(resolve => {
+    const dlg = $('convExportDialog');
+    $('convExportTitle').textContent = '¿Qué versión querés ' + actionLabel.toLowerCase() + '?';
+    $('convExportHint').textContent = 'Este cuaderno tiene ' + stats.withOriginal + ' nota(s) con original cifrado' +
+      (stats.unanonymized > 0 ? ' y ' + stats.unanonymized + ' nota(s) sin anonimizar de ' + stats.total + ' en total.' : ' de ' + stats.total + ' en total.');
+    const finish = choice => {
+      $('convExportCancel').onclick = null; $('convExportAnon').onclick = null; $('convExportOrig').onclick = null;
+      dlg.oncancel = null;
+      if (dlg.open) dlg.close();
+      resolve(choice);
+    };
+    $('convExportCancel').onclick = () => finish(null);
+    dlg.oncancel = ev => { ev.preventDefault(); finish(null); };
+    $('convExportAnon').onclick = () => {
+      if (stats.unanonymized > 0 && !confirm('Atención: hay ' + stats.unanonymized + ' nota(s) sin anonimizar de ' + stats.total + ' en total. Saldrán tal como están (sin cifrar). ¿' + actionLabel + ' igual?')) return;
+      finish('anon');
+    };
+    $('convExportOrig').onclick = () => {
+      if (!confirm('La versión original sale sin anonimizar y sin cifrar. ¿' + actionLabel + ' igual?')) return;
+      finish('original');
+    };
+    dlg.showModal();
+  });
+}
+$('convCopyAll').onclick = async () => {
+  if (!convStore.data || !convOpenId) return;
+  const mode = await convChooseExportVersion(convOpenId, 'Copiar');
+  if (!mode) return;
+  const body = convCopyText(convStore.data, convOpenId, {mode: mode === 'original' ? 'original' : 'anon'});
+  if (mode === 'original') {
+    if (!body.trim()) return flash('No hay texto para copiar.');
+    try { await navigator.clipboard.writeText(body); flash('Cuaderno copiado (versión original, sin cifrar).'); }
+    catch (e) { flash('No se pudo copiar.'); }
+    return;
+  }
+  convCopy(body);
+};
 $('convTxt').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
-  const body = convCopyText(convStore.data, convOpenId);
-  if (!anonOk(body)) return;
+  const mode = await convChooseExportVersion(convOpenId, 'Exportar');
+  if (!mode) return;
+  const body = convCopyText(convStore.data, convOpenId, {mode: mode === 'original' ? 'original' : 'anon'});
+  if (mode !== 'original') {
+    if (!anonOk(body)) return;
+  }
   const name = (convTitleOf(convOpenId).replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '').trim().replace(/\s+/g, '_') || 'cuaderno') + '.txt';
   try {
     const native = !!androidFileExporter();
@@ -570,7 +641,8 @@ async function convSave(){
   $('text').readOnly = true;
   try {
     const now = Date.now(), editing = convEditingId && convEntry(convEditingId);
-    if (editing && anonBackup && !confirm('Estás por guardar la versión anonimizada sobre esta nota. El texto original se reemplazará (si solo querías copiarla sin cambiar la nota guardada, tocá Cancelar y usá «Copiar texto anonimizado»). ¿Guardar igual?')) return;
+    const keepOrig = !!anonBackup && vault.state === 'open';
+    if (editing && anonBackup && !keepOrig && !confirm('Estás por guardar la versión anonimizada sobre esta nota. El texto original se reemplazará (si solo querías copiarla sin cambiar la nota guardada, tocá Cancelar y usá «Copiar texto anonimizado»). ¿Guardar igual?')) return;
     const savedAnonPrev = editing && anonBackup ? {...anonBackup} : null;
     // Cuántas partes tiene el audio que se va a confirmar. Queda escrito en la nota: así, un borrador viejo que sobreviva a un corte
     // nunca puede hacer que «Cancelar» recorte partes ya confirmadas.
@@ -594,11 +666,13 @@ async function convSave(){
     try {
       if (editing) {
         next = convEditText(convStore.data, editing.id, text, now); dest = editing.conversationId; savedAt = editing.savedAt;
+        if (keepOrig) next = convSetOriginal(next, editing.id, editing.originalText || anonBackup.text);
         if (convAudioId) next = convSetAudio(next, editing.id, convAudioId, convAudioMs, audioParts);
       } else {
         const newName = convDictar && !convDest() ? dictDestName : '';   // el nombre solo vale para un cuaderno nuevo que nació en Dictar
         const r = convAddEntry(convStore.data, {conversationId: convDest(), kind: convFromAudio ? 'audio' : 'texto', savedAt: now,
           tzOffsetMin: new Date(now).getTimezoneOffset(), recordedAt: convRecordedAt, text, audioId: convAudioId, durationMs: convAudioMs, audioParts,
+          originalText: keepOrig ? anonBackup.text : null,
           transcriptionStatus: convFromAudio ? ((dead || failedParts) ? 'error' : text.trim() ? 'listo' : 'pendiente') : 'listo'}, {title: newName});
         next = r.data; dest = r.conversation.id; savedAt = now;
       }
@@ -622,7 +696,7 @@ async function convSave(){
     if (savedAnonPrev) lastAnonSaved = {id: editing.id, prev: savedAnonPrev, savedText: text};
     const draftCleared = await saveDraft();
     const when = convStamp(savedAt), where = convTitleOf(dest);
-    const msg = editing ? 'Cambios guardados. La fecha no cambió.' : (where === when ? 'Guardado como cuaderno nuevo · ' + when : 'Guardado en «' + where + '» · ' + when);
+    const msg = editing ? (keepOrig ? 'Cambios guardados. El original quedó guardado cifrado en esta nota.' : 'Cambios guardados. La fecha no cambió.') : (where === when ? 'Guardado como cuaderno nuevo · ' + when : 'Guardado en «' + where + '» · ' + when) + (keepOrig ? ' (original cifrado guardado)' : '');
     flash(msg + (draftCleared ? '' : ' Atención: no se pudo confirmar la limpieza del borrador; podría reaparecer al abrir. La nota sí quedó guardada.'));
   } finally { $('text').readOnly = false; }
 }

@@ -739,14 +739,27 @@ function vaultInitUI(){
     if (vault.readOnly) { vaultPanelMsg('DictaVoz está abierta en otra pestaña: desde esta no se puede quitar la protección.'); return; }
     const why = vault.disableGuard ? await vault.disableGuard() : '';
     if (why) { vaultPanelMsg(why); return; }
+    // AO (D1 + D3): los originales recuperables solo existen con protección cifrada activa.
+    const origN = typeof convStore !== 'undefined' && convStore.data && typeof convOriginalsCount === 'function' ? convOriginalsCount(convStore.data) : 0;
+    if (origN > 0 && !confirm('Hay ' + origN + ' nota(s) con texto original cifrado guardado. Los originales solo pueden existir con la protección activa: si continuás, se borrarán los originales y quedarán solo las versiones anonimizadas. Te recomendamos crear antes una copia cifrada.\n\n¿Borrar los originales y quitar la protección?')) return;
     if (!confirm('¿Quitar la protección? Las notas, el borrador, las personas y el diccionario vuelven a guardarse SIN cifrar en este navegador.')) return;
     const pw = await vaultAskPassword('Confirmá tu contraseña para quitar la protección'); if (pw === null) return;
     const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
     const nativeBio = vaultAndroidBioPlugin();
     try {
+      if (origN > 0) {
+        (await vault.checkPassword(pw)).fill(0);
+        const before = convStore.data, prevRaw = vaultStore.getItem(CONV_KEY);
+        const stripped = convStripOriginals(convStore.data);
+        const w = convStore.save(stripped);
+        if (!w.ok) throw new Error('No se pudieron retirar los originales: ' + w.error);
+        await vault.flush();
+        if (!vault.saved(CONV_KEY)) { convStore.revert(before, prevRaw); throw new Error('No se pudo confirmar el retiro de los originales. La protección sigue activa.'); }
+        if (typeof renderConv === 'function') renderConv();
+      }
       await vault.disable(pw);
       if (prevAlias && nativeBio) await nativeBio.deleteKey({alias: prevAlias}).catch(() => {});
-      vaultRefreshPanel(); vaultPanelMsg('Protección quitada. Los datos quedaron sin cifrar en este navegador.');
+      vaultRefreshPanel(); vaultPanelMsg(origN > 0 ? 'Protección quitada y originales eliminados. Los datos quedaron sin cifrar.' : 'Protección quitada. Los datos quedaron sin cifrar en este navegador.');
     } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
   // Bloqueo automático tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.

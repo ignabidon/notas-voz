@@ -53,8 +53,8 @@ En lugar de reescribir la aplicación desde cero en otro lenguaje (Kotlin/Flutte
 
 ### Fase 3 · Biometría nativa, copias y funciones clínicas pendientes
 - **Fase 3A (hecha en `main`, PR #98 `3d3748a`):** **Android Keystore + `BiometricPrompt`** (`BiometricVault.java`) para desbloqueo diario con huella (`AUTH_BIOMETRIC_STRONG`, invalidación al sumar huellas nuevas, cuarta envoltura opcional `android` en la cabecera; contraseña y código de recuperación intactos). Pendiente de prueba física en Motorola.
-- **Fase 3B (hecha en código y CI, `feat/android-exportacion-3b`):** exportación directa de copias `.dictanota`, `.txt` y Word con el selector nativo de Android (`ACTION_CREATE_DOCUMENT`, transmisión por bloques de 512 KiB y confirmación de bytes). Pendiente de prueba física en Motorola.
-- **Fase 3C (pendiente):** implementar **AO** (anonimización con original recuperable cifrado, `D1`/`D3`/`U8`/`Q2`) ya sobre el almacenamiento amplio de la app, sin el límite de 5 MB del navegador.
+- **Fase 3B (hecha en `main`, PR #99 `5657720`):** exportación directa de copias `.dictanota`, `.txt` y Word con el selector nativo de Android (`ACTION_CREATE_DOCUMENT`, transmisión por bloques de 512 KiB y confirmación de bytes). Pendiente de prueba física en Motorola.
+- **Fase 3C (hecha en código y CI, `feat/original-recuperable-3c`):** **AO** (original recuperable cifrado, `D1`/`D3`/`D9`/`U8`/`Q2`): original guardado solo con bóveda activa, menú «Ver original» en cuadro de solo lectura, selector de versión con conteo de notas sin anonimizar al exportar/copiar, y retiro explícito de originales al quitar la protección. Pendiente de prueba física en Motorola.
 
 ### Fase 4 · Validación física en el Motorola G56 5G y pase a uso personal
 - Generar APK firmado e instalarlo en el Motorola G56 5G.

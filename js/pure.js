@@ -451,7 +451,9 @@ function convCleanEntry(e){
     // Cuántas partes del audio quedaron CONFIRMADAS al guardar la nota. Un borrador viejo nunca puede recortar por debajo de esto.
     audioParts: aid && Number.isInteger(e.audioParts) && e.audioParts >= 1 && e.audioParts <= 100000 ? e.audioParts : null,
     durationMs: convIsMs(e.durationMs) && e.durationMs >= 0 ? e.durationMs : null,
-    transcriptionStatus: CONV_STATUS.includes(e.transcriptionStatus) ? e.transcriptionStatus : 'listo'};
+    transcriptionStatus: CONV_STATUS.includes(e.transcriptionStatus) ? e.transcriptionStatus : 'listo',
+    // AO (D1): texto original antes de anonimizar, guardado solo mientras la protección cifrada está activa.
+    originalText: typeof e.originalText === 'string' && e.originalText.trim() ? e.originalText : null};
 }
 /* Lectura defensiva: descarta lo malformado sin tocar el original. */
 function convValid(raw){
@@ -509,6 +511,26 @@ function convEditText(data, entryId, text, now = Date.now()){
   const e = data.entries.find(x => x.id === entryId); if (!e) throw new Error('El mensaje no existe.');
   if (e.text === text) return data;
   return {...data, entries: data.entries.map(x => x.id === entryId ? {...x, text, textEditedAt: now} : x)};
+}
+/* AO (Fase 3C): adjunta o borra el original recuperable cifrado de una nota, sin tocar sellos. */
+function convSetOriginal(data, entryId, originalText){
+  if (!data.entries.some(x => x.id === entryId)) throw new Error('El mensaje no existe.');
+  const clean = typeof originalText === 'string' && originalText.trim() ? originalText : null;
+  return {...data, entries: data.entries.map(x => x.id === entryId ? {...x, originalText: clean} : x)};
+}
+/* AO: restaura el texto original sobre la nota y limpia el respaldo original. */
+function convRestoreOriginal(data, entryId, now = Date.now()){
+  const e = data.entries.find(x => x.id === entryId);
+  if (!e) throw new Error('El mensaje no existe.');
+  if (!e.originalText) throw new Error('Esta nota no tiene texto original guardado.');
+  return {...data, entries: data.entries.map(x => x.id === entryId ? {...x, text: x.originalText, originalText: null, textEditedAt: now} : x)};
+}
+/* AO (D1/D3): retira todos los originales guardados (al desactivar la protección cifrada). */
+function convStripOriginals(data){
+  return {...data, entries: data.entries.map(x => x.originalText ? {...x, originalText: null} : x)};
+}
+function convOriginalsCount(data){
+  return data && Array.isArray(data.entries) ? data.entries.filter(e => typeof e.originalText === 'string' && e.originalText.trim() !== '').length : 0;
 }
 function convRename(data, conversationId, title, now = Date.now()){
   const t = typeof title === 'string' ? title.trim() : '';
@@ -594,12 +616,27 @@ function convPreview(text, max = 60){
   const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
 }
-/* Texto de todo un cuaderno para copiar o llevar a otro lado: título y, por mensaje, su fecha en una línea aparte. */
-function convCopyText(data, conversationId){
+/* Texto de todo un cuaderno para copiar o llevar a otro lado: título y, por mensaje, su fecha en una línea aparte.
+   opts.mode = 'original' usa el original recuperable cuando existe (AO); por defecto usa el texto actual/anonimizado. */
+function convCopyText(data, conversationId, opts){
   const c = data.conversations.find(x => x.id === conversationId); if (!c) throw new Error('El cuaderno no existe.');
-  const parts = convEntriesOf(data, conversationId).filter(e => e.text.trim())
-    .map(e => (e.savedAt === null ? 'Sin fecha' : convStamp(e.savedAt, e.tzOffsetMin)) + '\n' + e.text.trim());
+  const useOrig = opts && opts.mode === 'original';
+  const parts = convEntriesOf(data, conversationId)
+    .map(e => ({e, body: (useOrig && e.originalText ? e.originalText : e.text).trim()}))
+    .filter(x => x.body)
+    .map(x => (x.e.savedAt === null ? 'Sin fecha' : convStamp(x.e.savedAt, x.e.tzOffsetMin)) + '\n' + x.body);
   return [c.title].concat(parts).join('\n\n');
+}
+/* AO (D9): cuenta notas con texto, cuántas tienen original guardado y cuántas nunca fueron anonimizadas. */
+function convExportStats(data, conversationId, anonTagRe){
+  const re = anonTagRe || /\[(?:Persona \d+|correo|fecha|número|[^\[\]\n]{1,40} de [^\[\]\n]{1,20}|[A-Z0-9_-]{2,14})\]/;
+  const es = convEntriesOf(data, conversationId).filter(e => typeof e.text === 'string' && e.text.trim() !== '');
+  let withOriginal = 0, unanonymized = 0;
+  for (const e of es) {
+    if (e.originalText) withOriginal++;
+    else if (!re.test(e.text)) unanonymized++;
+  }
+  return {total: es.length, withOriginal, unanonymized};
 }
 /* Control antes de guardar: ningún mensaje existente puede cambiar su sello ni duplicarse. */
 function convCheckWrite(before, after){
