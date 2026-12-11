@@ -1,3 +1,7 @@
+## 11/12/2026 · Menor espera al terminar un dictado con pausa (Codex)
+
+En captura en vivo, una pausa de dos segundos después de un tramo de al menos ocho permite adelantar ese tramo a Whisper. El diagnóstico local registra la duración de la preparación del modelo. En una simulación de 15 s a 48 kHz, la misma entrada llegó al motor unos cuatro segundos antes. Falta medir la inferencia en el Motorola.
+
 ## 8/12/2026 · Fix cierre nativo de Android System WebView al segundo de abrir (`SpeechRecognition.available` + `onRenderProcessGone` + `ApplicationExitInfo`) (Antigravity; rama `fix/android-webview-speech-crash`, base `b3f45ce`)
 
 - **Diagnóstico del cierre al segundo en Motorola G56 5G:** en el APK `98daa18`, la app volvió a cerrarse ~1 s después de abrir sin disparar `Thread.UncaughtExceptionHandler` de Java (lo que confirma una señal nativa C++ `SIGSEGV`/`SIGABRT` en `libwebviewchromium.so`). La auditoría de llamadas de inicio mostró que `js/app.js` ejecutaba `checkNativeAvailability()` automáticamente al cargar, invocando 3 veces en paralelo `SpeechRecognition.available({ processLocally: true })`: en el emulador Android 15 (WebView Chromium 124) esa función no existía y salía sin efecto, mientras que en el Motorola real (Android System WebView actualizado a Chromium 140+) sí está expuesta pero carece del backend completo SODA/Mojo en WebView, provocando el crash nativo del renderer y el aborto inmediato de la app host porque `BridgeWebViewClient.onRenderProcessGone` devolvía `false`.
