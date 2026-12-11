@@ -19,6 +19,10 @@
 - El plugin `DictaVozBiometric` (`BiometricVault.java`) genera una clave AES-256-GCM en `AndroidKeyStore` con `setUserAuthenticationRequired(true)`, `setInvalidatedByBiometricEnrollment(true)` y `AUTH_BIOMETRIC_STRONG` (sin ventana temporal: exige huella en cada operación vía `CryptoObject`).
 - La envoltura `android` en `notasvoz.boveda.v1` usa AAD `dictanota|v1|<id>|clave-android`, nunca viaja en copias `.dictanota`, y los bytes de la DEK se ponen en cero en Java tras envolver/desenvolver. El plugin exige el mismo puente moderno y origen `https://localhost` que `PrivateStore`. Si se agregan huellas nuevas en Android, la clave del Keystore se invalida y el usuario vuelve a entrar con contraseña.
 
+### Android · exportación directa Fase 3B (11/12/2026)
+
+- El plugin `DictaVozFileExporter` (`FileExporter.java`) usa exclusivamente `ACTION_CREATE_DOCUMENT` (Storage Access Framework): no pide permisos amplios de lectura/escritura del dispositivo, exige puente moderno y origen `https://localhost`, transmite en bloques de hasta 512 KiB, valida el total de bytes escritos y borra el archivo parcial si falla la escritura. Las exportaciones `.txt` y `.doc` siguen saliendo **sin cifrar** con aviso explícito; las copias `.dictanota` salen cifradas.
+
 ---
 
 ## 1. Reglas obligatorias para cualquier IA que edite el código

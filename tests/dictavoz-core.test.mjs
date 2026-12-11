@@ -2462,7 +2462,7 @@ test('Fase 1 (C4, C5, A4, A5, A6): anonOk en Cuadernos, cierre de <dialog> al bl
   // C4: copiar y descargar TXT desde Cuadernos revisan anonOk sobre el texto real
   const copyFn = html.match(/async function convCopy\(text\)\{[\s\S]*?\n\}/)[0];
   assert.match(copyFn, /if \(!anonOk\(text\)\) return;/);
-  const txtFn = html.match(/\$\('convTxt'\)\.onclick = \(\) => \{[\s\S]*?\n\};/)[0];
+  const txtFn = html.match(/\$\('convTxt'\)\.onclick = async \(\) => \{[\s\S]*?\n\};/)[0];
   assert.match(txtFn, /if \(!anonOk\(body\)\) return;/);
   assert.match(html, /function anonOk\(src\)\{/);
   // C5: vaultShowLock cierra cualquier <dialog open> para que no quede sobre #vaultLock
