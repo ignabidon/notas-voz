@@ -435,9 +435,6 @@ setInterval(saveDraft, 1500);
 ['text', 'title'].forEach(id => $(id).addEventListener('input', () => { if (vault.state === 'off') void saveDraft(); }));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void saveDraft(); });
 window.addEventListener('pagehide', () => { void saveDraft(); });
-if (vault.nativeStorage) document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') void saveDraft();
-});
 
 /* Borrado optativo y limitado a copias de texto; no se eliminan audios ni diccionarios. */
 const TEXT_STORAGE_KEYS = [KEY, CONV_KEY, DRAFT, UNDO];

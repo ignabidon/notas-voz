@@ -102,3 +102,129 @@ test('Android: fallo al agrupar ficha y fragmento no deja fragmentos publicados'
   assert.equal(calls[0].length,2);
   assert.deepEqual(calls[1],['x']);
 });
+
+/* ---- Pruebas de migración prepare() (revisión cruzada Fase 2B) ---- */
+function fakeLegacyIdb(initialMeta = [], initialChunks = []) {
+  let exists = initialMeta.length > 0 || initialChunks.length > 0, deleted = false;
+  const metas = new Map(initialMeta.map(m => [m.id, m]));
+  const chunks = new Map(initialChunks.map(([k, v]) => [JSON.stringify(k), {k, v}]));
+  const db = {
+    close() {},
+    transaction(store) {
+      const tx = {oncomplete: null, onabort: null, onerror: null};
+      const done = value => {
+        const req = {result: value};
+        queueMicrotask(() => tx.oncomplete && tx.oncomplete());
+        return req;
+      };
+      return {
+        objectStore(name) {
+          assert.equal(name, store);
+          return {
+            getAll: () => done(store === 'meta' ? [...metas.values()] : [...chunks.values()].map(x => x.v)),
+            getAllKeys: () => done(store === 'chunks' ? [...chunks.values()].map(x => x.k) : [...metas.keys()]),
+            get: k => done(store === 'meta' ? metas.get(k) : chunks.get(JSON.stringify(k))?.v)
+          };
+        },
+        set oncomplete(fn) { tx.oncomplete = fn; },
+        set onabort(fn) { tx.onabort = fn; },
+        set onerror(fn) { tx.onerror = fn; }
+      };
+    }
+  };
+  return {
+    get deleted() { return deleted; },
+    open() {
+      const req = {onupgradeneeded: null, onerror: null, onsuccess: null, onblocked: null, result: db};
+      queueMicrotask(() => {
+        if (!exists) {
+          req.transaction = {abort() { queueMicrotask(() => req.onerror && req.onerror()); }};
+          req.onupgradeneeded && req.onupgradeneeded();
+        } else req.onsuccess && req.onsuccess();
+      });
+      return req;
+    },
+    deleteDatabase() {
+      const req = {onsuccess: null, onerror: null, onblocked: null};
+      queueMicrotask(() => { exists = false; deleted = true; req.onsuccess && req.onsuccess(); });
+      return req;
+    }
+  };
+}
+function fakeFullPlugin() {
+  const base = fakePlugin();
+  const meta = new Map(), chunkRef = new Map(), files = new Map();
+  let seq = 0;
+  return {
+    ...base,
+    get records() { return base.records; },
+    get meta() { return meta; },
+    get chunkRef() { return chunkRef; },
+    freeBytes: async () => ({value: 100 * 1024 * 1024}),
+    stageAudio: async ({encoded, mime}) => {
+      const file = '00000000-0000-0000-0000-' + String(++seq).padStart(12, '0');
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+      files.set(file, encoded);
+      return {value: {file, mime, size: bytes.length}};
+    },
+    discardAudio: async () => ({value: true}),
+    readAudio: async ({file}) => ({value: files.get(file)}),
+    audioBatch: async ({ops, write}) => {
+      if (write) {
+        for (const op of ops) {
+          if (op.store === 'meta' && op.action === 'put') meta.set(op.value.id, op.value);
+          if (op.store === 'chunks' && op.action === 'put') chunkRef.set(JSON.stringify(op.key), op.value);
+        }
+        return {value: true};
+      }
+      const op = ops[0];
+      if (op.store === 'meta' && op.action === 'get') return {value: meta.get(op.key) ?? null};
+      if (op.store === 'chunks' && op.action === 'get') return {value: chunkRef.get(JSON.stringify(op.key)) ?? null};
+      throw new Error('operación no simulada');
+    }
+  };
+}
+test('Android prepare(): migra registros y audios verificando SHA-256 antes de retirar el origen', async () => {
+  const p = fakeFullPlugin();
+  const l = local([[NOTE, SAMPLE], ['notasvoz.gamma.cfg.v1', '{"theme":"dark"}']]);
+  const blob = new Blob([new Uint8Array([7, 8, 9, 10])], {type: 'audio/webm'});
+  const idb = fakeLegacyIdb([{id: 'a-901', bytes: 4}], [[['a-901', 0, 0], blob]]);
+  const ready = await A.prepare(p, l, idb);
+  assert.equal(idb.deleted, true);
+  assert.equal(l.getItem(NOTE), null, 'el registro migrado se retira de localStorage');
+  assert.equal(l.getItem('notasvoz.gamma.cfg.v1'), '{"theme":"dark"}', 'los ajustes siguen en localStorage');
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+  assert.equal((await ready.audio.tx(['meta'], 'readonly', t => t.objectStore('meta').get('a-901'))).id, 'a-901');
+  const got = await ready.audio.tx(['chunks'], 'readonly', t => t.objectStore('chunks').get(['a-901', 0, 0]));
+  assert.deepEqual([...new Uint8Array(await got.arrayBuffer())], [7, 8, 9, 10]);
+});
+test('Android prepare(): si falla antes del marcador, no borra el origen y el reintento es idempotente', async () => {
+  const p = fakeFullPlugin();
+  const l = local([[NOTE, SAMPLE]]);
+  const blob = new Blob([new Uint8Array([1, 2, 3])], {type: 'audio/webm'});
+  const idb = fakeLegacyIdb([{id: 'a-902', bytes: 3}], [[['a-902', 0, 0], blob]]);
+  p.fail();
+  await assert.rejects(A.prepare(p, l, idb));
+  assert.equal(idb.deleted, false, 'no borra IndexedDB si falló la confirmación');
+  assert.equal(l.getItem(NOTE), SAMPLE, 'no borra localStorage si falló la confirmación');
+  const ready = await A.prepare(p, l, idb);
+  assert.equal(idb.deleted, true);
+  assert.equal(l.getItem(NOTE), null);
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+});
+test('Android prepare(): si se interrumpe tras confirmar el marcador, verifica y completa la limpieza; rechaza datos divergentes', async () => {
+  const p = fakeFullPlugin();
+  await p.commit({rows: [[NOTE, A.blocks(SAMPLE)], ['android.storage.ready', A.blocks('1')]]});
+  const lSame = local([[NOTE, SAMPLE]]);
+  const ready = await A.prepare(p, lSame, fakeLegacyIdb());
+  assert.equal(lSame.getItem(NOTE), null);
+  assert.equal(ready.disk.getItem(NOTE), SAMPLE);
+  const lDiff = local([[NOTE, 'otra versión distinta']]);
+  await assert.rejects(A.prepare(p, lDiff, fakeLegacyIdb()), /dos versiones/);
+  assert.equal(lDiff.getItem(NOTE), 'otra versión distinta', 'no borra el origen ante conflicto');
+});
+test('e3RequestPersist: define native localmente para no romper la persistencia en web', () => {
+  const fn = loadApp().html.match(/async function e3RequestPersist\(\)\{[\s\S]*?\n\}/);
+  assert.ok(fn, 'falta e3RequestPersist');
+  assert.match(fn[0], /const native = globalThis\.dictaVozAndroidStore;/);
+});

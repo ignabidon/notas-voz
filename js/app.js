@@ -449,13 +449,13 @@ function convAskMove(mode, entryId){
   $('convMoveDialog').showModal();
 }
 $('convMoveCancel').onclick = () => $('convMoveDialog').close();
-$('convMoveForm').addEventListener('submit', ev => {
+$('convMoveForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const m = convMoveMode, to = $('convMoveSelect').value; $('convMoveDialog').close();
   if (!m || !convStore.data || !to) return;
   let r; try { r = m.mode === 'all' ? convMoveAll(convStore.data, m.from, to) : convMoveEntry(convStore.data, m.entryId, to); } catch (e) { return flash(e.message); }
   if (!r.undo) return;
-  convCommit(r.data, (m.mode === 'all' ? 'Se pasó todo a «' : 'Se movió a «') + convTitleOf(to) + '».', r.undo);
+  await convCommit(r.data, (m.mode === 'all' ? 'Se pasó todo a «' : 'Se movió a «') + convTitleOf(to) + '».', r.undo);
 });
 $('convMoveAllBtn').onclick = () => convAskMove('all');
 $('convBack').onclick = () => { convComposeNew = false; convOpenId = null; if (!convTargetSet && !convEditingId) convTargetId = null; renderConv(); };
@@ -478,11 +478,11 @@ $('convToolsToggle').onclick = () => {
   const tools = $('noteTools'); tools.open = !tools.open;
   if (tools.open) { tools.scrollIntoView({block:'start',behavior:'smooth'}); tools.querySelector('summary').focus(); }
 };
-$('convRename').onclick = () => {
+$('convRename').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
   const t = prompt('Nuevo nombre del cuaderno', convTitleOf(convOpenId)); if (t === null) return;
   let next; try { next = convRename(convStore.data, convOpenId, t); } catch (e) { return flash(e.message); }
-  convCommit(next, 'Cuaderno renombrado.');
+  await convCommit(next, 'Cuaderno renombrado.');
 };
 $('convCopyAll').onclick = () => { if (convStore.data && convOpenId) convCopy(convCopyText(convStore.data, convOpenId)); };
 $('convTxt').onclick = () => {
@@ -493,10 +493,10 @@ $('convTxt').onclick = () => {
   try { download(new File([body], name, {type: 'text/plain;charset=utf-8'})); flash('Descarga solicitada. El archivo sale sin cifrar.'); }
   catch (e) { flash('No se pudo iniciar la descarga.'); }
 };
-$('convDeleteEmpty').onclick = () => {
+$('convDeleteEmpty').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
   let next; try { next = convDeleteConversation(convStore.data, convOpenId); } catch (e) { return flash(e.message); }
-  convOpenId = null; convCommit(next, 'Cuaderno vacío borrado.');
+  if (await convCommit(next, 'Cuaderno vacío borrado.')) { convOpenId = null; renderConv(); }
 };
 /* Limpia el editor después de guardar: no deja copia para deshacer (ya está guardado) ni borra los avisos de lo aprendido. */
 function convClearComposer(){

@@ -653,9 +653,10 @@ async function e3Recover(id){
 }
 
 async function e3RequestPersist(){
+  const native = globalThis.dictaVozAndroidStore;
+  if (native) { $('e3Persist').hidden = true; $('e3Persistence').textContent = 'Espacio privado de DictaVoz. Borrar los datos de la app o desinstalarla elimina tus notas y audios.'; return; }
   if (!navigator.storage || !navigator.storage.persist) { $('e3Persistence').textContent = 'Este navegador no permite solicitar protección contra la limpieza automática.'; return; }
-  try { const yes = await navigator.storage.persist(); $('e3Persist').hidden = !!native;
-    $('e3Persistence').textContent = native ? 'Espacio privado de DictaVoz. Borrar los datos de la app o desinstalarla elimina tus notas y audios.' : 'Protegido contra la limpieza automática: ' + (yes ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.'); }
+  try { const yes = await navigator.storage.persist(); $('e3Persistence').textContent = 'Protegido contra la limpieza automática: ' + (yes ? 'Sí.' : 'No. Creá una copia cifrada como respaldo.'); }
   catch (e) { $('e3Persistence').textContent = 'No se pudo solicitar la protección. Creá una copia cifrada como respaldo.'; }
 }
 function e3AfterAudioSaved(){
