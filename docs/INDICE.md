@@ -1,7 +1,7 @@
 # DictaVoz · Índice de documentos (qué es cada uno y cuál manda)
 
 > **Para qué sirve:** que cada documento tenga **un solo rol** y que cualquier persona o IA que lea el proyecto reciba exactamente la misma información, sin contradicciones ni nombres mezclados.  
-> **Última actualización:** 8/12/2026 (reorganización documental integral bajo el nombre **DictaVoz** e incorporación de la hoja de ruta móvil).
+> **Última actualización:** 11/12/2026 (tablero de demora de transcripción).
 
 ---
 
@@ -17,7 +17,7 @@
 
 ---
 
-## 2. Mapa de documentos esenciales (14 archivos)
+## 2. Mapa de documentos esenciales (15 archivos)
 
 | Documento | Rol único | Estado | Cuándo se actualiza |
 |---|---|---|---|
@@ -28,6 +28,7 @@
 | [../AGENTS.md](../AGENTS.md) | Reglas permanentes para editar el código y preservar comportamiento | **Vigente** | Solo si cambia una regla permanente |
 | [../SEGURIDAD.md](../SEGURIDAD.md) | Reglas de seguridad, CSP, orígenes permitidos, hallazgos y pendientes | **Vigente** | Al cambiar algo de seguridad o confirmar pruebas |
 | [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md) | Plan a mediano plazo para llevar DictaVoz a una app Android personal independiente de la web | **Vigente** | Al avanzar cada fase móvil |
+| [RENDIMIENTO-TRANSCRIPCION.md](RENDIMIENTO-TRANSCRIPCION.md) | Hallazgos, mejoras y mediciones de espera entre Detener y texto completo | **En curso** | Al medir o mejorar el flujo de transcripción |
 | [PLAN-RENOMBRADO-PRUEBAS.md](PLAN-RENOMBRADO-PRUEBAS.md) | Mapa exacto del renombrado de pruebas y CI bajo `dictavoz-*` | **Vigente (aplicado en `chore/renombrar-pruebas-dictavoz`)** | Solo si cambia la convención de suites |
 | [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md) | Tablero histórico y vigente de etapas técnicas (E1–E3, K1–K2, P1–P6, T diferido a app, AO) | **Vigente** | Al cambiar el estado de un hito |
 | [PEDIDOS.md](PEDIDOS.md) | Plantillas de pedidos listas para copiar y pegar a cualquier IA | **Vigente** | Cuando cambia el foco de trabajo o las reglas |

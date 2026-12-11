@@ -111,6 +111,43 @@ test('segmentador: una grabación larga se corta sin perder audio con voz', () =
   assert.equal(parts[0].info.why, 'limite');
 });
 
+/* Adelanto en vivo (#95 + ajuste): 8 s de voz y 2 s de pausa, solo con Whisper libre. */
+const runLive = (fn, idle) => {
+  const parts = [];
+  const sg = pure.makeSegmenter(RATE, (blocks, info) => parts.push({blocks, info}), {live: true, idle});
+  fn(sg);
+  return {parts, sg};
+};
+const SPEECH_9S = Math.ceil(9 * RATE / 4096), PAUSE_3S = Math.ceil(3 * RATE / 4096);
+test('segmentador en vivo: adelanta un tramo de 8 s tras 2 s de pausa si Whisper está libre', () => {
+  const {parts} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S); }, () => true);
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].info.why, 'silencio');
+});
+test('segmentador en vivo: con Whisper ocupado no adelanta y conserva todo el audio', () => {
+  const {parts, sg} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S); push(sg, 0.1, 36); }, () => false);
+  assert.equal(parts.length, 0);
+  sg.flush();
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].blocks.length, SPEECH_9S + 9 + 36);   // pausa comprimida a 0,8 s
+});
+test('segmentador en vivo: si Whisper se libera durante la pausa, adelanta en ese momento', () => {
+  let free = false, asked = 0;
+  const {parts} = runLive(sg => { push(sg, 0.1, SPEECH_9S); push(sg, 0.001, Math.ceil(2.2 * RATE / 4096)); free = true; push(sg, 0.001, 3); },
+    () => { asked++; return free; });
+  assert.ok(asked > 1);
+  assert.equal(parts.length, 1);
+});
+test('segmentador: sin modo en vivo (archivos importados) mantiene el mínimo de 20 s', () => {
+  const parts = [];
+  const sg = pure.makeSegmenter(RATE, (blocks, info) => parts.push({blocks, info}), {idle: () => true});
+  push(sg, 0.1, SPEECH_9S); push(sg, 0.001, PAUSE_3S);
+  assert.equal(parts.length, 0);
+});
+test('dictado en vivo: el adelanto pregunta si Whisper está libre (cola vacía y sin trabajo)', () => {
+  assert.match(html, /makeSegmenter\(rate, [^\n]*\{live: true, idle: \(\) => !busy && outstanding === 0 && !dead/);
+});
+
 test('segmentador: un golpecito corto no cuenta como voz', () => {
   const {parts, skipped} = run(sg => { push(sg, 0.001, 20); push(sg, 0.2, 2); push(sg, 0.001, 5); });
   assert.equal(parts.length, 0);
@@ -679,6 +716,47 @@ test('audio: decodificación y remuestreo tienen plazos y tareas tardías no se 
   assert.match(html,/withDeadline\(off.startRendering\(\), 15000/);
   assert.match(html,/withDeadline\(new Promise\(\(res, rej\) => ctx.decodeAudioData/);
   assert.match(html,/!dead && epoch === processingEpoch/);
+});
+const mono16kSource = html.slice(html.indexOf('async function toMono16k('), html.indexOf('\nconst BUILD ='));
+test('audio a 16 kHz: conserva cada muestra y el original para reintentar, sin renderizar', async () => {
+  const convert = new Function('OfflineAudioContext', mono16kSource + ';return toMono16k;')(
+    class { constructor(){ throw Error('No se debe remuestrear a 16 kHz'); } });
+  const a = new Float32Array([0.125, -0.5, 0]), b = new Float32Array([1, -1]);
+  const out = await convert([a, b], 16000);
+  assert.deepEqual([...out], [0.125, -0.5, 0, 1, -1]);
+  out[0] = 0;
+  assert.equal(a[0], 0.125, 'el buffer transferible no comparte las muestras de reintento');
+});
+test('audio a 48 kHz: copia los bloques directamente al canal, en orden y con su longitud real', async () => {
+  let channel, started = false;
+  class Offline {
+    constructor(channels, size, rate){ assert.deepEqual([channels, size, rate], [1, 3, 16000]); }
+    createBuffer(channels, size, rate){
+      assert.deepEqual([channels, size, rate], [1, 7, 48000]);
+      channel = new Float32Array(size);
+      return {getChannelData: () => channel};
+    }
+    createBufferSource(){ return {connect(){}, start(){ started = true; }}; }
+    async startRendering(){ return {getChannelData: () => new Float32Array([0.25, -0.5, 0.75])}; }
+  }
+  const convert = new Function('OfflineAudioContext', 'withDeadline', mono16kSource + ';return toMono16k;')(Offline, p => p);
+  assert.deepEqual([...await convert([new Float32Array([1, 2]), new Float32Array([3, 4, 5, 6, 7])], 48000)], [0.25, -0.5, 0.75]);
+  assert.deepEqual([...channel], [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(started);
+});
+test('demora después de Detener: se mide una sola vez al completar toda la cola', () => {
+  const source = html.slice(html.indexOf('function maybeDone(){'), html.indexOf("$('diagFailure').onclick"));
+  const logs = [], now = {value: 1000};
+  const api = new Function('logDiag', 'performance', `
+    let recording=false,busy=true,outstanding=1,feeding=false,stoppedAt=100,
+        timer=null,dead=false,armTextBadge=false,gotText=true,failedParts=0,warnParts=0,oddParts=0;
+    const refreshCaptureWarning=()=>{},updProgress=()=>{},refreshRetry=()=>{},syncDictRetention=()=>{},lockUI=()=>{},setStatus=()=>{},$=()=>({});
+    ${source}
+    return {done:maybeDone,finish(){busy=false;outstanding=0;},fail(){failedParts=1;}};
+  `)(s => logs.push(s), {now: () => now.value});
+  api.done(); assert.equal(logs.length, 0);
+  api.finish(); now.value = 2600; api.done(); api.done();
+  assert.deepEqual(logs, ['Espera desde Detener hasta finalizar: 2.50 s']);
 });
 test('reintento: conserva muestras originales antes de transferir copias y no exige guardado persistente',()=>{
   assert.match(html,/retainRetryAudio\(blocks, rate, info\);\n  if \(dead\) return/);

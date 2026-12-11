@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-> **Última actualización:** 9/12/2026. Corrección del arranque Android #93 unida a main (`fe4f21d`); Ignacio confirmó instalación, apertura y uso básico en el Motorola G56 5G. Fase 2B propuesta en rama separada.
+> **Última actualización:** 11/12/2026 (`main` con #96 en `aae3e6c`, #97 en `247209a` y Fase 2B #94 al unirse este PR). Ignacio confirmó arranque y uso básico del APK anterior en el Motorola G56 5G; Fase 2B y mediciones finales quedan pendientes de validación física.
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -14,6 +14,7 @@
 - **Plan de renombrado unificado de pruebas y CI:** [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)
 - Tablero histórico/técnico de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
 - Guía corta para pruebas en el Motorola: [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md)
+- Rendimiento de transcripción y mediciones: [docs/RENDIMIENTO-TRANSCRIPCION.md](docs/RENDIMIENTO-TRANSCRIPCION.md)
 
 ---
 
@@ -28,7 +29,7 @@
 
 ---
 
-## Qué está en `main` (hasta `339637c`, PR #90)
+## Qué está en `main` (hasta PR #94 · Fase 2B)
 
 | Bloque funcional | Hitos / PR |
 |---|---|
@@ -36,31 +37,34 @@
 | Almacenamiento cifrado, biblioteca única de audio por nota (con y sin bóveda), reproductor compacto y espacio | E1 #45, E2 #50, E3 #55, #59, #60, #71 |
 | Copias cifradas verificables (K1, formato 1 y 2) y restauración experimental (K2 vacía y reemplazo), capa única `vault.records` y formulario visible | K1 #51, K2 #61/#65, Capa #64, #73 |
 | Whisper local rioplatense, diccionario de voseo, reintento «Transcribir audio» y acceso a anonimizar por nota | #74, #77, #79, #80, #82 |
+| Primer APK Capacitor con Base offline, correcciones de arranque y defensa ante cierre nativo WebView | #91, #92, #93 |
+| Menor espera al transcribir: preparación de PCM sin remuestreo redundante, medición «Espera desde Detener hasta finalizar» y adelanto de tramos en pausas largas solo con Whisper libre | #96 (`aae3e6c`), #97 (`247209a`, reemplaza #95) |
+| Android Fase 2B: almacenamiento privado nativo (SQLite + archivos privados en `noBackupFilesDir`, migración verificada con SHA-256, copias/restauración) | #94 |
 | Higiene de repo/CI (`main` protegida `U11`), Fase 1 (C1–C5, A4–A8), Fase 2 (A1–A3), P6 (retiro de audio suelto y `lamejs`), modularización + CSP sin `'unsafe-inline'`, fix paso 5, renombrado `dictavoz-*` (`M3`) y **Whisper/WASM local sin jsDelivr (`U10`)** | #83 (`dc61aef`), #84 (`11e7692`), #85 (`19d954a`), #86 (`a71cdcf`), #87 (`e15fd7f`), #88 (`70f020c`), #89 (`bdfc6bc`), #90 (`339637c`) |
 
 ---
 
-## Trabajo en curso (9/12/2026)
+## Trabajo en curso (11/12/2026)
 
-- **Fase 2B, sin unir a main:** notas y registros en SQLite privado y fragmentos en archivos privados, conservando cifrado y formato de copia. CI preparado para probar actualización y restauración con datos inventados. Todavía no validada en el Motorola.
+- **Fase 2B (PR #94):** almacenamiento privado nativo en Android (SQLite + archivos privados detrás de `vault.records`), revisado en cruzada y corregido por Antigravity sobre la base de Codex. Sin PRs abiertos pendientes tras unirse.
 
 ---
 
 ## Próximos pasos (orden aprobado en `M4`)
 
-1. **Completar la prueba física en el Motorola G56 5G** (datos 100 % inventados): confirmar transcripción con Whisper Base en **modo avión** tras reiniciar, grabación con pantalla apagada y tiempos reales. El arranque y uso básico ya están confirmados para el APK anterior.
-2. **PR 3 · Fase 2B:** almacenamiento nativo propio (SQLite + archivos privados de audio, preservando el cifrado AES-GCM) detrás de `vault.records`, más prueba temprana de copias cifradas, restauración y actualización del APK sin pérdida de datos. *(Recomendado hacer revisión cruzada con ChatGPT en este PR por tocar cifrado/almacenamiento).*
-3. **PR 4 · Fase 3:** biometría nativa (`BiometricPrompt` + Android Keystore), exportación directa al gestor de archivos y originales recuperables cifrados (`AO`, cerrando `Q2`).
+1. **Completar la prueba física en el Motorola G56 5G** (datos 100 % inventados): instalar el APK con Fase 2B + mejoras de transcripción, confirmar modo avión tras reiniciar, pantalla apagada y tiempos reales (línea «Espera desde Detener hasta finalizar» en Ajustes › Diagnóstico). El arranque y uso básico ya están confirmados para el APK anterior.
+2. **PR 4 · Fase 3:** biometría nativa (`BiometricPrompt` + Android Keystore), exportación directa al gestor de archivos y originales recuperables cifrados (`AO`, cerrando `Q2`).
 
 ---
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` en `339637c` (PR #90). PR 2 (`feat/android-capacitor-apk`) con proyecto Android Capacitor + workflow de APK.
-- **Pruebas técnicas:** **210 pruebas en Node** (5 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome** (`tests/dictavoz-ui-*.mjs`), compilación automática de APK experimental y arranque en emulador Android 15 en `.github/workflows/dictavoz-android-apk.yml`.
+- **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`) y Fase 2B (#94).
+- **Pruebas técnicas:** **6 suites en Node** (`tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`). Las mediciones de preparación y adelanto usan audio sintético, sin inferencia real de Whisper.
 - **Probado físicamente en el Motorola G56 5G:**
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
-  - **9/12/2026 (APK experimental anterior):** instalación, arranque y uso básico confirmados por Ignacio. **Pendiente:** Fase 2B y los casos de modo avión, pantalla apagada y tiempos no confirmados.
+  - **9/12/2026 (APK experimental anterior):** instalación, arranque y uso básico confirmados por Ignacio.
+  - **Pendiente de validar en el Motorola:** Fase 2B (almacenamiento privado), modo avión tras reiniciar con Whisper Base, pantalla apagada y espera real después de Detener con #96/#97.
 
 Bitácora técnica completa: [CAMBIOS.md](CAMBIOS.md).

@@ -1,9 +1,27 @@
-## 9/12/2026 · Android Fase 2B: almacenamiento privado nativo (ChatGPT/Pelusa; propuesta sin unir a main)
+## 11/12/2026 · Android Fase 2B: almacenamiento privado nativo (Codex #94 + revisión cruzada y correcciones Antigravity; rama `feat/android-almacenamiento-2b`, PR #94)
 
-- Los datos de la bóveda y las notas en claro usan SQLite privado; los fragmentos de audio se guardan en archivos privados y SQLite confirma su enlace con cada ficha. Se mantienen AES-GCM, la contraseña y los formatos de copia publicados. La web conserva sus depósitos anteriores.
-- Al actualizar el APK existente, se comprueban los fragmentos anteriores por SHA-256 y se releen los registros antes de retirar el almacenamiento anterior. Si la comprobación falla, se bloquea el acceso en vez de empezar con datos vacíos.
-- Se agregan pruebas de escritura fallida, textos mayores a 5 MB y verificación de la bóveda. El CI Android instala el APK previo con datos ficticios, lo actualiza con la misma firma de prueba y comprueba una copia cifrada restaurada en una instalación vacía.
-- **Prueba física:** Ignacio confirmó el arranque y uso básico del APK anterior en el Motorola G56 5G. La Fase 2B, el modo avión tras reiniciar y la grabación con pantalla apagada no se dan por confirmados.
+- **Implementación base (Codex):** los datos de la bóveda y las notas en claro usan SQLite privado en `noBackupFilesDir`; los fragmentos de audio se guardan en archivos privados con `AtomicFile` + `fsync` y SQLite confirma su enlace con cada ficha. Se mantienen AES-GCM, AAD, PBKDF2 (600.000), la contraseña y los formatos de copia publicados (K1/K2). La web conserva `localStorage` e `IndexedDB`.
+- **Migración segura al actualizar APK:** se comprueban los fragmentos anteriores por SHA-256 y se releen todos los registros antes de retirar el almacenamiento anterior. Si falla la verificación, se bloquea el arranque sin borrar datos ni abrir una instalación vacía.
+- **Correcciones de revisión cruzada (Antigravity):**
+  - Se corrige `ReferenceError: native is not defined` en `e3RequestPersist()` (`js/audio.js`), que impedía mostrar correctamente la persistencia en navegadores web.
+  - Se agrega `await` en los llamadores de `convCommit` (`js/app.js`) para no cerrar cuadernos ni avanzar antes de confirmar el guardado en SQLite.
+  - Se elimina el listener duplicado de `visibilitychange` en Android (`js/init.js`) y se documenta en `SEGURIDAD.md` que los ajustes (`cfg`, `generador`) y diarios K2 permanecen en `localStorage`.
+  - Se agregan pruebas unitarias de migración `prepare()` en `tests/dictavoz-android-storage.test.mjs` (migración completa, interrupción antes/después del marcador y rechazo por versiones divergentes).
+- **Tres niveles:** (a) código y pruebas en PR #94; (b) 6 suites Node + 23 suites Chrome + compilación APK + prueba instrumentada en emulador Android 15 (actualización desde APK previo, migración y copia/restauración); (c) **pendiente en Motorola G56 5G** (Ignacio confirmó arranque y uso básico del APK anterior; Fase 2B, modo avión tras reiniciar, pantalla apagada y tiempos finales siguen pendientes).
+
+## 11/12/2026 · Menor espera al terminar un dictado con pausa, solo con Whisper libre (Codex #95 + ajuste Antigravity; rama `antigravity/dictado-pausa-whisper-libre`, PR #97, base `aae3e6c`)
+
+- **Codex (#95):** en captura en vivo, una pausa de dos segundos después de un tramo de al menos ocho permite adelantar ese tramo a Whisper. El diagnóstico local registra la duración de la preparación del modelo. En una simulación de 15 s a 48 kHz, la misma entrada llegó al motor unos cuatro segundos antes.
+- **Ajuste Antigravity:** el adelanto se aplica solo si Whisper está libre (`idle: () => !busy && outstanding === 0 && !dead` en `makeSegmenter`). Con la cola ocupada se mantiene el corte de `main` (20–29 s), para no sumar ventanas de 30 s a una cola atrasada. Archivos importados, `minSec`/`maxSec`, modelo y Worker sin cambios. #95 se cierra sin modificar su rama.
+- **Pruebas:** 5 nuevas en `tests/dictavoz-core.test.mjs` (adelanto con Whisper libre, sin adelanto con Whisper ocupado y sin pérdida de audio, adelanto al liberarse durante la pausa, importados con mínimo 20 s, condición estática en `startWhisper`). **218/218 pruebas Node.**
+- **Tres niveles:** (a) código en PR #97; (b) Node local + CI en GitHub Actions, sin inferencia real; (c) tiempo final pendiente en Motorola. Caso límite: detener pocos segundos después de un adelanto deja dos tramos seguidos.
+
+## 11/12/2026 · Preparación de audio y medición de espera después de Detener (Codex; rama `perf/preparacion-audio-transcripcion`, base `fe4f21d`)
+
+- `toMono16k` evita renderizar de nuevo PCM a 16 kHz; a otras frecuencias copia los bloques directamente al canal, eliminando un buffer completo (5,31 MiB a 48 kHz / 29 s). Conserva muestras, Worker, modelos, fragmentación y reintentos.
+- Diagnóstico local: preparación de PCM, espera previa a preparación y tiempo desde Detener hasta finalizar la cola, una sola vez por grabación. Cancelar e iniciar otra sesión limpian la medición; no se guardan contenido ni nuevas claves.
+- Pruebas agregadas a las suites existentes de Node y Chrome: muestras originales intactas, orden y duración, comparación numérica con el conversor anterior y finalización de texto con Whisper simulado. Resultados y límites en [docs/RENDIMIENTO-TRANSCRIPCION.md](docs/RENDIMIENTO-TRANSCRIPCION.md).
+- Tres niveles: (a) código en esta rama, separado de #94 y #95; (b) verificación de laboratorio, sin inferencia real de Whisper; (c) mejora y tiempo final pendientes de medir en Motorola.
 
 ## 8/12/2026 · Fix cierre nativo de Android System WebView al segundo de abrir (`SpeechRecognition.available` + `onRenderProcessGone` + `ApplicationExitInfo`) (Antigravity; rama `fix/android-webview-speech-crash`, base `b3f45ce`)
 

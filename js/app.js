@@ -1591,7 +1591,8 @@ function ensureModel(){
   const vendorBase = hasLoc ? new URL('vendor/transformers/', globalThis.location.href).href : 'vendor/transformers/';
   const modelsBase = hasLoc ? new URL('models/', globalThis.location.href).href : 'models/';
   const bundledModels = Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS.slice() : [];
-  const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; return r; });
+  const loadStarted = Date.now();
+  const p = call({type:'load', model, accel, vendorBase, modelsBase, bundledModels}).then(r => { backend = r.backend; logDiag('Preparación del modelo: ' + ((Date.now() - loadStarted) / 1000).toFixed(1) + ' s'); return r; });
   p.then(() => { if (ready === p) { modelLoading = false; $('bar').style.display = 'none'; } },
          e => { if (ready === p) { ready = null; modelLoading = false; modelErr = e.message || String(e); $('bar').style.display = 'none'; logDiag('No se pudo preparar el modelo' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + modelErr); } });
   return ready = p;
@@ -1625,9 +1626,15 @@ async function startCapture(onBlock){
 function stopCapture(c){ try { c.src.disconnect(); c.node.disconnect(); } catch (e) {} c.stream.getTracks().forEach(t => t.stop()); try { c.ctx.close(); } catch (e) {} }
 async function toMono16k(blocks, rate){
   let n = 0; blocks.forEach(b => n += b.length);
-  const all = new Float32Array(n); let o = 0; blocks.forEach(b => { all.set(b, o); o += b.length; });
+  // Los archivos decodificados ya están a 16 kHz: unir sin otro render ni remuestreo.
+  if (rate === 16000) {
+    const all = new Float32Array(n); let o = 0;
+    blocks.forEach(b => { all.set(b, o); o += b.length; });
+    return all;
+  }
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(n * 16000 / rate)), 16000);
-  const buf = off.createBuffer(1, n, rate); buf.copyToChannel(all, 0);
+  const buf = off.createBuffer(1, n, rate), channel = buf.getChannelData(0);
+  let o = 0; blocks.forEach(b => { channel.set(b, o); o += b.length; });
   const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
   return new Float32Array((await withDeadline(off.startRendering(), 15000, 'preparación del audio')).getChannelData(0));
 }
@@ -1682,6 +1689,7 @@ function level(b){
 }
 let cap = null, seg = null, jobs = [], busy = false, outstanding = 0, dead = false, gotText = false, lastMs = 0, t0 = 0, timer = null, chain = Promise.resolve(), wl = null;
 let processingStartedAt = 0, processingEpoch = 0;
+let stoppedAt = null;
 const lockWake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch (e) {} };
 const unlockWake = () => { try { wl && wl.release(); } catch (e) {} wl = null; };
 document.addEventListener('visibilitychange', () => {
@@ -1831,6 +1839,10 @@ function maybeDone(){
   updProgress();
   refreshRetry();
   if (recording || busy || outstanding > 0 || feeding) return;
+  if (stoppedAt !== null) {
+    logDiag('Espera desde Detener hasta finalizar: ' + ((performance.now() - stoppedAt) / 1000).toFixed(2) + ' s' + (dead || failedParts ? ' · incompleta' : ''));
+    stoppedAt = null;
+  }
   syncDictRetention();
   clearInterval(timer); timer = null; lockUI(false); $('rec').disabled = false;
   if (dead) return;
@@ -1897,8 +1909,13 @@ function onSegment(blocks, rate, info){
   if (dead) return;
   outstanding++;
   const epoch = processingEpoch;
-  const secs = blocks.length * 4096 / rate, pos = feed.pos; totalSec += secs;
-  chain = chain.then(() => epoch === processingEpoch && !dead ? toMono16k(blocks, rate) : null).then(a => { if (!dead && epoch === processingEpoch) { jobs.push({a, sec: secs, pos, info}); pump(); } }).catch(e => { if (epoch !== processingEpoch || dead) return; failedParts++; outstanding--; doneSec += secs; appendMachine('[⚠ falta una parte del audio: no se pudo preparar]'); logDiag('Parte sin preparar: ' + (e.message || e)); pump(); });
+  const secs = blocks.length * 4096 / rate, pos = feed.pos, queuedAt = performance.now(); totalSec += secs;
+  chain = chain.then(async () => {
+    if (epoch !== processingEpoch || dead) return null;
+    const started = performance.now(), a = await toMono16k(blocks, rate);
+    if (epoch === processingEpoch && !dead) logDiag('Preparación de audio: ' + (performance.now() - started).toFixed(0) + ' ms · espera previa: ' + (started - queuedAt).toFixed(0) + ' ms');
+    return a;
+  }).then(a => { if (!dead && epoch === processingEpoch) { jobs.push({a, sec: secs, pos, info}); pump(); } }).catch(e => { if (epoch !== processingEpoch || dead) return; failedParts++; outstanding--; doneSec += secs; appendMachine('[⚠ falta una parte del audio: no se pudo preparar]'); logDiag('Parte sin preparar: ' + (e.message || e)); pump(); });
 }
 async function startWhisper(){
   clearRetryAudio(); refreshRetry();
@@ -1908,12 +1925,13 @@ async function startWhisper(){
   const rate = cap.rate; capRate = rate;
   logDiag('Modelo ' + $('model').value.replace('Xenova/', '') + ' · aceleración ' + $('accel').value + ' · micrófono ' + $('mic').value + ' · ' + rate + ' Hz');
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
-  seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {onSkip: skipDiag});
+  seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
   ensureModel().catch(() => {}); // carga el modelo mientras hablás
   timer = setInterval(refreshStatus, 500); refreshStatus();
 }
 function stopWhisper(){
+  stoppedAt = performance.now();
   // Cerrar el archivo antes de cortar las pistas: conservar el último dataavailable.
   if (mr && mr.state !== 'inactive') { try { mr._deltaStopRequested = true; mr.stop(); } catch (e) {} }
   if (cap) { stopCapture(cap); cap = null; }
@@ -1951,6 +1969,7 @@ function cancelProcessing(){
   $('processingTimer').hidden = true;
   $('cancelProcessing').hidden = true;
   $('cancelNote').hidden = true;
+  stoppedAt = null;
   processingStartedAt = 0;
   refreshTranscriptionDock();
   setStatus('Procesamiento cancelado. El texto visible puede estar incompleto.');
@@ -1962,6 +1981,7 @@ $('cancelProcessing').onclick = cancelProcessing;
 $('transcriptionDockCancel').onclick = () => $('cancelProcessing').click();
 function resetPipeline(){
   processingEpoch++;
+  stoppedAt = null;
   $('diagFailure').hidden = true;
   dead = false; jobs = []; busy = false; outstanding = 0; gotText = false; lastMs = 0; modelErr = ''; chain = Promise.resolve(); failedParts = 0; warnParts = 0; oddParts = 0; segN = 0; diagLines = []; totalSec = 0; doneSec = 0; procMs = 0; procSec = 0; $('diag').textContent = '';
   feed = {pos: 0, len: 0, done: 0};
