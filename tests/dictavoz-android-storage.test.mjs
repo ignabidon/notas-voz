@@ -276,3 +276,50 @@ test('Android biometría: BiometricVault.java exige Keystore fuerte, invalidaci�
   const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
   assert.match(mainAct, /registerPlugin\(BiometricVault\.class\)/);
 });
+
+/* ---- Pruebas de exportación directa Android (Fase 3B) ---- */
+test('Android exportación: saveFileNative transmite en bloques de 512 KiB, confirma tamaño y aborta si falla', async () => {
+  const html = loadApp().html;
+  const src = html.slice(html.indexOf('async function saveFileNative('), html.indexOf('\nfunction download('));
+  const vb64 = bytes => Buffer.from(bytes).toString('base64');
+  const saveFileNative = new Function('vb64', src + ';return saveFileNative;')(vb64);
+
+  // Caso 1: archivo de 1,2 MiB (> 2 bloques de 512 KiB)
+  const payload = new Uint8Array(1200000);
+  for (let i = 0; i < payload.length; i++) payload[i] = i & 255;
+  const file = new File([payload], 'DictaVoz-copia-prueba.dictanota', {type: 'application/octet-stream'});
+  const chunks = [];
+  let aborted = false;
+  const okExporter = {
+    beginSave: async ({name, mime}) => { assert.equal(name, 'DictaVoz-copia-prueba.dictanota'); assert.equal(mime, 'application/octet-stream'); return {token: 'tok-1'}; },
+    writeChunk: async ({token, data}) => { assert.equal(token, 'tok-1'); const b = Buffer.from(data, 'base64'); chunks.push(b); return {written: b.length}; },
+    finishSave: async ({token, expectedBytes}) => { assert.equal(token, 'tok-1'); assert.equal(expectedBytes, payload.length); return {saved: true, bytes: expectedBytes}; },
+    abortSave: async () => { aborted = true; }
+  };
+  const res = await saveFileNative(file, okExporter);
+  assert.equal(res.saved, true);
+  assert.equal(aborted, false);
+  assert.equal(chunks.length, 3, '1,2 MiB se divide en 3 bloques de hasta 512 KiB');
+  assert.deepEqual(Buffer.concat(chunks), Buffer.from(payload));
+
+  // Caso 2: fallo en el segundo bloque -> abortSave limpia el archivo parcial
+  let n = 0;
+  const failExporter = {
+    beginSave: async () => ({token: 'tok-2'}),
+    writeChunk: async () => { if (++n === 2) throw new Error('disco lleno'); return {written: 524288}; },
+    finishSave: async () => ({saved: true, bytes: 0}),
+    abortSave: async ({token}) => { assert.equal(token, 'tok-2'); aborted = true; }
+  };
+  await assert.rejects(saveFileNative(file, failExporter), /disco lleno/);
+  assert.equal(aborted, true, 'abortSave se llama si falla la escritura a mitad');
+});
+
+test('Android exportación: FileExporter.java usa SAF (ACTION_CREATE_DOCUMENT), exige origen local y está registrado', () => {
+  const java = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/FileExporter.java', import.meta.url), 'utf8');
+  assert.match(java, /ACTION_CREATE_DOCUMENT/);
+  assert.match(java, /https:\/\/localhost/);
+  assert.match(java, /DocumentsContract\.deleteDocument/);
+  assert.match(java, /s\.written != expected/);
+  const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(mainAct, /registerPlugin\(FileExporter\.class\)/);
+});

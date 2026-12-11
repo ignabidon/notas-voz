@@ -485,13 +485,17 @@ $('convRename').onclick = async () => {
   await convCommit(next, 'Cuaderno renombrado.');
 };
 $('convCopyAll').onclick = () => { if (convStore.data && convOpenId) convCopy(convCopyText(convStore.data, convOpenId)); };
-$('convTxt').onclick = () => {
+$('convTxt').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
   const body = convCopyText(convStore.data, convOpenId);
   if (!anonOk(body)) return;
   const name = (convTitleOf(convOpenId).replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g, '').trim().replace(/\s+/g, '_') || 'cuaderno') + '.txt';
-  try { download(new File([body], name, {type: 'text/plain;charset=utf-8'})); flash('Descarga solicitada. El archivo sale sin cifrar.'); }
-  catch (e) { flash('No se pudo iniciar la descarga.'); }
+  try {
+    const native = !!androidFileExporter();
+    await download(new File([body], name, {type: 'text/plain;charset=utf-8'}));
+    flash(native ? 'Archivo guardado: «' + name + '» (sin cifrar).' : 'Descarga solicitada. El archivo sale sin cifrar.');
+  }
+  catch (e) { flash(e && e.code === 'DV_EXPORT_CANCEL' ? 'Guardado cancelado.' : 'No se pudo guardar el archivo.'); }
 };
 $('convDeleteEmpty').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
@@ -1020,9 +1024,44 @@ function makeDoc(){
   const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + t + '</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:12pt"><h1>' + t + '</h1><p style="color:#666">' + fmt(Date.now()) + (tags.length ? ' · Etiquetas: ' + esc(tags.join(', ')) : '') + '</p>' + paras + '</body></html>';
   return new File(['﻿' + html], fname('doc'), {type:'application/msword'});
 }
-function download(file){ const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000); }
-$('doc').onclick = () => $('text').value.trim() ? (pendingOk() && anonOk() && download(makeDoc())) : flash('No hay texto para exportar.');
-$('txt').onclick = () => $('text').value.trim() ? (pendingOk() && anonOk() && download(makeTxt())) : flash('No hay texto para exportar.');
+function androidFileExporter(){
+  const cap = globalThis.Capacitor;
+  return cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.DictaVozFileExporter || null;
+}
+async function saveFileNative(file, exporter){
+  const CHUNK = 512 * 1024;
+  const {token} = await exporter.beginSave({name: file.name || 'DictaVoz.bin', mime: file.type || 'application/octet-stream'});
+  try {
+    for (let offset = 0; offset < file.size; offset += CHUNK) {
+      const slice = new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer());
+      await exporter.writeChunk({token, data: vb64(slice)});
+    }
+    const res = await exporter.finishSave({token, expectedBytes: file.size});
+    if (!res || !res.saved || res.bytes !== file.size) throw new Error('Guardado incompleto.');
+    return res;
+  } catch (e) {
+    await exporter.abortSave({token}).catch(() => {});
+    throw e;
+  }
+}
+function download(file){
+  const exporter = androidFileExporter();
+  if (exporter) return saveFileNative(file, exporter);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+}
+async function exportNoteFile(make){
+  if (!$('text').value.trim()) return flash('No hay texto para exportar.');
+  if (!pendingOk() || !anonOk()) return;
+  const file = make(), native = !!androidFileExporter();
+  try {
+    await download(file);
+    if (native) flash('Archivo guardado: «' + file.name + '» (sin cifrar).');
+  } catch (e) {
+    flash(e && e.code === 'DV_EXPORT_CANCEL' ? 'Guardado cancelado.' : 'No se pudo guardar el archivo.');
+  }
+}
+$('doc').onclick = () => void exportNoteFile(makeDoc);
+$('txt').onclick = () => void exportNoteFile(makeTxt);
 /* Compartir texto usa la hoja nativa de Android, no exige compatibilidad con archivos Word.
    Si no existe Web Share, copia el texto y explica qué pasó. */
 async function shareNote() {

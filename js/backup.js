@@ -1022,16 +1022,21 @@ async function copiaCreate(filePassword){
   copiaBusyN++;
   try {
     const {file, r, abierta, completa, omitidos, faltan} = await copiaMake(filePassword, {completa: copiaEl('copiaCompleta').checked});
-    download(file);
+    const nativeExport = typeof androidFileExporter === 'function' && !!androidFileExporter();
+    await download(file);
     document.dispatchEvent(new CustomEvent('dictavoz:copia-creada'));   // U16: Ajustes anota la fecha; este bloque no escribe nada
     logDiag('Copia cifrada: creada · ' + r.contenido + ' · ' + r.registros + ' registros · ' + r.audios + ' audios · ' + r.bytes + ' bytes' + (omitidos ? ' · ' + omitidos + ' audios omitidos' : '') + (faltan.sinCifrar ? ' · ' + faltan.sinCifrar + ' sin cifrar no incluidos' : ''));
     copiaSay('Copia creada y comprobada: ' + copiaSummary(r) + '.\n' +
       copiaFaltantes(omitidos, faltan.sinCifrar, completa) +
       (vault.frozen.size ? 'Atención: hay datos dañados en este navegador que la copia no pudo incluir.\n' : '') +
-      'Se solicitó la descarga de «' + file.name + '». Buscalo en Descargas: si no aparece, no tenés una copia fuera de la aplicación. ' + (abierta ? 'Se abre con tu contraseña actual o con tu código de recuperación (aunque después cambies la contraseña).' : 'Se abre solo con la contraseña que acabás de elegir.') +
+      (nativeExport
+        ? 'Archivo guardado y confirmado («' + file.name + '»). '
+        : 'Se solicitó la descarga de «' + file.name + '». Buscalo en Descargas: si no aparece, no tenés una copia fuera de la aplicación. ') +
+      (abierta ? 'Se abre con tu contraseña actual o con tu código de recuperación (aunque después cambies la contraseña).' : 'Se abre solo con la contraseña que acabás de elegir.') +
       '\nPara confirmar que la descarga terminó bien, tocá «Verificar una copia» y elegí ese archivo. Guardalo fuera del celular.');
     return file;
   } catch (e) {
+    if (e && e.code === 'DV_EXPORT_CANCEL') { copiaSay('No se guardó la copia (se canceló la elección de carpeta).'); return null; }
     if (e && e.plain) { if (e.message) copiaSay(e.message); return null; }
     logDiag('Copia cifrada: no se creó (' + anErrName(e) + ')');
     copiaSay('No se pudo crear la copia (' + ((e && e.message) || 'error') + '). No se cambió nada de lo guardado.');
@@ -1131,7 +1136,13 @@ const k2rUi = () => ({
     return confirm('El respaldo previo «' + backup + '» ya se creó y se comprobó; se solicitó la descarga, pero el navegador no permite confirmar que terminó. Comprobá que el archivo esté en Descargas y guardalo fuera del celular. Si no aparece, elegí Cancelar.\n\n' +
       k2ReplaceText(info) + '\n\nÚLTIMA CONFIRMACIÓN: ¿BORRAR lo que hay ahora y reemplazarlo por la copia?');
   },
-  saveBackup: async file => { download(file); copiaSay('Respaldo previo comprobado. Se solicitó descargar «' + file.name + '». Confirmá el archivo en Descargas antes de permitir cualquier reemplazo.'); },
+  saveBackup: async file => {
+    const nativeExport = typeof androidFileExporter === 'function' && !!androidFileExporter();
+    await download(file);
+    copiaSay(nativeExport
+      ? 'Respaldo previo guardado y confirmado («' + file.name + '»).'
+      : 'Respaldo previo comprobado. Se solicitó descargar «' + file.name + '». Confirmá el archivo en Descargas antes de permitir cualquier reemplazo.');
+  },
   backupPassword: async () => {
     const a = await copiaAsk('Elegí una contraseña para el respaldo previo (al menos 8 caracteres)'); if (a === null) return null;
     const b = await copiaAsk('Repetí la contraseña del respaldo previo'); if (b === null) return null;
