@@ -615,7 +615,41 @@ async function vaultCopyRecovery(){
     vaultPanelMsg('No se pudo copiar solo: quedó seleccionado; mantené apretado y elegí Copiar, o anotalo a mano.');
   }
 }
+function vaultInitPasswordToggles(){
+  document.querySelectorAll('input[type="password"]').forEach(inp => {
+    if (!inp.parentElement || inp.parentElement.classList.contains('pw-field')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-field';
+    inp.parentElement.insertBefore(wrap, inp);
+    wrap.append(inp);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'pw-toggle ghost';
+    btn.textContent = 'Ver';
+    btn.setAttribute('aria-label', 'Mostrar contraseña');
+    btn.setAttribute('aria-pressed', 'false');
+    const reset = () => {
+      inp.type = 'password';
+      btn.textContent = 'Ver';
+      btn.setAttribute('aria-label', 'Mostrar contraseña');
+      btn.setAttribute('aria-pressed', 'false');
+    };
+    btn.addEventListener('click', () => {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Ocultar' : 'Ver';
+      btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      btn.setAttribute('aria-pressed', String(show));
+      inp.focus();
+    });
+    if (inp.form) {
+      inp.form.addEventListener('submit', reset);
+      inp.form.addEventListener('reset', reset);
+    }
+    wrap.append(btn);
+  });
+}
 function vaultInitUI(){
+  vaultInitPasswordToggles();
   vaultEl('vaultRecoveryCopy').addEventListener('click', vaultCopyRecovery);
   vaultEl('vaultNewCode').addEventListener('click', async () => {
     const pw = await vaultAskPassword('Confirmá tu contraseña para crear un código nuevo (el anterior deja de servir)'); if (pw === null) return;

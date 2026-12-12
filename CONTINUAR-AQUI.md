@@ -65,11 +65,12 @@
 ## Estado de las pruebas (tres niveles, siempre separados)
 
 - **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`), Fase 2B (#94, `f6bb3cd`), Fase 3A (#98, `3d3748a`), Fase 3B (#99, `5657720`), Fase 3C (#100, `bd43103`) y `feat/modelos-offline-y-docs` al unirse este PR.
-- **Pruebas técnicas:** **234/234 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
+- **Pruebas técnicas:** **235/235 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
 - **Probado físicamente en el Motorola G56 5G:**
+  - **12/12/2026 (APK `8d052c6`):** almacenamiento privado (Fase 2B), desbloqueo con **huella nativa (Fase 3A)** tras cerrar y reabrir, **Whisper Base 100 % offline en modo avión** (30 s con pausa → audio cifrado `96 KB` íntegro, espera tras Detener `16,31 s` en 1 hilo).
+  - **9/12/2026 (APK anterior):** instalación, arranque y uso básico confirmados por Ignacio.
   - **8/12/2026 (Brave, sobre `e15fd7f`):** carga modular bajo CSP sin `'unsafe-inline'`, modo nocturno + texto Grande, grabación/transcripción local con Whisper y reproductor móvil.
   - **21/11/2026 (Brave):** cerrar/reabrir, recuperar contraseña por código, descargar y verificar copia cifrada.
-  - **9/12/2026 (APK experimental anterior):** instalación, arranque y uso básico confirmados por Ignacio.
-  - **Pendiente de validar en el Motorola (Fase 4):** Fases 2B (almacenamiento privado), 3A (huella nativa), 3B (exportación directa), 3C (original recuperable `AO`), modo avión tras reiniciar con Whisper Base, pantalla apagada y espera real después de Detener con #96/#97.
+  - **Pendiente de validar en el Motorola (Fase 4):** nueva velocidad multi-hilo (4 hilos `COOP/COEP`), márgenes de barra superior, botón «Ver contraseña», Fase 3B (exportación directa), Fase 3C (original recuperable `AO`) y pantalla apagada.
 
 Bitácora técnica completa: [CAMBIOS.md](CAMBIOS.md).

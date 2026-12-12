@@ -1,3 +1,12 @@
+## 12/12/2026 · Android: botón «Ver/Ocultar contraseña», márgenes de barra superior (Android 15) y multi-hilo WASM (`COOP/COEP`) (Antigravity; rama `feat/android-ux-y-multihilo`, base `319cccb`)
+
+- **Validación física previa confirmada por Ignacio en Motorola G56 5G (APK `8d052c6`):** desbloqueo con **huella nativa (Fase 3A)**, persistencia en **almacenamiento privado (Fase 2B)** tras cerrar y reabrir, **Whisper Base 100 % offline en modo avión** con audio cifrado íntegro (`96 KB` en `123 ms`) y adelanto en pausa (#97, espera tras Detener: `16,31 s` para 30 s en 1 hilo de CPU).
+- **Botón Mostrar/ocultar contraseña (`js/vault.js`, `css/app.css`):** agrega un botón accesible **«Ver / Ocultar»** (48 px, CSP-safe, sin colores fijos) en todos los campos `input[type="password"]`, con reinicio automático a oculto al enviar o limpiar el formulario.
+- **Márgenes Android 15 edge-to-edge (`MainActivity.java`):** aplica `ViewCompat.setOnApplyWindowInsetsListener` con `systemBars() | displayCutout()` sobre `android.R.id.content` para evitar que la cabecera se superponga con la hora, Wi-Fi, señal y batería.
+- **Multi-hilo WASM para Whisper en Android (`MainActivity.java`, `ModelManager.java`, `js/app.js`):** agrega `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` y `Cross-Origin-Resource-Policy: same-origin` a las respuestas locales de `https://localhost/` y configura `numThreads = Math.min(4, hardwareConcurrency)` cuando `crossOriginIsolated` está activo.
+- **Pruebas:** nueva prueba en `tests/dictavoz-android-storage.test.mjs` (**235/235 pruebas Node**).
+- **Tres niveles:** (a) código y pruebas en rama `feat/android-ux-y-multihilo`; (b) 235/235 pruebas Node + 23 suites Chrome + APK + emulador Android 15 en GitHub Actions; (c) **pendiente de medir nueva espera multi-hilo, barra superior y botón «Ver» en el Motorola G56 5G** (junto con pasos pendientes 3B/3C y pantalla apagada).
+
 ## 11/12/2026 · Fix pantalla de bloqueo `#vaultLock` sin respuesta al reabrir en Android (Antigravity; rama `fix/android-vaultlock-inert`, base `a2ca911`)
 
 - **Reporte en Motorola G56 5G (APK `a2ca911`):** tras activar contraseña y huella, cerrar y reabrir la app, `#vaultLock` se mostraba correctamente pero ignoraba toques y teclado.

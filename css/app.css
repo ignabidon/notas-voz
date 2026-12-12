@@ -999,3 +999,8 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 
 /* AO (Fase 3C): cuadro temporal de solo lectura para texto original cifrado. */
 .conv-orig-text{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink);white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto;font:inherit}
+
+/* Botón Mostrar/ocultar en campos de contraseña (CSP-safe, sin colores fijos). */
+.pw-field{display:flex;align-items:stretch;gap:8px}
+.pw-field input{flex:1;min-width:0}
+.pw-toggle{flex:none;min-height:48px;min-width:72px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--btn-ink);font-size:13px;font-weight:600}
