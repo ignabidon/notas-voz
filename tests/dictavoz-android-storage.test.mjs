@@ -340,3 +340,10 @@ test('Android modelos offline: ModelManager.java verifica SHA-256, guarda en noB
   assert.match(html, /if \(androidModelPlugin\(\) && !bundledModels\.includes\(model\)\)/);
   assert.match(html, /id="androidModelsBox"/);
 });
+
+test('Android arranque bloqueado: #vaultLock nunca queda inert al mostrarse', () => {
+  const androidJs = readFileSync(new URL('../js/android-storage.js', import.meta.url), 'utf8');
+  assert.match(androidJs, /if \(lockEl\) lockEl\.inert = false;/);
+  const showLock = loadApp().html.match(/function vaultShowLock\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(showLock, /box\.hidden = false; box\.inert = false; vaultSetInert\(true\);/);
+});

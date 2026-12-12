@@ -439,7 +439,7 @@ function vaultSetInert(on){ document.querySelectorAll('body > *:not(#vaultLock):
 function vaultShowLock(){
   // Cerrar diálogos nativos (<dialog>) que viven en el top layer y podrían quedar por encima de la pantalla de bloqueo.
   document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
-  const box = vaultEl('vaultLock'); box.hidden = false; vaultSetInert(true);
+  const box = vaultEl('vaultLock'); box.hidden = false; box.inert = false; vaultSetInert(true);
   vaultEl('vaultLockTitle').textContent = vaultPrivacyHold ? 'DictaVoz está oculta' : 'DictaVoz está bloqueada';
   const broken = vault.state === 'broken';
   vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold;
