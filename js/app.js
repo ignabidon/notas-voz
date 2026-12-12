@@ -1542,6 +1542,11 @@ function workerBody(){
       lib.env.allowLocalModels = false;
       if (lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
         lib.env.backends.onnx.wasm.wasmPaths = base;
+        // Con página aislada (COOP/COEP en Android), aprovechar hasta 4 hilos de CPU para acelerar Whisper.
+        const cores = globalThis.navigator && Number.isFinite(globalThis.navigator.hardwareConcurrency) ? globalThis.navigator.hardwareConcurrency : 1;
+        if (globalThis.crossOriginIsolated && cores > 1) {
+          lib.env.backends.onnx.wasm.numThreads = Math.min(4, cores);
+        }
       }
       // Firefox: evitar hilos WASM sin aislamiento y WebGPU experimental.
       if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) {

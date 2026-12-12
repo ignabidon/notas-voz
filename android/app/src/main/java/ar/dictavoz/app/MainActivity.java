@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.RenderProcessGoneDetail;
@@ -18,6 +19,9 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.WebViewListener;
@@ -29,7 +33,9 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends BridgeActivity {
 
@@ -196,15 +202,40 @@ public class MainActivity extends BridgeActivity {
             setContentView(scroll);
             return;
         }
+        // Respetar barra de estado (hora, Wi-Fi, batería) y barra de navegación en Android 15 edge-to-edge.
+        View root = findViewById(android.R.id.content);
+        if (root != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(root);
+        }
         if (getBridge() != null) {
             getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    WebResourceResponse res = null;
                     if (request != null) {
-                        WebResourceResponse local = ModelManager.serveLocalModelFile(MainActivity.this, request.getUrl());
-                        if (local != null) return local;
+                        res = ModelManager.serveLocalModelFile(MainActivity.this, request.getUrl());
                     }
-                    return super.shouldInterceptRequest(view, request);
+                    if (res == null) {
+                        res = super.shouldInterceptRequest(view, request);
+                    }
+                    // Habilitar página aislada (COOP/COEP) en https://localhost para WASM multi-hilo (Whisper).
+                    if (res != null && request != null && request.getUrl() != null
+                            && "https".equals(request.getUrl().getScheme())
+                            && "localhost".equals(request.getUrl().getHost())) {
+                        Map<String, String> existing = res.getResponseHeaders();
+                        Map<String, String> headers = existing != null ? new HashMap<>(existing) : new HashMap<>();
+                        headers.put("Cross-Origin-Opener-Policy", "same-origin");
+                        headers.put("Cross-Origin-Embedder-Policy", "require-corp");
+                        headers.put("Cross-Origin-Resource-Policy", "same-origin");
+                        res.setResponseHeaders(headers);
+                    }
+                    return res;
                 }
             });
         }

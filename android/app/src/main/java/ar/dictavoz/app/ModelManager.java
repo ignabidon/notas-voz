@@ -168,6 +168,7 @@ public final class ModelManager extends Plugin {
                         : "application/octet-stream";
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Access-Control-Allow-Origin", "https://localhost");
+                headers.put("Cross-Origin-Resource-Policy", "same-origin");
                 headers.put("Cache-Control", "no-store");
                 headers.put("Content-Length", String.valueOf(file.length()));
                 return new WebResourceResponse(mime, null, 200, "OK", headers, new FileInputStream(file));

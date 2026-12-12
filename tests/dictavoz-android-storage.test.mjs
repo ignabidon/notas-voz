@@ -347,3 +347,16 @@ test('Android arranque bloqueado: #vaultLock nunca queda inert al mostrarse', ()
   const showLock = loadApp().html.match(/function vaultShowLock\(\)\{[\s\S]*?\n\}/)[0];
   assert.match(showLock, /box\.hidden = false; box\.inert = false; vaultSetInert\(true\);/);
 });
+
+test('Android 15 márgenes, multi-hilo COOP/COEP y botón Ver contraseña', () => {
+  const mainAct = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(mainAct, /setOnApplyWindowInsetsListener/);
+  assert.match(mainAct, /WindowInsetsCompat\.Type\.systemBars\(\)/);
+  assert.match(mainAct, /Cross-Origin-Opener-Policy.*same-origin/);
+  assert.match(mainAct, /Cross-Origin-Embedder-Policy.*require-corp/);
+  assert.match(mainAct, /Cross-Origin-Resource-Policy.*same-origin/);
+  const html = loadApp().html;
+  assert.match(html, /function vaultInitPasswordToggles\(\)/);
+  assert.match(html, /if \(globalThis\.crossOriginIsolated && cores > 1\)/);
+  assert.match(html, /numThreads = Math\.min\(4, cores\)/);
+});
