@@ -27,6 +27,18 @@ def find(label, tap=True):
     for _ in range(6):
         shell("uiautomator", "dump", "/sdcard/dv.xml")
         root = ET.fromstring(shell("cat", "/sdcard/dv.xml"))
+        # Algunas imágenes API 35 muestran este ANR del lanzador durante
+        # el arranque en frío. Nunca cerrar ni ignorar un ANR de DictaVoz.
+        if any(n.get("package") == "android" and
+               n.get("text", "").replace("’", "'") == "Pixel Launcher isn't responding"
+               for n in root.iter("node")):
+            wait = next((n for n in root.iter("node") if n.get("package") == "android"
+                         and n.get("text", "").lower() == "wait"), None)
+            if wait is not None:
+                print("El lanzador del emulador está ocupado. Esperar y volver a consultar.")
+                tap_node(wait)
+                time.sleep(3)
+                continue
         labels = []
         for el in root.iter("node"):
             text = (el.get("text", "") + " " + el.get("content-desc", "")).strip()
@@ -36,14 +48,20 @@ def find(label, tap=True):
                 continue
             if label.casefold() not in text.casefold():
                 continue
-            x, y, right, bottom = map(int, re.findall(r"\d+", el.get("bounds")))
-            if right > x and bottom > y:
-                if tap:
-                    shell("input", "tap", str((x + right)//2), str((y + bottom)//2))
-                    time.sleep(1)
+            if tap_node(el, tap):
                 return
         time.sleep(1)
     raise RuntimeError((label, labels))
+
+
+def tap_node(el, tap=True):
+    x, y, right, bottom = map(int, re.findall(r"\d+", el.get("bounds")))
+    if right <= x or bottom <= y:
+        return False
+    if tap:
+        shell("input", "tap", str((x + right)//2), str((y + bottom)//2))
+        time.sleep(1)
+    return True
 
 
 if os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1":
