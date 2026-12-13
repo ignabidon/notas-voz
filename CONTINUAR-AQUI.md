@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-**Firma permanente tras el APK 39.** Ver [SEGURIDAD.md](SEGURIDAD.md) y la entrega dictavoz-apk-experimental de main. Cada versión posterior al primer APK permanente se prueba contra la anterior con una nota ficticia. Validación física pendiente.
+**Firma permanente tras el APK 39.** Ver [SEGURIDAD.md](SEGURIDAD.md) y la entrega dictavoz-apk-experimental de main. Cada versión posterior al primer APK permanente se prueba contra la anterior con una nota ficticia. La ejecución 41 se detuvo antes de la entrega. El control de certificado usa apksig sobre el DER. Validación física pendiente.
 
 ## 13/12/2026 · Motorola G56 5G · experimental
 

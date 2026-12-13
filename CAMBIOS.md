@@ -1,3 +1,7 @@
+## 13/12/2026 · Codex · Verificación Android
+
+Tras el fallo de comparación textual en la ejecución 41, se compara el SHA-256 del certificado DER con apksig. El laboratorio prueba aceptación de la clave correcta y rechazo de otra. La firma se conserva.
+
 ## 13/12/2026 · Firma permanente tras el APK 39
 
 Codex · main genera un APK release sin depuración con firma permanente. Se conservan ar.dictavoz.app.exp y ar.dictavoz.app por separado. Los APK de laboratorio y de PR son descartables. Las firmas temporales de 36 y 39 son incompatibles. No desinstalar ni borrar datos. Antes de migrar, exportar y verificar una copia cifrada.

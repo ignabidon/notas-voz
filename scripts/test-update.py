@@ -54,8 +54,19 @@ find("Cuadernos")
 find("Nota en cuaderno nuevo")
 shell("input", "text", marker)
 time.sleep(2)
-if "mInputShown=true" in shell("dumpsys", "input_method"):
-    shell("input", "keyevent", "BACK")
+# La consulta del IME puede fallar durante el cambio de foco. Evitar un
+# Atrás a ciegas, que con teclado oculto sacaría al usuario del editor.
+for attempt in range(3):
+    try:
+        ime = shell("dumpsys", "input_method")
+        if "mInputShown=true" in ime:
+            shell("input", "keyevent", "BACK")
+            time.sleep(1)
+        break
+    except subprocess.CalledProcessError:
+        time.sleep(1)
+else:
+    shell("input", "keyevent", "KEYCODE_ESCAPE")
     time.sleep(1)
 find("Guardar")
 time.sleep(2)
