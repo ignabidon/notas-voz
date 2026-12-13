@@ -1,3 +1,7 @@
+## 13/12/2026 · Codex · Emulador de actualización
+
+El APK 45 pasó la reinstalación y es la primera referencia con firma permanente. El agente de pruebas toca Esperar únicamente en el aviso de Pixel Launcher de Android 15. Conserva la exigencia de encontrar la nota en el APK actualizado.
+
 ## 13/12/2026 · Codex · Verificación Android
 
 Tras el fallo de comparación textual en la ejecución 41, se compara el SHA-256 del certificado DER con apksig. El laboratorio prueba aceptación de la clave correcta y rechazo de otra. La firma se conserva.
