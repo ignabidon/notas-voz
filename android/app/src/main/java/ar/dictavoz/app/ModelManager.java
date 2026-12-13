@@ -108,7 +108,7 @@ public final class ModelManager extends Plugin {
             buildFiles(
                 2232L, "5a6429d21d7a3379dd0861b74510f9f7076f32b563bffc9fcb072482d55ab3be",
                 3837L, "0b7407a4e53a677f826e03c75d409e6f830663932bf43dda3b08c5efa2223279",
-                2840L, "8d753d43dd1af715b29f7b471008e1561aca34deaadfa347d109b60a1d474d84",
+                2840L, "8d753d43dd1af715b29f7b471008e5161aca34deaadfa347d109b60a1d474d84",
                 156780950L, "fcfc6100dc7339e7507e10f8b274350be7c4f8d8b575f0293f94cc0e156d6d24",
                 92324809L, "969f5ac12974340386bf7a02ea6626003e5e2dee396ffc6ab0eec282bf55ba06")));
     }
@@ -350,7 +350,18 @@ public final class ModelManager extends Plugin {
                 } catch (InterruptedException e) {
                     call.reject("Descarga cancelada.", "DV_MODEL_CANCEL");
                 } catch (Exception e) {
-                    call.reject("No se pudo descargar o verificar el modelo. Comprobá tu conexión y volvé a intentar.", "DV_MODEL_ERROR");
+                    String reason = String.valueOf(e.getMessage());
+                    if ("sha256".equals(reason) || "size".equals(reason)) {
+                        call.reject("Archivo incompleto o incorrecto. Reintentá la descarga.", "DV_MODEL_VERIFY");
+                    } else if ("rename".equals(reason)) {
+                        call.reject("No se pudo guardar el archivo. Revisá el espacio libre.", "DV_MODEL_SAVE");
+                    } else if (reason.matches("HTTP [0-9]{3}")) {
+                        call.reject("El servidor respondió " + reason + ". Reintentá más tarde.", "DV_MODEL_HTTP");
+                    } else if (e instanceof java.net.SocketTimeoutException || e instanceof java.net.UnknownHostException) {
+                        call.reject("Falló la conexión. Revisá el Wi-Fi y reintentá.", "DV_MODEL_NETWORK");
+                    } else {
+                        call.reject("No se pudo completar la descarga. Revisá la conexión y el espacio disponible.", "DV_MODEL_ERROR");
+                    }
                 } finally {
                     downloading.set(false);
                 }

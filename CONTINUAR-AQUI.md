@@ -1,5 +1,12 @@
 # CONTINUAR AQUÍ — DictaVoz
 
+## 13/12/2026 · Motorola G56, correcciones locales pendientes de compilar
+
+ChatGPT · rama fix/motorola-navegacion sobre ca64650. Small rechazaba quantize_config.json por dos dígitos invertidos en SHA-256. Se cotejaron los archivos auxiliares y metadatos de pesos de la revisión fija de Xenova/whisper-small. Progreso y errores visibles. Cuadernos abre la lista al tocar la pestaña. Atrás vuelve a Dictar y pide confirmación para salir, con guardado y bloqueo si hay protección. Ajustes de teclado, campo de desbloqueo y contraste de la barra de estado.
+
+Pruebas locales de la rama: 236 de Node y tests/motorola.mjs en Chrome con puente simulado. La suite general de apariencia se interrumpió sin resultado. Pendientes de compilación y prueba física en Android: activar Small con Wi-Fi, esperar la confirmación, reiniciar en modo avión y transcribir. Comprobar barra en ambos temas, teclado, Cuadernos y Atrás con No y Sí, reabrir bloqueada. Sigue pendiente el rendimiento multihilo.
+
+
 > **Última actualización:** 11/12/2026 (`main` con Fases 2B #94, 3A #98, 3B #99, 3C #100 y modelos offline Tiny/Small + docs de Fase 4 y coordinación multi-IA al unirse este PR). **Listo para Fase 4** (validación física en el Motorola G56 5G).
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 

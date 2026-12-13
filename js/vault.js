@@ -513,6 +513,10 @@ async function vaultLockNow(auto = false){
     return false;
   }
   vault.state = 'locked'; vault.cache = new Map(); vault.key = null; vault.audioKey = null;
+  if (vault.exitAfterLock) {
+    vaultSetInert(true);
+    try { await globalThis.Capacitor.Plugins.DictaVozNavigation.exit(); } catch (_) {}
+  }
   location.reload();   // descarta de la memoria y de la pantalla todo el texto descifrado
   return true;
 }
@@ -622,6 +626,11 @@ function vaultInitPasswordToggles(){
     wrap.className = 'pw-field';
     inp.parentElement.insertBefore(wrap, inp);
     wrap.append(inp);
+    const revealField = () => {
+      if (document.activeElement === inp) wrap.scrollIntoView({block:'center',behavior:'instant'});
+    };
+    inp.addEventListener('focus', () => requestAnimationFrame(revealField));
+    window.addEventListener('resize', revealField);
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'pw-toggle ghost';
     btn.textContent = 'Ver';

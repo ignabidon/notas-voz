@@ -273,6 +273,9 @@ const isBundledModel = id => Array.isArray(window.DICTAVOZ_BUNDLED_MODELS) && wi
 function updateModelHint(){
   const curModel = $('model').value;
   $('modelHint').textContent = (MODEL_HELP[curModel] || '') + (isBundledModel(curModel) ? ' Incluido en la app: funciona sin internet.' : '');
+  if (androidModelPlugin() && !isBundledModel(curModel)) {
+    $('modelHint').textContent += androidLocalModels.has(curModel) ? ' Listo sin internet.' : ' Falta descargarlo. Con Wi-Fi, tocá Descargar y esperá la confirmación antes de activar el modo avión.';
+  }
   const now = document.getElementById('ajCalidadNow');
   if (now) { const motor = document.querySelector('input[name="eng"]:checked'); now.textContent = motor?.value === 'native' ? 'Dictado local del navegador' : ($('model').selectedOptions[0]?.textContent || ''); }
   const quick = document.getElementById('betaWhisperLabel');

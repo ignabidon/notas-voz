@@ -15,6 +15,7 @@ function initDictaVozRouter(){
   document.querySelectorAll('[data-delta-view]').forEach(link=>{
     link.addEventListener('click',event=>{
       event.preventDefault();
+      if (link.dataset.deltaView==='transcripcion' && event.isTrusted) document.getElementById('convBack').click();
       const view=chooseDeltaView(link.dataset.deltaView);
       if (window.location.hash!=='#'+view) history.replaceState(null,'','#'+view);
     });
@@ -31,6 +32,45 @@ function initDictaVozRouter(){
   }
   window.addEventListener('hashchange',viewFromHash);
   viewFromHash();
+  const nav = globalThis.Capacitor?.Plugins?.DictaVozNavigation;
+  if (nav && globalThis.Capacitor.isNativePlatform()) {
+    const paintBars = () => nav.appearance({light: document.documentElement.dataset.theme !== 'dark'}).catch(()=>{});
+    new MutationObserver(paintBars).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    paintBars();
+    const prompt = document.getElementById('exitPrompt');
+    let leaving = false;
+    window.addEventListener('dictavozBack', () => {
+      if (leaving) return;
+      const modal = document.querySelector('dialog[open]');
+      if (modal) { modal.requestClose?.(); if (!modal.requestClose) modal.close(); return; }
+      if (document.getElementById('vaultLock').hidden && document.body.dataset.view !== 'grabacion') {
+        chooseDeltaView('grabacion');
+        history.replaceState(null,'','#grabacion');
+        return;
+      }
+      prompt.inert = false;
+      prompt.showModal();
+    });
+    document.getElementById('exitNo').onclick = () => prompt.close();
+    document.getElementById('exitYes').onclick = async () => {
+      if (leaving) return;
+      prompt.close();
+      if (vaultBusy() || vault.transitioning || androidModelBusy || vaultPrivacyHold) {
+        alert('Terminá la tarea pendiente o recuperá el borrador antes de salir.');
+        return;
+      }
+      leaving = true;
+      try {
+        if (vault.state === 'open') {
+          vault.exitAfterLock = true;
+          await vaultLockNow(false);
+        } else {
+          if (vault.state === 'off' && !await saveDraft()) { alert('No se pudo guardar el borrador.'); return; }
+          await nav.exit();
+        }
+      } finally { vault.exitAfterLock = false; leaving = false; }
+    };
+  }
   const startAction=document.getElementById('studioDockStart'),startButton=document.getElementById('rec');
   const syncStart=()=>{startAction.disabled=startButton.disabled;};
   new MutationObserver(syncStart).observe(startButton,{attributes:true,attributeFilter:['disabled']});

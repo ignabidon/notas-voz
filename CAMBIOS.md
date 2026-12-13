@@ -1,3 +1,9 @@
+## 13/12/2026 · Motorola G56, correcciones locales pendientes de compilar
+
+ChatGPT · rama fix/motorola-navegacion sobre ca64650. Small rechazaba quantize_config.json por dos dígitos invertidos en SHA-256. Se cotejaron los archivos auxiliares y metadatos de pesos de la revisión fija de Xenova/whisper-small. Progreso y errores visibles. Cuadernos abre la lista al tocar la pestaña. Atrás vuelve a Dictar y pide confirmación para salir, con guardado y bloqueo si hay protección. Ajustes de teclado, campo de desbloqueo y contraste de la barra de estado.
+
+Pruebas locales de la rama: 236 de Node y tests/motorola.mjs en Chrome con puente simulado. La suite general de apariencia se interrumpió sin resultado. Pendientes de compilación y prueba física en Android: activar Small con Wi-Fi, esperar la confirmación, reiniciar en modo avión y transcribir. Comprobar barra en ambos temas, teclado, Cuadernos y Atrás con No y Sí, reabrir bloqueada. Sigue pendiente el rendimiento multihilo.
+
 ## 12/12/2026 · Android: botón «Ver/Ocultar contraseña», márgenes de barra superior (Android 15) y multi-hilo WASM (`COOP/COEP`) (Antigravity; rama `feat/android-ux-y-multihilo`, base `319cccb`)
 
 - **Validación física previa confirmada por Ignacio en Motorola G56 5G (APK `8d052c6`):** desbloqueo con **huella nativa (Fase 3A)**, persistencia en **almacenamiento privado (Fase 2B)** tras cerrar y reabrir, **Whisper Base 100 % offline en modo avión** con audio cifrado íntegro (`96 KB` en `123 ms`) y adelanto en pausa (#97, espera tras Detener: `16,31 s` para 30 s en 1 hilo de CPU).

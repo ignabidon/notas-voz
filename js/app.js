@@ -1716,7 +1716,7 @@ function ensureModel(){
   const bundledModels = [...new Set([...(Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []), ...androidLocalModels])];
   // M4: en Android impedir descargas silenciosas durante la transcripción si el modelo no está descargado.
   if (androidModelPlugin() && !bundledModels.includes(model)) {
-    modelErr = 'Este modelo no está descargado. Tocá «Descargar sin internet» en Ajustes › Transcripción o elegí Whisper Base (incluido).';
+    modelErr = 'Este modelo no está descargado. Tocá «Descargar para usar sin internet» en Ajustes › Transcripción o elegí Whisper Base (incluido).';
     logDiag('Modelo no descargado en Android: ' + model);
     return Promise.reject(new Error(modelErr));
   }
@@ -1734,12 +1734,20 @@ async function initAndroidModels(){
   box.hidden = false;
   const labelOf = id => id.endsWith('tiny') ? 'Whisper Tiny (rápido)' : id.endsWith('small') ? 'Whisper Small (preciso)' : id;
   const mbStr = b => Math.round((b || 0) / (1024 * 1024)) + ' MB';
+  let current = '', progress = '';
+  const report = value => {
+    progress = value;
+    msg.textContent = value;
+    const status = list.querySelector('[data-progress]');
+    if (status) status.textContent = value;
+  };
   const render = async () => {
     let info;
     try { info = await plugin.listModels(); } catch (e) { msg.textContent = 'No se pudo consultar el estado de los modelos locales.'; return; }
     androidLocalModels.clear();
     (Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []).forEach(m => androidLocalModels.add(m));
     (info && Array.isArray(info.installed) ? info.installed : []).forEach(m => androidLocalModels.add(m));
+    if (typeof updateModelHint === 'function') updateModelHint();
     list.textContent = '';
     const baseRow = document.createElement('div'); baseRow.className = 'row';
     const baseTxt = document.createElement('span'); baseTxt.className = 'hint';
@@ -1760,18 +1768,37 @@ async function initAndroidModels(){
         };
         row.append(del);
       } else {
-        const dl = document.createElement('button'); dl.type = 'button'; dl.textContent = 'Descargar sin internet';
+        const dl = document.createElement('button'); dl.type = 'button'; dl.textContent = 'Descargar para usar sin internet';
         dl.disabled = androidModelBusy;
+        if (androidModelBusy && current === item.id) {
+          dl.dataset.progress = 'true';
+          dl.textContent = progress;
+        }
         dl.onclick = async () => {
           if (androidModelBusy) return;
-          androidModelBusy = true; msg.textContent = 'Descargando ' + labelOf(item.id) + '…'; await render();
+          if (navigator.onLine === false) { report('Conectate a internet para descargar el modelo. Después funciona en modo avión.'); msg.scrollIntoView({block:'center'}); return; }
+          androidModelBusy = true;
+          current = item.id;
+          dl.disabled = true;
+          dl.dataset.progress = 'true';
+          report('Descargando ' + labelOf(item.id) + '… Mantené la conexión hasta que termine.');
           try {
+            await render();
             await plugin.downloadModel({model: item.id});
+            const check = await plugin.listModels();
+            if (!check.installed?.includes(item.id)) throw new Error('No se confirmó la instalación. Volvé a intentar con conexión.');
+            androidLocalModels.add(item.id);
             ready = null;
-            msg.textContent = labelOf(item.id) + ' verificado y listo para usar sin internet.';
+            report(labelOf(item.id) + ' verificado y listo para usar sin internet.');
           } catch (e) {
             msg.textContent = (e && e.code === 'DV_MODEL_CANCEL') ? 'Descarga cancelada.' : ((e && e.message) || 'No se pudo descargar el modelo.');
-          } finally { androidModelBusy = false; await render(); }
+            logDiag('Descarga ' + item.id + ': ' + (e?.code || 'sin confirmar'));
+          } finally {
+            androidModelBusy = false;
+            current = '';
+            await render();
+            if (box.getClientRects().length) msg.scrollIntoView({block:'center'});
+          }
         };
         row.append(dl);
       }
@@ -1786,7 +1813,7 @@ async function initAndroidModels(){
   };
   if (typeof plugin.addListener === 'function') {
     plugin.addListener('modelProgress', p => {
-      if (p && msg) msg.textContent = 'Descargando ' + labelOf(p.model || '') + ': ' + (p.pct || 0) + '% (' + mbStr(p.doneBytes) + ' / ' + mbStr(p.totalBytes) + ')';
+      if (androidModelBusy && p?.model === current) report('Descargando ' + labelOf(p.model || '') + ': ' + (p.pct || 0) + '% (' + mbStr(p.doneBytes) + ' / ' + mbStr(p.totalBytes) + ')');
     });
   }
   await render();
