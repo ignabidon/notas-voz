@@ -1,12 +1,14 @@
 # CONTINUAR AQUÍ — DictaVoz
 
+**Firma permanente tras el APK 39.** Ver [SEGURIDAD.md](SEGURIDAD.md) y la entrega dictavoz-apk-experimental de main. Cada versión posterior al primer APK permanente se prueba contra la anterior con una nota ficticia. Validación física pendiente.
+
 ## 13/12/2026 · Motorola G56 5G · experimental
 
 ChatGPT implementó en `ed2052d` la corrección SHA-256 de quantize_config.json de Small, el progreso y confirmación sin conexión, Cuadernos, Atrás con guardado y bloqueo, contraste y formularios. Codex revisó sobre `ca64650`, amplió los errores de red y almacenamiento, protegió la salida durante el guardado de notas y agregó pruebas de navegación y descarga nativa con reapertura en modo avión.
 
 - Laboratorio local inicial: 236 pruebas de Node y Motorola en Chrome con puente simulado. Consultar Actions para el resultado de apariencia, compilación y emulador API 35.
 - Prueba física anterior del 13/12: Base, 38 s de audio, espera 19,57 s, CPU, 1 hilo, página sin aislamiento. COOP/COEP no garantizan aislamiento en WebView. La [API de AndroidX](https://developer.android.com/reference/androidx/webkit/Profile#setCrossOriginIsolatedAllowlist(java.util.Set)) permite relajar la garantía de separación de procesos. No se habilita. Evaluar inferencia nativa por separado.
-- Firma experimental efímera: cada ejecución genera su propia clave. Los certificados de 8d052c6 y ca64650 difieren. La prueba de migración usa una clave común dentro del trabajo. No desinstalar ni borrar datos. Hace falta la clave original para actualizar en el lugar.
+- Hasta la versión 39 la firma experimental era efímera. Los certificados de 8d052c6 y ca64650 difieren. La prueba de migración usa una clave común dentro del trabajo. No desinstalar ni borrar datos. Hace falta la clave original para actualizar en el lugar.
 - Pendiente en el Motorola con datos inventados: Small en modo avión tras reiniciar, barra en ambos temas, teclado, contraseña y huella, Cuadernos, salida, recuperación, copias y exportaciones.
 
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.

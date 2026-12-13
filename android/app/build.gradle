@@ -19,17 +19,6 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            def ksPath = System.getenv("DICTAVOZ_KEYSTORE_PATH")
-            if (ksPath) {
-                storeFile file(ksPath)
-                storePassword System.getenv("DICTAVOZ_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("DICTAVOZ_KEY_ALIAS")
-                keyPassword System.getenv("DICTAVOZ_KEY_PASSWORD")
-            }
-        }
-    }
     buildTypes {
         debug {
             applicationIdSuffix ".exp"
@@ -38,8 +27,10 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (System.getenv("DICTAVOZ_KEYSTORE_PATH")) {
-                signingConfig signingConfigs.release
+            // La firma se aplica fuera de Gradle, en un runner aislado.
+            if (System.getenv("TIPO_APK") == "experimental") {
+                applicationIdSuffix ".exp"
+                versionNameSuffix "-exp"
             }
         }
     }

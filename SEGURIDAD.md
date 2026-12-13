@@ -1,4 +1,11 @@
 # SEGURIDAD.md — Revisión de seguridad de DictaVoz
+## 13/12/2026 · Firma permanente tras el APK 39
+
+Codex · main genera un APK release sin depuración con firma permanente. Se conservan ar.dictavoz.app.exp y ar.dictavoz.app por separado. Los APK de laboratorio y de PR son descartables. Las firmas temporales de 36 y 39 son incompatibles. No desinstalar ni borrar datos. Antes de migrar, exportar y verificar una copia cifrada.
+
+- Entorno dictavoz-firma limitado a main. Solo el paso apksigner recibe los secretos en un runner sin checkout. Certificado SHA-256 4D5F5DA3D107F5237ED944BA7341057CCEA949624528B1693076613161BAC510. Respaldo PKCS#12 cifrado fuera del repositorio con contraseña protegida por DPAPI. Guardar también la contraseña en un gestor seguro antes de perder el perfil de Windows.
+- Además del laboratorio de migración, audio y modelos, se requiere una prueba de instalación firmada con una nota ficticia en Android 15. Cada canal usa su último borrador de GitHub DictaVoz-CI como referencia. No publicar ni borrar esa referencia. Solo la primera entrega admite reinstalación sin versión previa. Usar iniciar_canal exclusivamente para el alta de un canal nuevo. Consultar Actions y confirmar aparte en el Motorola.
+
 
 > **Leer antes de editar código.** Este archivo es el registro vigente de la revisión de seguridad iniciada el 15/11/2026. No reiniciar la revisión desde cero: continuar los pendientes y actualizar este archivo junto con [CAMBIOS.md](CAMBIOS.md).
 > - **Última actualización:** 8/12/2026 (Fase 2A móvil `M4`: proyecto Capacitor Android `ar.dictavoz.app` con `allowBackup="false"`, exclusión total en `data_extraction_rules.xml`, `usesCleartextTraffic="false"`, permisos mínimos y verificación SHA-256 de Whisper Base embebido offline).

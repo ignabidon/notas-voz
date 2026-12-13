@@ -1,3 +1,10 @@
+## 13/12/2026 · Firma permanente tras el APK 39
+
+Codex · main genera un APK release sin depuración con firma permanente. Se conservan ar.dictavoz.app.exp y ar.dictavoz.app por separado. Los APK de laboratorio y de PR son descartables. Las firmas temporales de 36 y 39 son incompatibles. No desinstalar ni borrar datos. Antes de migrar, exportar y verificar una copia cifrada.
+
+- Entorno dictavoz-firma limitado a main. Solo el paso apksigner recibe los secretos en un runner sin checkout. Certificado SHA-256 4D5F5DA3D107F5237ED944BA7341057CCEA949624528B1693076613161BAC510. Respaldo PKCS#12 cifrado fuera del repositorio con contraseña protegida por DPAPI. Guardar también la contraseña en un gestor seguro antes de perder el perfil de Windows.
+- Además del laboratorio de migración, audio y modelos, se requiere una prueba de instalación firmada con una nota ficticia en Android 15. Cada canal usa su último borrador de GitHub DictaVoz-CI como referencia. No publicar ni borrar esa referencia. Solo la primera entrega admite reinstalación sin versión previa. Usar iniciar_canal exclusivamente para el alta de un canal nuevo. Consultar Actions y confirmar aparte en el Motorola.
+
 ## 13/12/2026 · Motorola G56 5G · experimental
 
 ChatGPT implementó en `ed2052d` la corrección SHA-256 de quantize_config.json de Small, el progreso y confirmación sin conexión, Cuadernos, Atrás con guardado y bloqueo, contraste y formularios. Codex revisó sobre `ca64650`, amplió los errores de red y almacenamiento, protegió la salida durante el guardado de notas y agregó pruebas de navegación y descarga nativa con reapertura en modo avión.
