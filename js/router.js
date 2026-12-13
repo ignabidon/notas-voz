@@ -51,11 +51,12 @@ function initDictaVozRouter(){
       prompt.inert = false;
       prompt.showModal();
     });
-    document.getElementById('exitNo').onclick = () => prompt.close();
+    prompt.addEventListener('cancel', e => { if (leaving) e.preventDefault(); });
+    document.getElementById('exitNo').onclick = () => { if (!leaving) prompt.close(); };
     document.getElementById('exitYes').onclick = async () => {
       if (leaving) return;
-      prompt.close();
-      if (vaultBusy() || vault.transitioning || androidModelBusy || vaultPrivacyHold) {
+      if (vaultBusy() || convSaving || vault.transitioning || androidModelBusy || vaultPrivacyHold) {
+        prompt.close();
         alert('Terminá la tarea pendiente o recuperá el borrador antes de salir.');
         return;
       }
@@ -68,7 +69,11 @@ function initDictaVozRouter(){
           if (vault.state === 'off' && !await saveDraft()) { alert('No se pudo guardar el borrador.'); return; }
           await nav.exit();
         }
-      } finally { vault.exitAfterLock = false; leaving = false; }
+      } finally {
+        vault.exitAfterLock = false;
+        leaving = false;
+        prompt.close();
+      }
     };
   }
   const startAction=document.getElementById('studioDockStart'),startButton=document.getElementById('rec');

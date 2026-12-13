@@ -353,11 +353,13 @@ public final class ModelManager extends Plugin {
                     String reason = String.valueOf(e.getMessage());
                     if ("sha256".equals(reason) || "size".equals(reason)) {
                         call.reject("Archivo incompleto o incorrecto. Reintentá la descarga.", "DV_MODEL_VERIFY");
-                    } else if ("rename".equals(reason)) {
+                    } else if ("rename".equals(reason) || "mkdir".equals(reason)
+                            || reason.contains("ENOSPC") || reason.contains("EROFS") || reason.contains("EACCES")) {
                         call.reject("No se pudo guardar el archivo. Revisá el espacio libre.", "DV_MODEL_SAVE");
                     } else if (reason.matches("HTTP [0-9]{3}")) {
                         call.reject("El servidor respondió " + reason + ". Reintentá más tarde.", "DV_MODEL_HTTP");
-                    } else if (e instanceof java.net.SocketTimeoutException || e instanceof java.net.UnknownHostException) {
+                    } else if (e instanceof java.net.SocketTimeoutException || e instanceof java.net.UnknownHostException
+                            || e instanceof java.net.SocketException || e instanceof javax.net.ssl.SSLException) {
                         call.reject("Falló la conexión. Revisá el Wi-Fi y reintentá.", "DV_MODEL_NETWORK");
                     } else {
                         call.reject("No se pudo completar la descarga. Revisá la conexión y el espacio disponible.", "DV_MODEL_ERROR");

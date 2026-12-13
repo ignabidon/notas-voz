@@ -1,13 +1,14 @@
 # CONTINUAR AQUÍ — DictaVoz
 
-## 13/12/2026 · Motorola G56, correcciones locales pendientes de compilar
+## 13/12/2026 · Motorola G56 5G · experimental
 
-ChatGPT · rama fix/motorola-navegacion sobre ca64650. Small rechazaba quantize_config.json por dos dígitos invertidos en SHA-256. Se cotejaron los archivos auxiliares y metadatos de pesos de la revisión fija de Xenova/whisper-small. Progreso y errores visibles. Cuadernos abre la lista al tocar la pestaña. Atrás vuelve a Dictar y pide confirmación para salir, con guardado y bloqueo si hay protección. Ajustes de teclado, campo de desbloqueo y contraste de la barra de estado.
+ChatGPT implementó en `ed2052d` la corrección SHA-256 de quantize_config.json de Small, el progreso y confirmación sin conexión, Cuadernos, Atrás con guardado y bloqueo, contraste y formularios. Codex revisó sobre `ca64650`, amplió los errores de red y almacenamiento, protegió la salida durante el guardado de notas y agregó pruebas de navegación y descarga nativa con reapertura en modo avión.
 
-Pruebas locales de la rama: 236 de Node y tests/motorola.mjs en Chrome con puente simulado. La suite general de apariencia se interrumpió sin resultado. Pendientes de compilación y prueba física en Android: activar Small con Wi-Fi, esperar la confirmación, reiniciar en modo avión y transcribir. Comprobar barra en ambos temas, teclado, Cuadernos y Atrás con No y Sí, reabrir bloqueada. Sigue pendiente el rendimiento multihilo.
+- Laboratorio local inicial: 236 pruebas de Node y Motorola en Chrome con puente simulado. Consultar Actions para el resultado de apariencia, compilación y emulador API 35.
+- Prueba física anterior del 13/12: Base, 38 s de audio, espera 19,57 s, CPU, 1 hilo, página sin aislamiento. COOP/COEP no garantizan aislamiento en WebView. La [API de AndroidX](https://developer.android.com/reference/androidx/webkit/Profile#setCrossOriginIsolatedAllowlist(java.util.Set)) permite relajar la garantía de separación de procesos. No se habilita. Evaluar inferencia nativa por separado.
+- Firma experimental efímera: cada ejecución genera su propia clave. Los certificados de 8d052c6 y ca64650 difieren. La prueba de migración usa una clave común dentro del trabajo. No desinstalar ni borrar datos. Hace falta la clave original para actualizar en el lugar.
+- Pendiente en el Motorola con datos inventados: Small en modo avión tras reiniciar, barra en ambos temas, teclado, contraseña y huella, Cuadernos, salida, recuperación, copias y exportaciones.
 
-
-> **Última actualización:** 11/12/2026 (`main` con Fases 2B #94, 3A #98, 3B #99, 3C #100 y modelos offline Tiny/Small + docs de Fase 4 y coordinación multi-IA al unirse este PR). **Listo para Fase 4** (validación física en el Motorola G56 5G).
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
 
 ---
@@ -55,7 +56,7 @@ Pruebas locales de la rama: 236 de Node y tests/motorola.mjs en Chrome con puent
 
 ---
 
-## Trabajo en curso (11/12/2026)
+## Trabajo en curso (13/12/2026)
 
 - **Fase 3 completa en código y CI:** 3A (huella nativa Keystore + `BiometricPrompt`), 3B (exportación directa SAF por bloques de 512 KiB) y 3C (original recuperable cifrado `AO`, cerrando `Q2`).
 - **Siguiente etapa:** **Fase 4** (validación física en el Motorola G56 5G con datos 100 % inventados).
@@ -72,7 +73,7 @@ Pruebas locales de la rama: 236 de Node y tests/motorola.mjs en Chrome con puent
 ## Estado de las pruebas (tres niveles, siempre separados)
 
 - **Código guardado:** `main` con #96 (`aae3e6c`), #97 (`247209a`), Fase 2B (#94, `f6bb3cd`), Fase 3A (#98, `3d3748a`), Fase 3B (#99, `5657720`), Fase 3C (#100, `bd43103`) y `feat/modelos-offline-y-docs` al unirse este PR.
-- **Pruebas técnicas:** **235/235 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **23 suites de Chrome**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
+- **Pruebas técnicas:** **236/236 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **24 suites de Chrome previstas**, compilación del APK y pruebas en emulador Android 15 (arranque + actualización/migración/copia en `PrivateStorageTest`).
 - **Probado físicamente en el Motorola G56 5G:**
   - **12/12/2026 (APK `8d052c6`):** almacenamiento privado (Fase 2B), desbloqueo con **huella nativa (Fase 3A)** tras cerrar y reabrir, **Whisper Base 100 % offline en modo avión** (30 s con pausa → audio cifrado `96 KB` íntegro, espera tras Detener `16,31 s` en 1 hilo).
   - **9/12/2026 (APK anterior):** instalación, arranque y uso básico confirmados por Ignacio.

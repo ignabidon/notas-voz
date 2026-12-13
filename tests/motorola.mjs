@@ -76,6 +76,18 @@ try {
   assert.equal(await back(),'grabacion');
   await back();
   assert.equal(await run('exitPrompt.open'),true);
+  assert.equal(await run('exitTitle.textContent.trim()'),'¿Estás seguro de que quieres salir?');
+  await back();
+  assert.equal(await run('exitPrompt.open'),false);
+  for (const view of ['anonimizar','transcripcion']) {
+    await ir(view);
+    assert.equal(await back(),'grabacion');
+  }
+  await run('androidModelBusy=true');
+  await back();
+  assert.equal(await run('exitYes.onclick().then(()=>exits)'),0);
+  await run('androidModelBusy=false');
+  await back();
   assert.equal(await run("exitNo.click();exits"),0);
   await back();
   assert.equal(await run("exitYes.onclick().then(()=>exits)"),1);

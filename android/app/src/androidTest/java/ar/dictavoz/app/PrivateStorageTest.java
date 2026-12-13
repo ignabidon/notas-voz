@@ -61,6 +61,28 @@ public class PrivateStorageTest {
                 throw new AssertionError("Inicio bloqueado: " + js(view, "JSON.stringify([document.documentElement.dataset.androidStoragePhase,"
                     + "document.documentElement.dataset.androidStorageError])"));
             }
+            if ("models".equals(args.getString("phase")) || "offline".equals(args.getString("phase"))) {
+                boolean install = "models".equals(args.getString("phase"));
+                assertNotNull(activity.getBridge().getPlugin("DictaVozNavigation"));
+                js(view, "window.modelResult=null;(async()=>{"
+                    + "await Capacitor.Plugins.DictaVozNavigation.appearance({light:true});"
+                    + "const plugin=Capacitor.Plugins.DictaVozModels;"
+                    + "for(const model of ['Xenova/whisper-small','Xenova/whisper-tiny']){"
+                    + (install ? "await plugin.downloadModel({model});" : "")
+                    + "if(!(await plugin.listModels()).installed.includes(model))throw Error(model);"
+                    + "const r=await fetch('/models/'+model+'/quantize_config.json');"
+                    + "if(!r.ok)throw Error('offline');await r.json();}"
+                    + "})().then(()=>window.modelResult='ok',e=>window.modelResult=String(e.message));");
+                for (int i = 0; i < 360; i++) {
+                    Object result = js(view, "window.modelResult");
+                    if (result instanceof String) {
+                        assertEquals("ok", result);
+                        return;
+                    }
+                    SystemClock.sleep(1000);
+                }
+                throw new AssertionError("Tiempo agotado en modelos");
+            }
             String copy = args.getString("copy");
             String pass = JSONObject.quote(PASS);
             String backup = "const made = await copiaMake(null,{completa:true});"
