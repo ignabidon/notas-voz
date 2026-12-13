@@ -1004,3 +1004,11 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 .pw-field{display:flex;align-items:stretch;gap:8px}
 .pw-field input{flex:1;min-width:0}
 .pw-toggle{flex:none;min-height:48px;min-width:72px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--btn-ink);font-size:13px;font-weight:600}
+
+.vault-lock-card .pw-toggle{width:auto;margin:0}
+.vault-lock-card .pw-field{margin-top:6px}
+.vault-lock-card .pw-field input{margin:0;width:0}
+.pw-field{scroll-margin-block:16px}
+#exitPrompt{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(90%,360px);text-align:center}
+#exitPrompt button{min-width:40%;margin:8px 2px}
+#exitPrompt::backdrop{background:rgb(0 0 0 / .45)}

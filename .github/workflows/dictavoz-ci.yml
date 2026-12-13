@@ -34,6 +34,9 @@ jobs:
       - name: DictaVoz UI · General (Chrome, estados simulados)
         run: node tests/dictavoz-ui-general.mjs
         timeout-minutes: 3
+      - name: DictaVoz UI · Motorola con puente simulado
+        run: node tests/motorola.mjs
+        timeout-minutes: 3
       - name: DictaVoz UI · Protección cifrada y huella simulada (Chrome)
         run: node tests/dictavoz-ui-cifrado.mjs
         timeout-minutes: 4

@@ -360,3 +360,9 @@ test('Android 15 márgenes, multi-hilo COOP/COEP y botón Ver contraseña', () =
   assert.match(html, /if \(globalThis\.crossOriginIsolated && cores > 1\)/);
   assert.match(html, /numThreads = Math\.min\(4, cores\)/);
 });
+
+test('Small: SHA-256 del archivo quantize_config.json de la revisión publicada', async () => {
+  const {readFileSync} = await import('node:fs');
+  const src = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/ModelManager.java', import.meta.url), 'utf8');
+  assert.match(src, /2d67713f236afa48a18992566e7647f6ca848e13[\s\S]*?2840L, "8d753d43dd1af715b29f7b471008e5161aca34deaadfa347d109b60a1d474d84"/);
+});

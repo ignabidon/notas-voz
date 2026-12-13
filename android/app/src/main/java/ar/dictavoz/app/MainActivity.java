@@ -186,6 +186,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BiometricVault.class);
         registerPlugin(FileExporter.class);
         registerPlugin(ModelManager.class);
+        registerPlugin(Navigation.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {
@@ -203,12 +204,18 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         // Respetar barra de estado (hora, Wi-Fi, batería) y barra de navegación en Android 15 edge-to-edge.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (getBridge() == null) { finish(); return; }
+                getBridge().triggerWindowJSEvent("dictavozBack");
+            }
+        });
         View root = findViewById(android.R.id.content);
         if (root != null) {
             ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom));
                 return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(root);

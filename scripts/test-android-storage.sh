@@ -28,3 +28,8 @@ adb shell pm clear "$P" | grep -q '^Success'
 run_case restore "$COPY"
 adb shell am force-stop "$P"
 run_case verify
+run_case models
+adb shell am force-stop "$P"
+adb shell cmd connectivity airplane-mode enable
+trap 'adb shell cmd connectivity airplane-mode disable' EXIT
+run_case offline
