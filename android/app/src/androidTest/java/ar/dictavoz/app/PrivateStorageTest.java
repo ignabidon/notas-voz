@@ -136,7 +136,7 @@ public class PrivateStorageTest {
                     + "const r=await k2RestoreEmpty(new Blob([bytes])," + pass + ");"
                     + "if(r.audios!==1||r.fragmentos!==3)throw Error('restauracion-incompleta');return 'ok';";
             } else {
-                task = "if(vault.state!=='locked')throw Error('no-bloqueada');"
+                task = "if(vault.state!=='locked')throw Error('no-bloqueada-'+vault.state);"
                     + "await vault.unlockPassword(" + pass + ");await vaultAfterUnlock();"
                     + "if(localStorage.getItem(VAULT_HEADER)!==null||localStorage.getItem(CONV_KEY)!==null)throw Error('almacen-anterior');"
                     + "const note=JSON.parse(vaultStore.getItem(CONV_KEY));"
@@ -155,6 +155,11 @@ public class PrivateStorageTest {
             JSONObject result = new JSONObject(waitFor(view, "JSON.stringify(window.__dvResult||null)==='null'?null:JSON.stringify(window.__dvResult)",
                 "No terminó la operación de almacenamiento").toString());
             assertTrue(result.optString("error"), result.has("value"));
+            if (legacy) {
+                // La escritura a disco de Web Storage del APK antiguo es diferida.
+                assertEquals(Boolean.TRUE, js(view, "!!localStorage.getItem(VAULT_HEADER)"));
+                SystemClock.sleep(6000);
+            }
             if (export) {
                 try (FileOutputStream out = ins.getTargetContext().openFileOutput("android-test-copy.b64", 0)) {
                     out.write(result.getString("value").getBytes(StandardCharsets.US_ASCII));
