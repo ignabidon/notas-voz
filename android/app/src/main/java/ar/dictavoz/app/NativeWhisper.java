@@ -102,7 +102,14 @@ public final class NativeWhisper extends Plugin {
                 }
             } catch (Exception | LinkageError | OutOfMemoryError e) {
                 release();
-                call.reject("Inferencia nativa interrumpida", "DV_NATIVE_RUN_" + e.getClass().getSimpleName());
+                String code = "DV_NATIVE_RUN_" + e.getClass().getSimpleName();
+                for (StackTraceElement frame : e.getStackTrace()) {
+                    if (frame.getClassName().startsWith("ar.dictavoz.app.")) {
+                        code += "_" + frame.getMethodName() + "_" + frame.getLineNumber();
+                        break;
+                    }
+                }
+                call.reject("Inferencia nativa interrumpida", code);
             }
         });
     }

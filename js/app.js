@@ -1763,7 +1763,7 @@ function makeEngine(){
       const value = await plugin[m.action](m.args);
       if (active) w.postMessage({type:'nativeReply', ok:true, value});
     } catch (e) {
-      if (active && /^DV_NATIVE_[A-Za-z_]+$/.test(e?.code || '')) logDiag('Motor local: ' + e.code);
+      if (active && /^DV_NATIVE_[A-Za-z_0-9]+$/.test(e?.code || '')) logDiag('Motor local: ' + e.code);
       if (active) w.postMessage({type:'nativeReply', ok:false});
     }
   };

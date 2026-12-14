@@ -56,7 +56,7 @@ final class WhisperCpu implements AutoCloseable {
 
     List<Integer> run(byte[] mel, long[] prefix, boolean[] excluded, OrtSession.RunOptions opts)
             throws OrtException {
-        List<Integer> tokens = new ArrayList<>();
+        if (prefix.length < 4) throw new IllegalArgumentException();
         // La rama inicial no lee los tensores past. Usar una posición ficticia
         // evita depender de buffers directos de tamaño cero en Android.
         try (OnnxTensor features = OnnxTensor.createTensor(env,
@@ -66,35 +66,62 @@ final class WhisperCpu implements AutoCloseable {
              OnnxTensor empty = OnnxTensor.createTensor(env, FloatBuffer.allocate(heads*64), new long[]{1,heads,1,64});
              OnnxTensor no = OnnxTensor.createTensor(env, new boolean[]{false});
              OnnxTensor yes = OnnxTensor.createTensor(env, new boolean[]{true})) {
-            Map<String, OnnxTensor> in = new HashMap<>();
-            in.put("encoder_hidden_states", (OnnxTensor)enc.get("last_hidden_state").get());
-            OrtSession.Result first = null, last = null;
-            try {
-                long[] ids = prefix;
-                while (tokens.size() + prefix.length < 448) {
-                    in.put("use_cache_branch", first == null ? no : yes);
-                    for (Map.Entry<String,String> entry : past.entrySet()) {
-                        OrtSession.Result owner = entry.getKey().contains(".encoder.") ? first : last;
-                        in.put(entry.getKey(), owner == null ? empty :
-                                (OnnxTensor)owner.get(entry.getValue()).get());
-                    }
-                    try (OnnxTensor input = OnnxTensor.createTensor(env, LongBuffer.wrap(ids), new long[]{1,ids.length})) {
-                        in.put("input_ids", input);
-                        OrtSession.Result step = decoder.run(in, outputs, opts);
-                        if (last != null && last != first) last.close();
-                        last = step;
-                        if (first == null) first = step;
-                    }
-                    int token = next(last, excluded, tokens.isEmpty());
-                    if (token == 50257) return tokens;
-                    tokens.add(token);
-                    ids = new long[]{token};
-                }
-                throw new IllegalStateException("Límite de tokens");
-            } finally {
-                if (last != null && last != first) last.close();
-                if (first != null) first.close();
+            OnnxTensor hidden = (OnnxTensor)enc.get("last_hidden_state").get();
+            List<Integer> tokens = decode(hidden, empty, no, yes, prefix, excluded, opts);
+            // Ante un bucle con el prompt regional, reusar el codificador y
+            // reiniciar solo el decodificador con los cuatro tokens de control.
+            if (tokens == null && prefix.length > 4) {
+                tokens = decode(hidden, empty, no, yes,
+                        Arrays.copyOfRange(prefix, prefix.length - 4, prefix.length), excluded, opts);
             }
+            if (tokens == null) throw new IllegalStateException("Límite de tokens");
+            return tokens;
+        }
+    }
+
+    private boolean looping(List<Integer> tokens) {
+        int n = tokens.size();
+        if (n < 24) return false;
+        for (int width = 1; width <= 16 && width * 5 <= n; width++) {
+            int j = n - 1;
+            while (j >= n - width * 4 && tokens.get(j).equals(tokens.get(j - width))) j--;
+            if (j < n - width * 4) return true;
+        }
+        return false;
+    }
+
+    private List<Integer> decode(OnnxTensor hidden, OnnxTensor empty, OnnxTensor no, OnnxTensor yes,
+            long[] prefix, boolean[] excluded, OrtSession.RunOptions opts) throws OrtException {
+        List<Integer> tokens = new ArrayList<>();
+        Map<String, OnnxTensor> in = new HashMap<>();
+        in.put("encoder_hidden_states", hidden);
+        OrtSession.Result first = null, last = null;
+        try {
+            long[] ids = prefix;
+            while (tokens.size() + prefix.length < 448) {
+                in.put("use_cache_branch", first == null ? no : yes);
+                for (Map.Entry<String,String> entry : past.entrySet()) {
+                    OrtSession.Result owner = entry.getKey().contains(".encoder.") ? first : last;
+                    in.put(entry.getKey(), owner == null ? empty :
+                            (OnnxTensor)owner.get(entry.getValue()).get());
+                }
+                try (OnnxTensor input = OnnxTensor.createTensor(env, LongBuffer.wrap(ids), new long[]{1,ids.length})) {
+                    in.put("input_ids", input);
+                    OrtSession.Result step = decoder.run(in, outputs, opts);
+                    if (last != null && last != first) last.close();
+                    last = step;
+                    if (first == null) first = step;
+                }
+                int token = next(last, excluded, tokens.isEmpty());
+                if (token == 50257) return tokens;
+                tokens.add(token);
+                if (prefix.length > 4 && looping(tokens)) return null;
+                ids = new long[]{token};
+            }
+            return null;
+        } finally {
+            if (last != null && last != first) last.close();
+            if (first != null) first.close();
         }
     }
 

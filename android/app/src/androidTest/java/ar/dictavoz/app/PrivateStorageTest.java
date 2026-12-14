@@ -83,7 +83,7 @@ public class PrivateStorageTest {
                         + "if(readyCpu.backend!=='CPU nativa')throw Error('carga');"
                         + "const t=performance.now();const result=await call({type:'run',audio},[audio.buffer]);"
                         + "if(result.backend!=='CPU nativa')throw Error('inferencia');"
-                        + "if(!/hola|buenos|días|prueba|sonido/i.test(result.text))throw Error('voz no reconocida');"
+                        + "if(!/buenos días|vamos a contar|cuatro|cinco|seis|siete/i.test(result.text))throw Error('voz no reconocida');"
                         + "return 'ok '+Math.round(performance.now()-t)+' ms';"
                         + "})().then(v=>window.testCpu=v,e=>window.testCpu='error '+e.message);");
                     String status = "";
