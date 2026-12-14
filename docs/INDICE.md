@@ -1,7 +1,7 @@
 # DictaVoz · Índice de documentos (qué es cada uno y cuál manda)
 
 > **Para qué sirve:** que cada documento tenga **un solo rol** y que cualquier persona o IA que lea el proyecto reciba exactamente la misma información, sin contradicciones ni nombres mezclados.  
-> **Última actualización:** 11/12/2026 (tablero de demora de transcripción y protocolo de coordinación entre IA).
+> **Última actualización:** 14/12/2026 (se suman manual de usuario, tutorial rápido e investigación de funcionalidades).
 
 ---
 
@@ -34,6 +34,9 @@
 | [COORDINACION-IA.md](COORDINACION-IA.md) | Reglas prácticas para coordinar dos o más IA sobre `ignabidon/notas-voz` sin pisarse | **Vigente** | Si cambia el flujo de ramas o permisos |
 | [PEDIDOS.md](PEDIDOS.md) | Plantillas de pedidos listas para copiar y pegar a cualquier IA | **Vigente** | Cuando cambia el foco de trabajo o las reglas |
 | [PRUEBA-CORTA-MOTOROLA.md](PRUEBA-CORTA-MOTOROLA.md) | Guía breve de verificación física en el Motorola G56 5G (solo datos inventados) | **Vigente** | Al cambiar algo visible o confirmar un paso en el teléfono |
+| [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Manual completo de uso diario de DictaVoz en español rioplatense | **Vigente** | Al cambiar flujos visibles o sumar herramientas de usuario |
+| [TUTORIAL-RAPIDO.md](TUTORIAL-RAPIDO.md) | Guía práctica de primeros 5 minutos con datos ficticios | **Vigente** | Al cambiar el recorrido inicial o las plantillas |
+| [INVESTIGACION-FUNCIONALIDADES.md](INVESTIGACION-FUNCIONALIDADES.md) | Investigación y priorización de próximas funcionalidades locales | **Vigente** | Al evaluar o aprobar nuevas líneas de producto |
 | [../DISENO-CIFRADO.md](../DISENO-CIFRADO.md) | Especificación de la bóveda cifrada AES-GCM y arquitectura de huella para Android | **Vigente** | Solo ante una versión nueva del formato de cifrado |
 | [DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md](DISENO-ALMACENAMIENTO-CIFRADO-2026-11-16.md) | Especificación técnica original de referencia (Etapa E, copias formato 1, originales) | **Referencia congelada** | No se edita salvo para aclarar equivalencias o corregir errores |
 | [../CAMBIOS.md](../CAMBIOS.md) | Bitácora técnica cronológica (solo se agregan entradas arriba) | **Vigente (histórico)** | Una entrada nueva arriba en cada entrega |

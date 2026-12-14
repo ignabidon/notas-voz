@@ -58,8 +58,9 @@ ChatGPT implementó en `ed2052d` la corrección SHA-256 de quantize_config.json 
 
 ---
 
-## Trabajo en curso (13/12/2026)
+## Trabajo en curso (14/12/2026)
 
+- **Rama independiente `feat/mejoras-ui-ux-plantillas-docs` (sin fusionar con `main`):** mejoras de diseño visual, modo oscuro, logotipo e icono vectorial/adaptativo, accesibilidad, corrección de textos/ayudas, organización visual de Cuadernos, 6 plantillas de notas clínicas, manual de usuario (`docs/MANUAL-USUARIO.md`), tutorial rápido (`docs/TUTORIAL-RAPIDO.md`) e investigación de nuevas funcionalidades (`docs/INVESTIGACION-FUNCIONALIDADES.md`). Sin cambios en cifrado, almacenamiento, anonimización, recuperación ni arranque de Android.
 - **Fase 3 completa en código y CI:** 3A (huella nativa Keystore + `BiometricPrompt`), 3B (exportación directa SAF por bloques de 512 KiB) y 3C (original recuperable cifrado `AO`, cerrando `Q2`).
 - **Siguiente etapa:** **Fase 4** (validación física en el Motorola G56 5G con datos 100 % inventados).
 

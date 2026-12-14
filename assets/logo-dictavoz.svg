@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" role="img" aria-labelledby="dvLogoTitle">
+  <title id="dvLogoTitle">Logotipo de DictaVoz</title>
+  <!-- Emblema -->
+  <rect x="8" y="8" width="96" height="96" rx="24" fill="#713F60"/>
+  <g fill="none" stroke="#FFFDF8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="46" y="28" width="20" height="34" rx="10" stroke-width="4.5"/>
+    <path d="M36 55a20 20 0 0 0 40 0M56 75v10M46 85h20" stroke-width="4.5"/>
+    <path d="M27 46a30 30 0 0 0 0 18M85 46a30 30 0 0 1 0 18" stroke-width="3.6" stroke-opacity="0.75"/>
+  </g>
+  <!-- Marca tipográfica -->
+  <text x="124" y="61" fill="#302933" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="700" letter-spacing="-0.8">DictaVoz</text>
+  <text x="126" y="86" fill="#655964" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600" letter-spacing="0.4">Notas de voz locales · privacidad primero</text>
+</svg>
