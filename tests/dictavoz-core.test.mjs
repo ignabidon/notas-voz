@@ -2645,3 +2645,19 @@ test('AO (Fase 3C): original recuperable en modelo de cuadernos, restauración, 
   assert.match(html, /id="convExportDialog"/);
   assert.match(html, /convStripOriginals\(convStore\.data\)/);
 });
+
+test('Android: el inicio de captura no prepara el motor nativo antes del primer fragmento', () => {
+  const start = html.match(/async function startWhisper\(\)\{[\s\S]*?\n\}/)[0];
+  const block = start.slice(start.indexOf('  // En Android nativo'), start.indexOf('  timer = setInterval'));
+  assert.ok(block.includes('Preparación nativa diferida'));
+  const check = new Function('globalThis', '$', 'ready', 'readyKey', 'ensureModel', 'logDiag', block);
+  for (const [native, plugin, accel, expected] of [[true,true,'auto',0],[true,true,'cpu',1],[true,false,'auto',1],[false,false,'auto',1]]) {
+    let calls = 0, logs = 0;
+    const cap = {isNativePlatform:()=>native, isPluginAvailable:()=>plugin};
+    check({Capacitor:cap}, id=>({value:id==='accel'?accel:'Xenova/whisper-base'}), null, '', ()=>{calls++;return Promise.resolve();}, ()=>{logs++;});
+    assert.equal(calls, expected);
+    assert.equal(logs, expected===0?1:0);
+  }
+  const pump = html.match(/async function pump\(\)\{[\s\S]*?\n\}/)[0];
+  assert.match(pump, /await ensureModel\(\)/);
+});
