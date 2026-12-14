@@ -1740,15 +1740,22 @@ function resetEngine(err){
 function makeEngine(){
   const src = '(' + workerBody.toString() + ')()';
   const url = URL.createObjectURL(new Blob([src], {type:'text/javascript'}));
-  let w;
-  try { w = new Worker(url, {type:'module'}); }
-  finally { URL.revokeObjectURL(url); }
   const cap = globalThis.Capacitor;
+  let w, released = false;
+  const releaseURL = () => {
+    if (!released) URL.revokeObjectURL(url);
+    released = true;
+  };
+  // En WebView 124 no revocar el blob antes de que el Worker haya arrancado.
+  // El Worker clásico también admite import() dinámico de la librería local.
+  try { w = new Worker(url, {type:cap?.isNativePlatform?.() ? 'classic' : 'module'}); }
+  catch (e) { releaseURL(); throw e; }
   const plugin = cap?.isNativePlatform?.() && cap.isPluginAvailable?.('DictaVozWhisper')
     ? cap.Plugins.DictaVozWhisper : null;
   let active = true;
   w.onmessage = async e => {
     if (!active) return;
+    releaseURL();
     const m = e.data;
     if (m.type !== 'native') return onMsg(m);
     try {
@@ -1766,6 +1773,7 @@ function makeEngine(){
     post: (m, t) => w.postMessage(m.type === 'load' ? {...m,useNative:!!plugin} : m, t || []),
     terminate: () => {
       active = false;
+      releaseURL();
       w.terminate();
       if (plugin) plugin.cancel().catch(()=>{});
     }
