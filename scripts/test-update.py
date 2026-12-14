@@ -24,19 +24,31 @@ def start():
 
 
 def find(label, tap=True):
-    for _ in range(6):
-        shell("uiautomator", "dump", "/sdcard/dv.xml")
-        root = ET.fromstring(shell("cat", "/sdcard/dv.xml"))
+    labels = []
+    for attempt in range(10):
+        path = f"/sdcard/dv-{attempt}.xml"
+        try:
+            output = shell("uiautomator", "dump", path)
+            if "ERROR:" in output:
+                time.sleep(2)
+                continue
+            root = ET.fromstring(shell("cat", path))
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 137:
+                raise
+            time.sleep(3)
+            continue
         # Algunas imágenes API 35 muestran este ANR del lanzador durante
         # el arranque en frío. Nunca cerrar ni ignorar un ANR de DictaVoz.
         if any(n.get("package") == "android" and
                n.get("text", "").replace("’", "'") == "Pixel Launcher isn't responding"
                for n in root.iter("node")):
-            wait = next((n for n in root.iter("node") if n.get("package") == "android"
-                         and n.get("text", "").lower() == "wait"), None)
-            if wait is not None:
-                print("El lanzador del emulador está ocupado. Esperar y volver a consultar.")
-                tap_node(wait)
+            action = "wait" if attempt == 0 else "close app"
+            button = next((n for n in root.iter("node") if n.get("package") == "android"
+                           and n.get("text", "").lower() == action), None)
+            if button is not None:
+                print("Aviso de Pixel Launcher en el emulador:", action)
+                tap_node(button)
                 time.sleep(3)
                 continue
         labels = []

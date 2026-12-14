@@ -1575,7 +1575,7 @@ function workerBody(){
   }
   // El Worker conserva el preprocesamiento, el tokenizador y el PCM para
   // reintentar sin red si el runtime nativo no puede ejecutar este modelo.
-  let pendingNative = null, nativeSession = null;
+  let pendingNative = null, nativeSession = null, nativeThreads = 0;
   function nativeCall(action, args) {
     return new Promise((resolve, reject) => {
       pendingNative = {resolve, reject};
@@ -1598,6 +1598,7 @@ function workerBody(){
     const {session, threads} = await nativeCall('prepare', {model:m});
     if (!session || !threads) throw new Error('Sesión inválida');
     nativeSession = session;
+    nativeThreads = threads;
     be = 'CPU nativa';
     note('Motor: Android ONNX Runtime · hilos de cálculo configurados: ' + threads +
       ' · modelo local · independiente del aislamiento de WebView.');
@@ -1709,7 +1710,7 @@ function workerBody(){
           stage = 'transcripción';
           r = await correr();
         }
-        say({type:'result', id:m.id, text:r.text, backend:be});
+        say({type:'result', id:m.id, text:r.text, backend:be, threads:nativeSession ? nativeThreads : 0});
       }
     } catch (err) { say({type:'error', id:m.id, message:String(err && err.message || err), stage}); }
   };
@@ -1767,8 +1768,8 @@ function makeEngine(){
       if (active) w.postMessage({type:'nativeReply', ok:false});
     }
   };
-  w.onerror = e => { e.preventDefault?.(); resetEngine(engineError('motor')); };
-  w.onmessageerror = () => resetEngine(engineError('recepción de audio'));
+  w.onerror = e => { e.preventDefault?.(); if (active) resetEngine(engineError('motor')); };
+  w.onmessageerror = () => { if (active) resetEngine(engineError('recepción de audio')); };
   return {
     post: (m, t) => w.postMessage(m.type === 'load' ? {...m,useNative:!!plugin} : m, t || []),
     terminate: () => {
@@ -2200,6 +2201,9 @@ async function pump(){
       const t = Date.now(), copy = job.a.slice();
       const r = await call({type:'run', audio: copy}, [copy.buffer]);
       if (epoch !== processingEpoch || dead) return;
+      if (r.threads && !diagLines.some(line => line.startsWith('Motor: Android ONNX Runtime'))) {
+        logDiag('Motor: Android ONNX Runtime · hilos de cálculo configurados: ' + r.threads + ' · modelo en memoria.');
+      }
       ms = Date.now() - t; lastMs = ms; backend = r.backend || backend; c = cleanText(r.text); err = ''; break;
     } catch (e) { if (epoch !== processingEpoch || dead) return; if (!ready) return fail(e); err = e.message || String(e); logDiag('#' + n + ' intento ' + k + ' falló' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + err); }
   }

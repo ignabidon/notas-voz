@@ -39,3 +39,9 @@ Usar únicamente voz y contenido inventados, el mismo modelo Base y la misma con
 En **Ajustes → Diagnóstico → Detalles técnicos de la última grabación**, copiar: frecuencia de captura, preparación de audio, tiempos de procesamiento por fragmento y **«Espera desde Detener hasta finalizar»**. Comparar la mediana de espera y revisar que no falten palabras. Una grabación cancelada no cuenta como transcripción completa.
 
 **Validación física de estas mejoras: pendiente.** La optimización de PCM es pequeña; no se promete que resuelva por sí sola una demora de varios segundos.
+
+## Ensayo del motor nativo · 13/12/2026
+
+La misma frase sintética en español procesada con Small en la PC, sin incluir preparación del audio ni carga de pesos, produjo los mismos tokens en tres ensayos por configuración. Medianas de inferencia Java de 5,621 s con un hilo y 3,522 s con cuatro. No extrapolar a Android. En las tres variantes se comprobó en PC que cambiar la clasificación de las salidas auxiliares del codificador produjo diferencia máxima cero en last_hidden_state para la entrada de laboratorio.
+
+El emulador API 35 reconoció voz sintética en español desconectado con Base, Small y Tiny. En las dos primeras pasadas con la frase de conteo, Small empleó 8,96 y 9,94 segundos sobre aproximadamente diez segundos de audio. No es la espera tras Detener. Si la orientación inicial produce un bucle se repite la decodificación sin ella y se conserva el cálculo del codificador. Una excepción del motor nativo activa la ruta anterior sobre el mismo audio.
