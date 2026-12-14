@@ -2356,7 +2356,13 @@ async function startWhisper(){
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
   seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
-  ensureModel().catch(() => {}); // carga el modelo mientras hablás
+  // En Android nativo no competir con el arranque del micrófono: pump()
+  // prepara el modelo al recibir el primer fragmento, también al detener.
+  if (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper') && $('accel').value === 'auto') {
+    if (!ready || readyKey !== $('model').value + '|' + $('accel').value) logDiag('Preparación nativa diferida hasta el primer fragmento de voz.');
+  } else {
+    ensureModel().catch(() => {}); // conservar la carga anticipada del motor anterior
+  }
   timer = setInterval(refreshStatus, 500); refreshStatus();
 }
 function stopWhisper(){

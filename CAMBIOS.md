@@ -10,6 +10,10 @@
 - **Documentación e investigación (`docs/MANUAL-USUARIO.md`, `docs/TUTORIAL-RAPIDO.md`, `docs/INVESTIGACION-FUNCIONALIDADES.md`, `docs/INDICE.md`):** manual completo de usuario, guía rápida de 5 minutos con datos ficticios e investigación priorizada de futuras funcionalidades locales.
 - **Tres niveles:** (a) código, activos, pruebas y documentación en la rama independiente `feat/mejoras-ui-ux-plantillas-docs` (sin fusionar con `main`); (b) verificación técnica local en Node (237/237 pruebas) y suites de interfaz en Chromium/Edge (`dictavoz-ui-apariencia`, `dictavoz-ui-cuadernos`, `dictavoz-ui-editor`, `dictavoz-ui-general`, `dictavoz-ui-ajustes`, `motorola`); (c) **pendiente de validación física en el Motorola G56 5G**.
 
+## 14/12/2026 · Android · Inicio de captura (PR #109)
+
+ChatGPT · APK 57, prueba física en Motorola G56 5G: Base automático, cuatro hilos, grabación de 23 s, preparación 3,6 s, espera final 8,55 s; solo tres palabras y audio guardado con comienzo inaudible según Ignacio. No prueba una mejora válida de velocidad. En Android con motor nativo automático se difiere la preparación hasta el primer fragmento de voz (o Detener); se mantiene la fragmentación en vivo y el comportamiento web/Compatibilidad. Hipótesis de interferencia al iniciar, no causa confirmada. Sin cambios de almacenamiento, cifrado, filtros, permisos ni red. Pendiente CI y validación física.
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.
