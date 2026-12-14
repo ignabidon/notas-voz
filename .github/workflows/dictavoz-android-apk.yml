@@ -73,6 +73,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: gradle
+
+      - name: Usar también la réplica de Maven Central de Google para Gradle en CI
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/dictavoz.gradle" <<'GRADLE'
+          beforeProject { p ->
+              [p.buildscript.repositories, p.repositories].each { repos ->
+                  repos.google()
+                  repos.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+              }
+          }
+          GRADLE
 
       - name: Instalar dependencias de Capacitor
         run: npm ci --no-audit --no-fund
