@@ -1,3 +1,7 @@
+## 14/12/2026 · Integración de `main`, #109 y #110 en #111
+
+Claude · Se resolvieron los conflictos conservando ambos lados, salvo el emblema: queda el Monograma D + Onda de #110, también en la cabecera y en `assets/`. Verificación local: 239 pruebas de Node y las 24 suites de Chrome. Compilación del APK y emulador: en GitHub Actions. Sin prueba física en el Motorola.
+
 ## 14/12/2026 · Pulido visual, modo oscuro, accesibilidad, cuadernos, plantillas clínicas, marca y documentación (Antigravity; rama `feat/mejoras-ui-ux-plantillas-docs`, base `6e28241`)
 
 - **Alcance seguro:** sin cambios en cifrado (`js/vault.js`), almacenamiento (`js/android-storage.js`), anonimización (`js/pure.js`), recuperación de datos (`js/backup.js`) ni arranque de Android (`MainActivity.java`, `AndroidManifest.xml`, `styles.xml`). Sin claves nuevas de almacenamiento ni cambios en la CSP.
