@@ -73,6 +73,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: gradle
+
+      - name: Usar también la réplica de Maven Central de Google para Gradle en CI
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/dictavoz.gradle" <<'GRADLE'
+          beforeProject { p ->
+              [p.buildscript.repositories, p.repositories].each { repos ->
+                  repos.google()
+                  repos.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+              }
+          }
+          GRADLE
 
       - name: Instalar dependencias de Capacitor
         run: npm ci --no-audit --no-fund
@@ -110,6 +123,13 @@ jobs:
           done
           ls -la "$PUB"
 
+      - name: Generar voz ficticia solo para el APK de instrumentación
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v es -s 145 -w "$RUNNER_TEMP/voz.wav" "Hola, buenos días. Hoy vamos a contar hasta diez. Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve y diez."
+          python3 scripts/test-voice.py "$RUNNER_TEMP/voz.wav"
+
       - name: Compilar laboratorio y entrega sin secretos
         working-directory: android
         env:
@@ -117,6 +137,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease :app:assembleDebugAndroidTest --no-daemon
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          # Ensayo aislado sobre el mismo release. No depender del keystore interno de Gradle.
+          ks="$RUNNER_TEMP/lab.p12"
+          apk="$RUNNER_TEMP/ensayo.apk"
+          keytool -genkeypair -alias lab -keystore "$ks" -storepass ephemeral -keypass ephemeral -keyalg RSA -validity 2 -dname CN=Lab
+          keytool -exportcert -alias lab -keystore "$ks" -storepass ephemeral -file "$RUNNER_TEMP/lab.der"
+          debug_cert=$(sha256sum "$RUNNER_TEMP/lab.der" | cut -d' ' -f1)
+          echo "Certificado de ensayo $debug_cert"
+          "$tools/apksigner" sign --ks "$ks" --ks-pass pass:ephemeral --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          java -cp "$tools/lib/apksigner.jar" ../scripts/VerifyApk.java "$apk" "$debug_cert"
+          if java -cp "$tools/lib/apksigner.jar" ../scripts/VerifyApk.java "$apk" "$CERT"; then
+            echo "Se aceptó una firma de laboratorio como permanente"
+            exit 1
+          fi
           mkdir ../dist-apk
           cp app/build/outputs/apk/debug/app-debug.apk ../dist-apk/DictaVoz-prueba-laboratorio.apk
 
@@ -192,6 +227,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M
+          cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
@@ -227,7 +264,7 @@ jobs:
           "$tools" sign --ks "$ks" --ks-type PKCS12 --ks-pass env:PASS --key-pass env:PASS \
             --out candidate.apk app-release-unsigned.apk
           unset PASS
-          "$tools" verify --print-certs candidate.apk | grep -Fx "Signer #1 certificate SHA-256 digest: $CERT"
+          "$tools" verify --print-certs candidate.apk
       - uses: actions/upload-artifact@v4
         with:
           name: candidato
@@ -246,7 +283,7 @@ jobs:
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
-          INIT: ${{ inputs.iniciar_canal || github.event.before == '6603546ac917c128a62d6a6c146fed2080735584' }}
+          INIT: ${{ inputs.iniciar_canal || github.event.before == '6e282418f4de1f7f06d5467090747bd93058db2f' }}
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
@@ -289,10 +326,10 @@ jobs:
           set -euo pipefail
           tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
           check() {
-            "$tools/apksigner" verify --print-certs "$1" | grep -Fx "Signer #1 certificate SHA-256 digest: $CERT"
+            java -cp "$tools/lib/apksigner.jar" scripts/VerifyApk.java "$1" "$CERT"
             "$tools/aapt" dump badging "$1" > manifest.txt
             ! grep -q '^application-debuggable' manifest.txt || exit 1
-            [[ "$(cut -d"'" -f2 < manifest.txt | head -1)" == "$PACKAGE" ]]
+            [[ "$(head -1 manifest.txt | cut -d"'" -f2)" == "$PACKAGE" ]]
             code=$(head -1 manifest.txt | cut -d"'" -f4)
             [[ "$code" =~ ^[0-9]+$ ]]
             echo "$1 $PACKAGE versionCode=$code"

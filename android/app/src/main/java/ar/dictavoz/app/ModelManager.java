@@ -374,7 +374,20 @@ public final class ModelManager extends Plugin {
         }
     }
 
-    private static boolean verifyFileSha(File file, String expectedSha) {
+    static File verifiedWeight(Context ctx, String id, String name) throws IOException {
+        ModelSpec spec = CATALOG.get(id);
+        if (spec != null && isInstalled(ctx, spec)) {
+            for (FileSpec f : spec.files) {
+                if (f.path.equals("onnx/" + name)) {
+                    File weight = new File(modelDir(ctx, id), f.path);
+                    if (verifyFileSha(weight, f.sha256)) return weight;
+                }
+            }
+        }
+        throw new IOException("Modelo local inválido");
+    }
+
+    static boolean verifyFileSha(File file, String expectedSha) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             try (InputStream in = new BufferedInputStream(new FileInputStream(file), 65536)) {

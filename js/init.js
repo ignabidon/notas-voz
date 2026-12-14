@@ -285,6 +285,10 @@ function updateModelHint(){
     quick.textContent = motor?.value === 'native' ? 'Dictado local' : 'Whisper · ' + modelo;
   }
 }
+if (globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper')) {
+  $('accel').querySelector('[value="auto"]').textContent = 'Automática · procesador nativo multinúcleo';
+  $('accel').querySelector('[value="cpu"]').textContent = 'Compatibilidad · motor anterior';
+}
 $('model').addEventListener('change', updateModelHint);
 const hasOpt = (sel, v) => [...sel.options].some(o => o.value === v);
 // Preferencia visual de este navegador. No forma parte de la biblioteca ni de sus copias.

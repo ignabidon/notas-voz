@@ -61,6 +61,47 @@ public class PrivateStorageTest {
                 throw new AssertionError("Inicio bloqueado: " + js(view, "JSON.stringify([document.documentElement.dataset.androidStoragePhase,"
                     + "document.documentElement.dataset.androidStorageError])"));
             }
+            if ("native".equals(args.getString("phase"))) {
+                assertNotNull(activity.getBridge().getPlugin("DictaVozWhisper"));
+                // Solo en este emulador sin datos personales. No registrar audio ni respuestas del modelo.
+                js(view, "window.lab=[];window.Worker=class extends Worker{constructor(...args){super(...args);"
+                    + "this.addEventListener('error',e=>lab.push('worker '+e.message));"
+                    + "this.addEventListener('message',({data:d})=>{"
+                    + "if(d.type==='error')lab.push(d.stage+' '+String(d.message).slice(0,160));"
+                    + "if(d.type==='native')lab.push(d.action);"
+                    + "if(d.type==='note')lab.push(d.text.slice(0,120));});}};true");
+                String speech;
+                try (java.io.InputStream in = ins.getContext().getAssets().open("voz.pcm")) {
+                    speech = android.util.Base64.encodeToString(in.readAllBytes(), android.util.Base64.NO_WRAP);
+                }
+                for (String model : new String[]{"base", "small", "tiny"}) {
+                    js(view, "window.testCpu=null;(async()=>{"
+                        + "const raw=Uint8Array.from(atob('" + speech + "'),c=>c.charCodeAt(0));"
+                        + "const audio=Float32Array.from(new Int16Array(raw.buffer),v=>v/32768);"
+                        + "$('model').value='Xenova/whisper-" + model + "';$('accel').value='auto';"
+                        + "const readyCpu=await ensureModel();"
+                        + "if(readyCpu.backend!=='CPU nativa')throw Error('carga');"
+                        + "const t=performance.now();const result=await call({type:'run',audio},[audio.buffer]);"
+                        + "if(result.backend!=='CPU nativa')throw Error('inferencia');"
+                        + "if(!/buenos días|vamos a contar|cuatro|cinco|seis|siete/i.test(result.text))throw Error('voz no reconocida');"
+                        + "return 'ok '+Math.round(performance.now()-t)+' ms';"
+                        + "})().then(v=>window.testCpu=v,e=>window.testCpu='error '+e.message);");
+                    String status = "";
+                    for (int i = 0; i < 300; i++) {
+                        Object v = js(view, "window.testCpu");
+                        if (v instanceof String) { status = (String)v; break; }
+                        SystemClock.sleep(1000);
+                    }
+                    if (!status.startsWith("ok ")) {
+                        throw new AssertionError(model + " " + status + " " + js(view,
+                            "JSON.stringify([navigator.userAgent,Capacitor.isPluginAvailable('DictaVozWhisper'),lab,diagLines.filter(x=>x.includes('DV_NATIVE_'))])"));
+                    }
+                    Bundle metrics = new Bundle();
+                    metrics.putString("stream", "Whisper Android " + model + " " + status + "\n");
+                    ins.sendStatus(1, metrics);
+                }
+                return;
+            }
             if ("models".equals(args.getString("phase")) || "offline".equals(args.getString("phase"))) {
                 boolean install = "models".equals(args.getString("phase"));
                 assertNotNull(activity.getBridge().getPlugin("DictaVozNavigation"));
@@ -95,7 +136,7 @@ public class PrivateStorageTest {
                     + "const r=await k2RestoreEmpty(new Blob([bytes])," + pass + ");"
                     + "if(r.audios!==1||r.fragmentos!==3)throw Error('restauracion-incompleta');return 'ok';";
             } else {
-                task = "if(vault.state!=='locked')throw Error('no-bloqueada');"
+                task = "if(vault.state!=='locked')throw Error('no-bloqueada-'+vault.state);"
                     + "await vault.unlockPassword(" + pass + ");await vaultAfterUnlock();"
                     + "if(localStorage.getItem(VAULT_HEADER)!==null||localStorage.getItem(CONV_KEY)!==null)throw Error('almacen-anterior');"
                     + "const note=JSON.parse(vaultStore.getItem(CONV_KEY));"
@@ -114,6 +155,11 @@ public class PrivateStorageTest {
             JSONObject result = new JSONObject(waitFor(view, "JSON.stringify(window.__dvResult||null)==='null'?null:JSON.stringify(window.__dvResult)",
                 "No terminó la operación de almacenamiento").toString());
             assertTrue(result.optString("error"), result.has("value"));
+            if (legacy) {
+                // La escritura a disco de Web Storage del APK antiguo es diferida.
+                assertEquals(Boolean.TRUE, js(view, "!!localStorage.getItem(VAULT_HEADER)"));
+                SystemClock.sleep(6000);
+            }
             if (export) {
                 try (FileOutputStream out = ins.getTargetContext().openFileOutput("android-test-copy.b64", 0)) {
                     out.write(result.getString("value").getBytes(StandardCharsets.US_ASCII));

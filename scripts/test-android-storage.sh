@@ -33,3 +33,5 @@ adb shell am force-stop "$P"
 adb shell cmd connectivity airplane-mode enable
 trap 'adb shell cmd connectivity airplane-mode disable' EXIT
 run_case offline
+adb shell am force-stop "$P"
+run_case native

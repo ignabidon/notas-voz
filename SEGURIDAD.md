@@ -1,4 +1,8 @@
 # SEGURIDAD.md — Revisión de seguridad de DictaVoz
+## 13/12/2026 · Motor Android ONNX Runtime
+
+Puente DictaVozWhisper limitado al origen local moderno. Espectrograma y tokens son sensibles, solo en memoria, sin registros ni envíos externos. Los modelos se eligen por catálogo fijo y se verifican con SHA-256. La copia de Base para ORT vive en la caché privada y la copia del codificador opcional se borra con el modelo. La copia señala las matrices intermedias de atención como value_info en vez de output. Se exige el hash final de la copia antes de abrirla. Una revisión nueva de pesos requiere actualizar hashes y desplazamientos. No se habilita depuración en release.
+
 ## 13/12/2026 · Firma permanente tras el APK 39
 
 Codex · main genera un APK release sin depuración con firma permanente. Se conservan ar.dictavoz.app.exp y ar.dictavoz.app por separado. Los APK de laboratorio y de PR son descartables. Las firmas temporales de 36 y 39 son incompatibles. No desinstalar ni borrar datos. Antes de migrar, exportar y verificar una copia cifrada.

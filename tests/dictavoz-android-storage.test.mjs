@@ -366,3 +366,40 @@ test('Small: SHA-256 del archivo quantize_config.json de la revisión publicada'
   const src = readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/ModelManager.java', import.meta.url), 'utf8');
   assert.match(src, /2d67713f236afa48a18992566e7647f6ca848e13[\s\S]*?2840L, "8d753d43dd1af715b29f7b471008e5161aca34deaadfa347d109b60a1d474d84"/);
 });
+
+test('Android: inferencia nativa sin red, recuperación de la misma parte y modo anterior', async () => {
+  const html = loadApp().html;
+  const body = html.slice(html.indexOf('function workerBody(){'), html.indexOf('let engine = null'))
+    .replace("import(base + 'transformers.min.js')", 'Promise.resolve(libTest)');
+  for (const scenario of ['native','prepare','infer','cpu']) {
+    const calls = [], responses = [];
+    const model = 'Xenova/whisper-small', audio = new Float32Array([0.123]);
+    const lib = {
+      env: {backends:{onnx:{wasm:{}}}},
+      AutoTokenizer:{from_pretrained:async()=>({encode:()=>[7],decode:()=> 'Prueba nativa'})},
+      AutoProcessor:{from_pretrained:async()=>async()=>({input_features:{data:new Float32Array(240000)}})},
+      AutoConfig:{from_pretrained:async()=>({decoder_start_token_id:50258,suppress_tokens:[1]})},
+      pipeline: async (_,id,opts)=>{
+        assert.equal(opts.local_files_only,true);
+        return async pcm=>{ assert.equal(pcm,audio); return {text:'Prueba anterior'}; };
+      }
+    };
+    const self = {postMessage:m=>{
+      if (m.type !== 'native') { responses.push(m); return; }
+      calls.push(m.action);
+      if (m.action === 'infer') {
+        assert.equal(m.args.features.length,1280000);
+        assert.deepEqual(m.args.prefix.slice(-4),[50258,50262,50359,50363]);
+      }
+      queueMicrotask(()=>self.onmessage({data:{type:'nativeReply',ok:scenario!==m.action,
+        value:{session:'1',threads:4,tokens:[9]}}}));
+    }};
+    new Function('self','globalThis','libTest',body+';workerBody();')(self,{navigator:{}},lib);
+    await self.onmessage({data:{type:'load',id:1,model,modelsBase:'https://localhost/models/',
+      bundledModels:[model],accel:scenario==='cpu'?'cpu':'auto',useNative:true}});
+    await self.onmessage({data:{type:'run',id:2,audio}});
+    assert.equal(responses.at(-1).text,scenario==='native'?'Prueba nativa':'Prueba anterior');
+    assert.equal(lib.env.allowRemoteModels,false);
+    assert.deepEqual(calls,({native:['prepare','infer'],infer:['prepare','infer','cancel'],prepare:['prepare'],cpu:[]})[scenario]);
+  }
+});

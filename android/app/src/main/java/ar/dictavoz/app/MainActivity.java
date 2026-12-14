@@ -186,6 +186,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BiometricVault.class);
         registerPlugin(FileExporter.class);
         registerPlugin(ModelManager.class);
+        registerPlugin(NativeWhisper.class);
         registerPlugin(Navigation.class);
         try {
             super.onCreate(savedInstanceState);

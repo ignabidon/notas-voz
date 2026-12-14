@@ -10,6 +10,24 @@
 - **Documentación e investigación (`docs/MANUAL-USUARIO.md`, `docs/TUTORIAL-RAPIDO.md`, `docs/INVESTIGACION-FUNCIONALIDADES.md`, `docs/INDICE.md`):** manual completo de usuario, guía rápida de 5 minutos con datos ficticios e investigación priorizada de futuras funcionalidades locales.
 - **Tres niveles:** (a) código, activos, pruebas y documentación en la rama independiente `feat/mejoras-ui-ux-plantillas-docs` (sin fusionar con `main`); (b) verificación técnica local en Node (237/237 pruebas) y suites de interfaz en Chromium/Edge (`dictavoz-ui-apariencia`, `dictavoz-ui-cuadernos`, `dictavoz-ui-editor`, `dictavoz-ui-general`, `dictavoz-ui-ajustes`, `motorola`); (c) **pendiente de validación física en el Motorola G56 5G**.
 
+## 13/12/2026 · Android · Procesamiento nativo de Whisper
+
+El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.
+
+Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Small sin conexión, navegación, bloqueo y conservación de notas. Con 65 s de grabación la espera fue de 119,29 s en WASM con un hilo. No se midió una regresión con el mismo modelo.
+
+En Automática se usa ONNX Runtime Android 1.23.2 con hasta cuatro hilos por operación y sin espera activa. Mantiene el Worker, la preparación del espectrograma y los modelos cuantizados existentes. El decodificador nativo en español usa selección voraz y caché de atención. El resultado puede diferir del motor anterior. Compatibilidad permite volver a WASM. Si falla el motor nativo se reintenta localmente con el mismo audio. No se cambian CSP, COOP/COEP, guardado ni cifrado.
+
+La prueba del emulador exige reconocer voz sintética en español sin conexión con los tres modelos nativos. Para tiempos y resultado consultar Actions. La mejora de latencia y calidad en Motorola con el nuevo motor queda pendiente de validación física.
+
+## 13/12/2026 · Codex · Emulador de actualización
+
+El APK 45 pasó la reinstalación y es la primera referencia con firma permanente. El agente de pruebas toca Esperar únicamente en el aviso de Pixel Launcher de Android 15. Conserva la exigencia de encontrar la nota en el APK actualizado.
+
+## 13/12/2026 · Codex · Verificación Android
+
+Tras el fallo de comparación textual en la ejecución 41, se compara el SHA-256 del certificado DER con apksig. El laboratorio prueba aceptación de la clave correcta y rechazo de otra. La firma se conserva.
+
 ## 13/12/2026 · Firma permanente tras el APK 39
 
 Codex · main genera un APK release sin depuración con firma permanente. Se conservan ar.dictavoz.app.exp y ar.dictavoz.app por separado. Los APK de laboratorio y de PR son descartables. Las firmas temporales de 36 y 39 son incompatibles. No desinstalar ni borrar datos. Antes de migrar, exportar y verificar una copia cifrada.
