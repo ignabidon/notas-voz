@@ -1,3 +1,11 @@
+## 14/12/2026 · Android y web · Nuevo ícono Monograma D + Onda en paleta nocturna (Antigravity; rama `antigravity/icono-monograma-d-android`, base `719d854`)
+
+- **Ícono adaptativo de Android (`API 26+`):** reemplaza el micrófono fino anterior sobre `#713F60` por el **Monograma D + Onda** elegido por Ignacio en la paleta nocturna real de DictaVoz (`#282229` fondo `dark --bg`, `#FAF0F1` «D» `dark --ink`, `#F0BDDA` ondas `dark --acc`), centrado dentro de la zona segura de 66 dp (`android/app/src/main/res/values/ic_launcher_background.xml`, `drawable/ic_dictavoz_foreground.xml`).
+- **Material You (`Android 13+`):** incorpora vector monocromo dedicado (`drawable/ic_dictavoz_monochrome.xml`) referenciado en `mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml`.
+- **Reemplazo de PNG legacy:** regenera `ic_launcher.png`, `ic_launcher_round.png` e `ic_launcher_foreground.png` en las 5 densidades (`mdpi` a `xxxhdpi`), eliminando el ícono azul por defecto de Capacitor.
+- **Web:** sincroniza el favicon SVG en `index.html` con el mismo Monograma D + Onda.
+- **Validación:** verificación visual de los PNG generados y suites automáticas; **pendiente de verificación visual en pantalla de inicio y tema Material You del Motorola G56 5G**.
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.
