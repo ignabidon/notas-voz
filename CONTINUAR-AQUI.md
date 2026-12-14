@@ -12,6 +12,8 @@ En Automática se usa ONNX Runtime Android 1.23.2 con hasta cuatro hilos por ope
 
 La prueba del emulador exige reconocer voz sintética en español sin conexión con los tres modelos nativos. Para tiempos y resultado consultar Actions. La mejora de latencia y calidad en Motorola con el nuevo motor queda pendiente de validación física.
 
+- **14/12/2026 · Ícono Android y web (Antigravity):** se reemplazó el ícono adaptativo, monocromo (Material You), todos los PNG legacy de `mipmap-*` (que conservaban el ícono por defecto de Capacitor) y el favicon web de `index.html` por el **Monograma D + Onda** en paleta nocturna (`#282229` / `#FAF0F1` / `#F0BDDA`). Pendiente de revisión visual en el launcher del Motorola G56 5G.
+
 
 **Firma permanente tras el APK 39.** Ver [SEGURIDAD.md](SEGURIDAD.md) y la entrega dictavoz-apk-experimental de main. Cada versión posterior al primer APK permanente se prueba contra la anterior con una nota ficticia. La primera referencia firmada es el APK 45. No instalar versiones anteriores encima ni desinstalar para resolver incompatibilidad. El control de certificado usa apksig sobre el DER. Validación física pendiente.
 
