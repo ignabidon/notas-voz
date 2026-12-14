@@ -1,3 +1,7 @@
+## 14/12/2026 · Android · Inicio de captura (PR #109)
+
+ChatGPT · APK 57, prueba física en Motorola G56 5G: Base automático, cuatro hilos, grabación de 23 s, preparación 3,6 s, espera final 8,55 s; solo tres palabras y audio guardado con comienzo inaudible según Ignacio. No prueba una mejora válida de velocidad. En Android con motor nativo automático se difiere la preparación hasta el primer fragmento de voz (o Detener); se mantiene la fragmentación en vivo y el comportamiento web/Compatibilidad. Hipótesis de interferencia al iniciar, no causa confirmada. Sin cambios de almacenamiento, cifrado, filtros, permisos ni red. Pendiente CI y validación física.
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.
