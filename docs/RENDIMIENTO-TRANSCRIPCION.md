@@ -1,4 +1,14 @@
 # DictaVoz · Demora de transcripción
+## 13/12/2026 · Android · Procesamiento nativo de Whisper
+
+Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Small sin conexión, navegación, bloqueo y conservación de notas. Con 65 s de grabación la espera fue de 119,29 s en WASM con un hilo. No se midió una regresión con el mismo modelo.
+
+En Automática se usa ONNX Runtime Android 1.23.2 con hasta cuatro hilos por operación y sin espera activa. Mantiene el Worker, la preparación del espectrograma y los modelos cuantizados existentes. El decodificador nativo en español usa selección voraz y caché de atención. El resultado puede diferir del motor anterior. Compatibilidad permite volver a WASM. Si falla el motor nativo se reintenta localmente con el mismo audio. No se cambian CSP, COOP/COEP, guardado ni cifrado.
+
+La prueba del emulador exige reconocer voz sintética en español sin conexión con los tres modelos nativos. Para tiempos y resultado consultar Actions. La mejora de latencia y calidad en Motorola con el nuevo motor queda pendiente de validación física.
+
+Laboratorio de PC, codificador Small sobre entrada sintética, mediana de tres ejecuciones con cuatro hilos 1,20 s frente a 2,60 s con uno. No mide la espera después de Detener ni la velocidad del teléfono. Se verifican los originales y la copia optimizada sin modificar las descargas.
+
 
 Estado al 11/12/2026. Objetivo pedido por Ignacio: reducir el tiempo entre **Detener** y la transcripción terminada. Base revisada: `main` en `fe4f21d` (PR #93). Entregas: PR [#96](https://github.com/ignabidon/notas-voz/pull/96) (unido, `aae3e6c`) y PR [#97](https://github.com/ignabidon/notas-voz/pull/97) (reemplaza a #95).
 
@@ -29,3 +39,9 @@ Usar únicamente voz y contenido inventados, el mismo modelo Base y la misma con
 En **Ajustes → Diagnóstico → Detalles técnicos de la última grabación**, copiar: frecuencia de captura, preparación de audio, tiempos de procesamiento por fragmento y **«Espera desde Detener hasta finalizar»**. Comparar la mediana de espera y revisar que no falten palabras. Una grabación cancelada no cuenta como transcripción completa.
 
 **Validación física de estas mejoras: pendiente.** La optimización de PCM es pequeña; no se promete que resuelva por sí sola una demora de varios segundos.
+
+## Ensayo del motor nativo · 13/12/2026
+
+La misma frase sintética en español procesada con Small en la PC, sin incluir preparación del audio ni carga de pesos, produjo los mismos tokens en tres ensayos por configuración. Medianas de inferencia Java de 5,621 s con un hilo y 3,522 s con cuatro. No extrapolar a Android. En las tres variantes se comprobó en PC que cambiar la clasificación de las salidas auxiliares del codificador produjo diferencia máxima cero en last_hidden_state para la entrada de laboratorio.
+
+El emulador API 35 reconoció voz sintética en español desconectado con Base, Small y Tiny. En las dos primeras pasadas con la frase de conteo, Small empleó 8,96 y 9,94 segundos sobre aproximadamente diez segundos de audio. No es la espera tras Detener. Si la orientación inicial produce un bucle se repite la decodificación sin ella y se conserva el cálculo del codificador. Una excepción del motor nativo activa la ruta anterior sobre el mismo audio.

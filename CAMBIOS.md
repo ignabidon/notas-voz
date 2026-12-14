@@ -1,3 +1,13 @@
+## 13/12/2026 · Android · Procesamiento nativo de Whisper
+
+El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.
+
+Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Small sin conexión, navegación, bloqueo y conservación de notas. Con 65 s de grabación la espera fue de 119,29 s en WASM con un hilo. No se midió una regresión con el mismo modelo.
+
+En Automática se usa ONNX Runtime Android 1.23.2 con hasta cuatro hilos por operación y sin espera activa. Mantiene el Worker, la preparación del espectrograma y los modelos cuantizados existentes. El decodificador nativo en español usa selección voraz y caché de atención. El resultado puede diferir del motor anterior. Compatibilidad permite volver a WASM. Si falla el motor nativo se reintenta localmente con el mismo audio. No se cambian CSP, COOP/COEP, guardado ni cifrado.
+
+La prueba del emulador exige reconocer voz sintética en español sin conexión con los tres modelos nativos. Para tiempos y resultado consultar Actions. La mejora de latencia y calidad en Motorola con el nuevo motor queda pendiente de validación física.
+
 ## 13/12/2026 · Codex · Emulador de actualización
 
 El APK 45 pasó la reinstalación y es la primera referencia con firma permanente. El agente de pruebas toca Esperar únicamente en el aviso de Pixel Launcher de Android 15. Conserva la exigencia de encontrar la nota en el APK actualizado.

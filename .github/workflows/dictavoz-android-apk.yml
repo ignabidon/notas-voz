@@ -73,6 +73,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: gradle
+
+      - name: Usar también la réplica de Maven Central de Google para Gradle en CI
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/dictavoz.gradle" <<'GRADLE'
+          beforeProject { p ->
+              [p.buildscript.repositories, p.repositories].each { repos ->
+                  repos.google()
+                  repos.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+              }
+          }
+          GRADLE
 
       - name: Instalar dependencias de Capacitor
         run: npm ci --no-audit --no-fund
@@ -109,6 +122,13 @@ jobs:
             fi
           done
           ls -la "$PUB"
+
+      - name: Generar voz ficticia solo para el APK de instrumentación
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v es -s 145 -w "$RUNNER_TEMP/voz.wav" "Hola, buenos días. Hoy vamos a contar hasta diez. Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve y diez."
+          python3 scripts/test-voice.py "$RUNNER_TEMP/voz.wav"
 
       - name: Compilar laboratorio y entrega sin secretos
         working-directory: android
@@ -207,6 +227,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M
+          cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
