@@ -61,7 +61,7 @@ public final class NativeWhisper extends Plugin {
                 call.resolve(info);
             } catch (Exception | LinkageError | OutOfMemoryError e) {
                 release();
-                call.reject("Preparación nativa no disponible", "DV_NATIVE_LOAD");
+                call.reject("Preparación nativa no disponible", "DV_NATIVE_LOAD_" + e.getClass().getSimpleName());
             }
         });
     }
@@ -102,7 +102,7 @@ public final class NativeWhisper extends Plugin {
                 }
             } catch (Exception | LinkageError | OutOfMemoryError e) {
                 release();
-                call.reject("Inferencia nativa interrumpida", "DV_NATIVE_RUN");
+                call.reject("Inferencia nativa interrumpida", "DV_NATIVE_RUN_" + e.getClass().getSimpleName());
             }
         });
     }

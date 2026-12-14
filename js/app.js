@@ -1628,8 +1628,8 @@ function workerBody(){
         asr = await prepareNative(m);
         key = k;
         return;
-      } catch (_) {
-        note('Preparación nativa no disponible. Se usará el motor local de compatibilidad.');
+      } catch (e) {
+        note('Preparación nativa no disponible (' + e.name + '). Se usará el motor local de compatibilidad.');
       }
     }
     if (bundled) { accel = 'cpu'; note('Modelo local disponible sin conexión a internet.'); }
@@ -1755,7 +1755,8 @@ function makeEngine(){
       if (!plugin || !['prepare','infer','cancel'].includes(m.action)) throw new Error();
       const value = await plugin[m.action](m.args);
       if (active) w.postMessage({type:'nativeReply', ok:true, value});
-    } catch (_) {
+    } catch (e) {
+      if (active && /^DV_NATIVE_[A-Za-z_]+$/.test(e?.code || '')) logDiag('Motor local: ' + e.code);
       if (active) w.postMessage({type:'nativeReply', ok:false});
     }
   };

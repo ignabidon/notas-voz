@@ -63,6 +63,13 @@ public class PrivateStorageTest {
             }
             if ("native".equals(args.getString("phase"))) {
                 assertNotNull(activity.getBridge().getPlugin("DictaVozWhisper"));
+                // Solo en este emulador sin datos personales. No registrar audio ni respuestas del modelo.
+                js(view, "window.lab=[];window.Worker=class extends Worker{constructor(...args){super(...args);"
+                    + "this.addEventListener('error',e=>lab.push('worker '+e.message));"
+                    + "this.addEventListener('message',({data:d})=>{"
+                    + "if(d.type==='error')lab.push(d.stage+' '+String(d.message).slice(0,160));"
+                    + "if(d.type==='native')lab.push(d.action);"
+                    + "if(d.type==='note')lab.push(d.text.slice(0,120));});}};true");
                 String speech;
                 try (java.io.InputStream in = ins.getContext().getAssets().open("voz.pcm")) {
                     speech = android.util.Base64.encodeToString(in.readAllBytes(), android.util.Base64.NO_WRAP);
@@ -85,7 +92,10 @@ public class PrivateStorageTest {
                         if (v instanceof String) { status = (String)v; break; }
                         SystemClock.sleep(1000);
                     }
-                    assertTrue(model + " " + status, status.startsWith("ok "));
+                    if (!status.startsWith("ok ")) {
+                        throw new AssertionError(model + " " + status + " " + js(view,
+                            "JSON.stringify([navigator.userAgent,Capacitor.isPluginAvailable('DictaVozWhisper'),lab,diagLines.filter(x=>x.includes('DV_NATIVE_'))])"));
+                    }
                     Bundle metrics = new Bundle();
                     metrics.putString("stream", "Whisper Android " + model + " " + status + "\n");
                     ins.sendStatus(1, metrics);
