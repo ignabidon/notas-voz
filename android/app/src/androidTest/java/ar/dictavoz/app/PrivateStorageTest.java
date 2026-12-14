@@ -61,6 +61,37 @@ public class PrivateStorageTest {
                 throw new AssertionError("Inicio bloqueado: " + js(view, "JSON.stringify([document.documentElement.dataset.androidStoragePhase,"
                     + "document.documentElement.dataset.androidStorageError])"));
             }
+            if ("native".equals(args.getString("phase"))) {
+                assertNotNull(activity.getBridge().getPlugin("DictaVozWhisper"));
+                String speech;
+                try (java.io.InputStream in = ins.getContext().getAssets().open("voz.pcm")) {
+                    speech = android.util.Base64.encodeToString(in.readAllBytes(), android.util.Base64.NO_WRAP);
+                }
+                for (String model : new String[]{"base", "small", "tiny"}) {
+                    js(view, "window.testCpu=null;(async()=>{"
+                        + "const raw=Uint8Array.from(atob('" + speech + "'),c=>c.charCodeAt(0));"
+                        + "const audio=Float32Array.from(new Int16Array(raw.buffer),v=>v/32768);"
+                        + "$('model').value='Xenova/whisper-" + model + "';$('accel').value='auto';"
+                        + "const readyCpu=await ensureModel();"
+                        + "if(readyCpu.backend!=='CPU nativa')throw Error('carga');"
+                        + "const t=performance.now();const result=await call({type:'run',audio},[audio.buffer]);"
+                        + "if(result.backend!=='CPU nativa')throw Error('inferencia');"
+                        + "if(!/hola|buenos|días|prueba|sonido/i.test(result.text))throw Error('voz no reconocida');"
+                        + "return 'ok '+Math.round(performance.now()-t)+' ms';"
+                        + "})().then(v=>window.testCpu=v,e=>window.testCpu='error '+e.message);");
+                    String status = "";
+                    for (int i = 0; i < 300; i++) {
+                        Object v = js(view, "window.testCpu");
+                        if (v instanceof String) { status = (String)v; break; }
+                        SystemClock.sleep(1000);
+                    }
+                    assertTrue(model + " " + status, status.startsWith("ok "));
+                    Bundle metrics = new Bundle();
+                    metrics.putString("stream", "Whisper Android " + model + " " + status + "\n");
+                    ins.sendStatus(1, metrics);
+                }
+                return;
+            }
             if ("models".equals(args.getString("phase")) || "offline".equals(args.getString("phase"))) {
                 boolean install = "models".equals(args.getString("phase"));
                 assertNotNull(activity.getBridge().getPlugin("DictaVozNavigation"));

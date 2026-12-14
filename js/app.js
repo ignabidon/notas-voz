@@ -1573,12 +1573,66 @@ function workerBody(){
     if (gpu) return pipeline('automatic-speech-recognition', m, { device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, progress_callback });
     return pipeline('automatic-speech-recognition', m, { progress_callback, ...(bundled ? { local_files_only: true } : {}) });
   }
-  async function load(m, accel){
+  // El Worker conserva el preprocesamiento, el tokenizador y el PCM para
+  // reintentar sin red si el runtime nativo no puede ejecutar este modelo.
+  let pendingNative = null, nativeSession = null;
+  function nativeCall(action, args) {
+    return new Promise((resolve, reject) => {
+      pendingNative = {resolve, reject};
+      say({type:'native', action, args});
+    });
+  }
+  async function prepareNative(m) {
+    const l = await getLib();
+    l.env.allowLocalModels = true;
+    l.env.localModelPath = modelsBase;
+    l.env.allowRemoteModels = false;
+    const local = {local_files_only:true};
+    const [tokenizer, processor, cfg] = await Promise.all([
+      l.AutoTokenizer.from_pretrained(m, local),
+      l.AutoProcessor.from_pretrained(m, local),
+      l.AutoConfig.from_pretrained(m, local)
+    ]);
+    const prefix = [50361, ...tokenizer.encode(' ' + PROMPT_AR, {add_special_tokens:false}),
+      cfg.decoder_start_token_id, 50262, 50359, 50363]; // español, transcribir, sin marcas de tiempo
+    const {session, threads} = await nativeCall('prepare', {model:m});
+    if (!session || !threads) throw new Error('Sesión inválida');
+    nativeSession = session;
+    be = 'CPU nativa';
+    note('Motor: Android ONNX Runtime · hilos de cálculo configurados: ' + threads +
+      ' · modelo local · independiente del aislamiento de WebView.');
+    return async audio => {
+      const {input_features} = await processor(audio);
+      const data = input_features.data;
+      if (!(data instanceof Float32Array) || data.length !== 240000) throw new Error('Espectrograma inválido');
+      const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      let features = '';
+      for (let i = 0; i < bytes.length; i += 24576)
+        features += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
+      const {tokens} = await nativeCall('infer', {session, features, prefix, suppress:cfg.suppress_tokens});
+      if (!Array.isArray(tokens)) throw new Error('Respuesta inválida');
+      return {text:limpiarPrompt(tokenizer.decode(tokens, {skip_special_tokens:true}))};
+    };
+  }
+  async function load(m, accel, useNative){
     const k = m + '|' + accel;
     if (asr && key === k) return;
     asr = null; be = 'CPU'; model = m; promptCacheKey = ''; promptCacheIds = null; promptUnsupported = false;
     const bundled = Boolean(modelsBase && bundledModels.includes(m));
-    if (bundled) { accel = 'cpu'; note('Modelo incluido en la app: se carga localmente sin conexión a internet.'); }
+    if (nativeSession) {
+      nativeSession = null;
+      await nativeCall('cancel', {}).catch(()=>{});
+    }
+    if (bundled && useNative && accel === 'auto') {
+      try {
+        asr = await prepareNative(m);
+        key = k;
+        return;
+      } catch (_) {
+        note('Preparación nativa no disponible. Se usará el motor local de compatibilidad.');
+      }
+    }
+    if (bundled) { accel = 'cpu'; note('Modelo local disponible sin conexión a internet.'); }
     else if (/Firefox\//.test(globalThis.navigator?.userAgent || '')) { accel = 'cpu'; note('Firefox: modo compatible con procesador, sin WebGPU.'); }
     if (accel === 'cpu') note('Placa de video: se usa solo procesador por configuración o compatibilidad.');
     else {
@@ -1603,11 +1657,17 @@ function workerBody(){
   }
   self.onmessage = async ({data: m}) => {
     try {
+      if (m.type === 'nativeReply') {
+        const pending = pendingNative;
+        pendingNative = null;
+        if (pending) m.ok ? pending.resolve(m.value) : pending.reject(new Error('Motor nativo interrumpido'));
+        return;
+      }
       if (m.type === 'load') {
         if (m.vendorBase) vendorBase = String(m.vendorBase);
         if (typeof m.modelsBase === 'string') modelsBase = m.modelsBase;
         if (Array.isArray(m.bundledModels)) bundledModels = m.bundledModels.map(String);
-        await load(m.model, m.accel);
+        await load(m.model, m.accel, m.useNative);
         say({type:'ready', id:m.id, backend:be});
       }
       else if (m.type === 'run') {
@@ -1637,8 +1697,13 @@ function workerBody(){
         };
         try { r = await correr(); }
         catch (e) {
-          if (be !== 'GPU') throw e;
-          note('La placa de video falló al transcribir (' + String(e && e.message || e) + '): sigue con el procesador.');
+          if (nativeSession) {
+            nativeSession = null;
+            await nativeCall('cancel', {}).catch(()=>{});
+            note('Falló el motor nativo. Se reintenta el mismo audio localmente con el motor de compatibilidad.');
+          } else if (be === 'GPU') {
+            note('La placa de video falló al transcribir: sigue con el procesador.');
+          } else throw e;
           try { asr = await build(model, false); be = 'CPU'; }
           catch (e2) { asr = null; key = ''; throw e2; }
           stage = 'transcripción';
@@ -1678,10 +1743,32 @@ function makeEngine(){
   let w;
   try { w = new Worker(url, {type:'module'}); }
   finally { URL.revokeObjectURL(url); }
-  w.onmessage = e => onMsg(e.data);
+  const cap = globalThis.Capacitor;
+  const plugin = cap?.isNativePlatform?.() && cap.isPluginAvailable?.('DictaVozWhisper')
+    ? cap.Plugins.DictaVozWhisper : null;
+  let active = true;
+  w.onmessage = async e => {
+    if (!active) return;
+    const m = e.data;
+    if (m.type !== 'native') return onMsg(m);
+    try {
+      if (!plugin || !['prepare','infer','cancel'].includes(m.action)) throw new Error();
+      const value = await plugin[m.action](m.args);
+      if (active) w.postMessage({type:'nativeReply', ok:true, value});
+    } catch (_) {
+      if (active) w.postMessage({type:'nativeReply', ok:false});
+    }
+  };
   w.onerror = e => { e.preventDefault?.(); resetEngine(engineError('motor')); };
   w.onmessageerror = () => resetEngine(engineError('recepción de audio'));
-  return {post: (m, t) => w.postMessage(m, t || []), terminate: () => w.terminate()};
+  return {
+    post: (m, t) => w.postMessage(m.type === 'load' ? {...m,useNative:!!plugin} : m, t || []),
+    terminate: () => {
+      active = false;
+      w.terminate();
+      if (plugin) plugin.cancel().catch(()=>{});
+    }
+  };
 }
 function call(msg, transfer){
   return new Promise((res, rej) => {

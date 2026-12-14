@@ -110,6 +110,13 @@ jobs:
           done
           ls -la "$PUB"
 
+      - name: Generar voz ficticia solo para el APK de instrumentación
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v es -s 130 -w "$RUNNER_TEMP/voz.wav" "Hola, buenos días. Esta es una prueba de sonido."
+          python3 scripts/test-voice.py "$RUNNER_TEMP/voz.wav"
+
       - name: Compilar laboratorio y entrega sin secretos
         working-directory: android
         env:
@@ -207,6 +214,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M
+          cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
