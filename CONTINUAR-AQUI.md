@@ -1,4 +1,9 @@
 # CONTINUAR AQUÍ — DictaVoz
+
+## 14/12/2026 · Android · Inicio de captura (PR #109)
+
+ChatGPT · APK 57, prueba física en Motorola G56 5G: Base automático, cuatro hilos, grabación de 23 s, preparación 3,6 s, espera final 8,55 s; solo tres palabras y audio guardado con comienzo inaudible según Ignacio. No prueba una mejora válida de velocidad. En Android con motor nativo automático se difiere la preparación hasta el primer fragmento de voz (o Detener); se mantiene la fragmentación en vivo y el comportamiento web/Compatibilidad. Hipótesis de interferencia al iniciar, no causa confirmada. Sin cambios de almacenamiento, cifrado, filtros, permisos ni red. Pendiente CI y validación física.
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Small sin conexión, navegación, bloqueo y conservación de notas. Con 65 s de grabación la espera fue de 119,29 s en WASM con un hilo. No se midió una regresión con el mismo modelo.
@@ -6,6 +11,8 @@ Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Smal
 En Automática se usa ONNX Runtime Android 1.23.2 con hasta cuatro hilos por operación y sin espera activa. Mantiene el Worker, la preparación del espectrograma y los modelos cuantizados existentes. El decodificador nativo en español usa selección voraz y caché de atención. El resultado puede diferir del motor anterior. Compatibilidad permite volver a WASM. Si falla el motor nativo se reintenta localmente con el mismo audio. No se cambian CSP, COOP/COEP, guardado ni cifrado.
 
 La prueba del emulador exige reconocer voz sintética en español sin conexión con los tres modelos nativos. Para tiempos y resultado consultar Actions. La mejora de latencia y calidad en Motorola con el nuevo motor queda pendiente de validación física.
+
+- **14/12/2026 · Ícono Android y web (Antigravity):** se reemplazó el ícono adaptativo, monocromo (Material You), todos los PNG legacy de `mipmap-*` (que conservaban el ícono por defecto de Capacitor) y el favicon web de `index.html` por el **Monograma D + Onda** en paleta nocturna (`#282229` / `#FAF0F1` / `#F0BDDA`). Pendiente de revisión visual en el launcher del Motorola G56 5G.
 
 
 **Firma permanente tras el APK 39.** Ver [SEGURIDAD.md](SEGURIDAD.md) y la entrega dictavoz-apk-experimental de main. Cada versión posterior al primer APK permanente se prueba contra la anterior con una nota ficticia. La primera referencia firmada es el APK 45. No instalar versiones anteriores encima ni desinstalar para resolver incompatibilidad. El control de certificado usa apksig sobre el DER. Validación física pendiente.
@@ -66,8 +73,9 @@ ChatGPT implementó en `ed2052d` la corrección SHA-256 de quantize_config.json 
 
 ---
 
-## Trabajo en curso (13/12/2026)
+## Trabajo en curso (14/12/2026)
 
+- **PR #111 (`feat/mejoras-ui-ux-plantillas-docs`, sin fusionar con `main`):** diseño visual, modo oscuro, accesibilidad, textos, organización de Cuadernos, 6 plantillas de notas clínicas y manuales. Claude le integró `main` (`719d854`), #109 y #110; el emblema es el **Monograma D + Onda** en Android, favicon, cabecera y `assets/`. Sin prueba física en el Motorola.
 - **Fase 3 completa en código y CI:** 3A (huella nativa Keystore + `BiometricPrompt`), 3B (exportación directa SAF por bloques de 512 KiB) y 3C (original recuperable cifrado `AO`, cerrando `Q2`).
 - **Siguiente etapa:** **Fase 4** (validación física en el Motorola G56 5G con datos 100 % inventados).
 

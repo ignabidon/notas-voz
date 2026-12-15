@@ -238,7 +238,7 @@ function refreshConvEditor(){
   if (saveLabel) saveLabel.textContent = hasAudio && !hasText ? 'Guardar solo audio' : 'Guardar';
 }
 $('convExpandEditor').onclick = () => { convEditorCollapsed = false; convComposeNew = true; refreshConvEditor(); $('text').focus(); };
-$('convMinimizeEditor').onclick = () => { convEditorCollapsed = true; $('text').blur(); refreshConvEditor(); $('convExpandEditor').focus(); };
+$('convMinimizeEditor').onclick = () => { closeTemplatesPanel(); convEditorCollapsed = true; $('text').blur(); refreshConvEditor(); $('convExpandEditor').focus(); };
 $('text').addEventListener('focus', () => { convEditorCollapsed = false; convComposeNew = true; refreshConvEditor(); });
 $('text').addEventListener('input', refreshConvEditor);
 function renderConv(){
@@ -257,8 +257,20 @@ function renderConv(){
     if (!sums.length && data) list.append(convEmptyState());
     const search = $('convSearch');
     search.hidden = !sums.length;
-    const matches = sums.filter(x => norm(x.title || '').includes(norm(search.value.trim())));
-    if (sums.length && !matches.length) list.textContent = 'Ningún cuaderno coincide con la búsqueda.';
+    const listBar = $('convListBar'), countEl = $('convCount'), sortEl = $('convSort');
+    if (listBar) listBar.hidden = !sums.length;
+    const totalNotes = sums.reduce((acc, x) => acc + x.count, 0);
+    const sortMode = sortEl ? sortEl.value : 'recent';
+    const sorted = sums.slice();
+    if (sortMode === 'title') sorted.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es', {sensitivity: 'base'}));
+    else if (sortMode === 'count') sorted.sort((a, b) => (b.count - a.count) || ((b.lastSavedAt || 0) - (a.lastSavedAt || 0)));
+    const qText = search.value.trim();
+    const matches = sorted.filter(x => norm(x.title || '').includes(norm(qText)));
+    if (countEl) {
+      if (qText) countEl.textContent = matches.length + ' de ' + sums.length + (sums.length === 1 ? ' cuaderno' : ' cuadernos');
+      else countEl.textContent = sums.length + (sums.length === 1 ? ' cuaderno' : ' cuadernos') + ' · ' + totalNotes + (totalNotes === 1 ? ' nota' : ' notas');
+    }
+    if (sums.length && !matches.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Ningún cuaderno coincide con la búsqueda.'; list.append(p); }
     matches.forEach(x => {
       const b = convButton('', () => convOpen(x.id), 'conv-item');
       const t = document.createElement('span'); t.textContent = x.title || 'Sin título';
@@ -277,6 +289,15 @@ function renderConv(){
   const box = $('convBubbles'); box.textContent = '';
   convMenuOpen = null;   // las burbujas se vuelven a dibujar: ningún menú queda abierto
   const es = convEntriesOf(data, convOpenId);
+  const openMeta = $('convOpenMeta');
+  if (openMeta) {
+    if (!es.length) openMeta.textContent = 'Sin notas todavía';
+    else {
+      const lastTs = es.reduce((m, e) => (e.savedAt !== null && (m === null || e.savedAt > m) ? e.savedAt : m), null);
+      const lastWhen = lastTs !== null ? convRelative(lastTs) : '';
+      openMeta.textContent = es.length + (es.length === 1 ? ' nota' : ' notas') + (lastWhen ? ' · Última: ' + lastWhen : '');
+    }
+  }
   if (!es.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Este cuaderno está vacío.'; box.append(p); }
   $('convNamePrompt').hidden = es.length !== 1 || es[0].savedAt === null || convTitleOf(convOpenId) !== convStamp(es[0].savedAt, es[0].tzOffsetMin);
   let previousDay;
@@ -303,7 +324,7 @@ function renderConv(){
     m.append(st);
     if (e.kind === 'heredado') { const h = document.createElement('span'); h.textContent = 'registrada antes'; m.append(h); }
     if (e.textEditedAt !== null) { const h = document.createElement('span'); h.textContent = 'editado ' + convStamp(e.textEditedAt); m.append(h); }
-    if (e.originalText && vault.state === 'open') { const h = document.createElement('span'); h.textContent = 'original cifrado'; m.append(h); }
+    if (e.originalText && vault.state === 'open') { const h = document.createElement('span'); h.className = 'conv-badge'; h.textContent = 'original cifrado'; m.append(h); }
     // B3: Copiar y Editar quedan a la vista; lo menos frecuente (Mover, Borrar) va en el menú «⋯» de la nota.
     const acts = document.createElement('div'); acts.className = 'conv-actions';
     const menu = document.createElement('div'); menu.className = 'conv-menu'; menu.id = 'convMenu-' + e.id; menu.setAttribute('role', 'menu'); menu.hidden = true;
@@ -368,6 +389,92 @@ async function convCopy(text){
 }
 if ($('anonCopy')) $('anonCopy').onclick = () => convCopy($('text').value);
 $('convSearch').oninput = renderConv;
+if ($('convSort')) $('convSort').onchange = renderConv;
+
+/* Plantillas de notas clínicas (solo texto prearmado en memoria; sin claves nuevas de almacenamiento). */
+const CLINICAL_TEMPLATES = [
+  {
+    id: 'soap',
+    name: 'Evolución SOAP',
+    desc: 'Subjetivo, objetivo, análisis y plan',
+    body: 'Evolución de sesión (SOAP)\n\n• Subjetivo (relato del consultante):\n\n• Objetivo (observación clínica y afecto):\n\n• Análisis / Evaluación:\n\n• Plan e intervenciones:'
+  },
+  {
+    id: 'admision',
+    name: 'Primera entrevista',
+    desc: 'Motivo, antecedentes y acuerdos',
+    body: 'Primera entrevista / Admisión\n\n• Motivo de consulta:\n\n• Antecedentes relevantes:\n\n• Red de apoyo:\n\n• Observaciones clínicas:\n\n• Encuadre y acuerdos iniciales:'
+  },
+  {
+    id: 'dap',
+    name: 'Nota breve (DAP)',
+    desc: 'Datos, apreciación y próximos pasos',
+    body: 'Nota de sesión (DAP)\n\n• Datos (temas trabajados):\n\n• Apreciación clínica:\n\n• Plan / Próxima sesión:'
+  },
+  {
+    id: 'objetivos',
+    name: 'Seguimiento de objetivos',
+    desc: 'Avances, obstáculos y ajustes',
+    body: 'Seguimiento de objetivos terapéuticos\n\n• Objetivos vigentes:\n\n• Avances observados:\n\n• Obstáculos o factores intervinientes:\n\n• Ajustes acordados:'
+  },
+  {
+    id: 'interconsulta',
+    name: 'Interconsulta / Derivación',
+    desc: 'Síntesis para otro profesional',
+    body: 'Interconsulta / Derivación\n\n• Destinatario / Especialidad:\n\n• Motivo de consulta o derivación:\n\n• Síntesis clínica relevante:\n\n• Solicitud específica:'
+  },
+  {
+    id: 'crisis',
+    name: 'Evaluación de crisis',
+    desc: 'Estado actual y plan de seguridad',
+    body: 'Registro de crisis / Evaluación de riesgo\n\n• Situación desencadenante:\n\n• Estado actual y nivel de malestar:\n\n• Factores protectores y red disponible:\n\n• Plan de seguridad acordado:\n\n• Próximo contacto / Seguimiento:'
+  }
+];
+function closeTemplatesPanel(){
+  const p = $('convTemplatesPanel'), b = $('convTemplatesBtn');
+  if (p) p.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+function insertClinicalTemplate(tpl){
+  const ta = $('text');
+  const curVal = ta.value;
+  const sep = curVal.trim() ? '\n\n' : '';
+  ta.value = curVal.replace(/\s+$/, '') + sep + tpl.body + '\n';
+  closeTemplatesPanel();
+  convEditorCollapsed = false;
+  convComposeNew = true;
+  updWC();
+  saveDraft();
+  refreshAnonPreview();
+  refreshConvEditor();
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  flash('Plantilla «' + tpl.name + '» insertada.');
+}
+(function initClinicalTemplates(){
+  const btn = $('convTemplatesBtn'), panel = $('convTemplatesPanel'), list = $('convTemplatesList');
+  if (!btn || !panel || !list) return;
+  list.textContent = '';
+  CLINICAL_TEMPLATES.forEach(tpl => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'conv-tpl-btn';
+    b.dataset.tplId = tpl.id;
+    const title = document.createElement('span');
+    title.textContent = tpl.name;
+    const desc = document.createElement('small');
+    desc.textContent = tpl.desc;
+    b.append(title, desc);
+    b.onclick = () => insertClinicalTemplate(tpl);
+    list.append(b);
+  });
+  btn.onclick = () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) { const first = list.querySelector('button'); if (first) first.focus(); }
+  };
+})();
 $('convNamePrompt').onclick = () => $('convRename').click();
 $('anonChoose').onclick = () => {
   document.querySelector('[data-delta-view="transcripcion"]').click();
@@ -2249,7 +2356,13 @@ async function startWhisper(){
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
   seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
-  ensureModel().catch(() => {}); // carga el modelo mientras hablás
+  // En Android nativo no competir con el arranque del micrófono: pump()
+  // prepara el modelo al recibir el primer fragmento, también al detener.
+  if (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper') && $('accel').value === 'auto') {
+    if (!ready || readyKey !== $('model').value + '|' + $('accel').value) logDiag('Preparación nativa diferida hasta el primer fragmento de voz.');
+  } else {
+    ensureModel().catch(() => {}); // conservar la carga anticipada del motor anterior
+  }
   timer = setInterval(refreshStatus, 500); refreshStatus();
 }
 function stopWhisper(){

@@ -76,7 +76,7 @@ try {
   assert.equal(await back(),'grabacion');
   await back();
   assert.equal(await run('exitPrompt.open'),true);
-  assert.equal(await run('exitTitle.textContent.trim()'),'¿Estás seguro de que quieres salir?');
+  assert.equal(await run('exitTitle.textContent.trim()'),'¿Seguro que querés salir?');
   await back();
   assert.equal(await run('exitPrompt.open'),false);
   for (const view of ['anonimizar','transcripcion']) {
