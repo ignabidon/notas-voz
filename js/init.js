@@ -132,7 +132,6 @@ $('loadAudioFile').addEventListener('change', () => {
   $('loadAudioFile').value = '';
   if (!f) return;
   if (audioBusy()) return flash('Esperá a que termine lo que se está haciendo.');
-  if (f.size <= 0) return flash('Ese archivo de audio está vacío.');
   if (f.size > IMPORT_MAX_BYTES) return flash('Ese archivo supera 30 MB. Cortalo en partes.');
   if (f.type && !/^(audio|video)\//.test(f.type)) return flash('Ese archivo no parece un audio. Elegí un archivo de sonido (MP3, M4A, WAV, OGG…).');
   const guardaCifrado = anUsable() && $('saveAudio').checked;
