@@ -1,4 +1,8 @@
-## 14/12/2026 · Claude · Diccionario con confirmación (U21, PR sin unir)
+## 14/12/2026 · Claude · APK consolidado: #109, #110, #111 y #112 en `main`
+
+Autorizado por Ignacio. #111 entró con commit de merge (`1b3a0f6`), con el historial de #109 y #110; después se actualizó #112 con ese `main` y se unió. Incluye: inicio de captura con motor nativo diferido, ícono Monograma D + Onda, mejoras visuales y modo oscuro, plantillas clínicas y diccionario con confirmación. **No incluye** funciones nuevas, cambios de anonimización ni el rediseño Hilos y Fichas. El APK firmado (canal experimental) sale de Actions al unir; su número figura en la entrega. **Sin probar en el Motorola G56 5G.** Antes de instalar, exportar y verificar una copia cifrada; no desinstalar la app.
+
+## 14/12/2026 · Claude · Diccionario con confirmación (U21, PR #112)
 
 Origen: auditoría independiente del 14/12 (ChatGPT confirmó los tres problemas del diccionario).
 
@@ -11,6 +15,34 @@ Origen: auditoría independiente del 14/12 (ChatGPT confirmó los tres problemas
 - Formato: el diccionario sigue siendo el mismo texto y la misma clave. «#off» marca una regla desactivada (versiones anteriores la ignoran). No se tocaron copias, cifrado, almacenamiento ni anonimización.
 - Limitaciones: los parecidos no se preguntan solos después de dictar; todavía no se marca en el texto qué cambió una regla activa; las propuestas no confirmadas se pierden al cerrar o bloquear.
 - Pruebas: Node y suites de Chrome, incluida `dictavoz-ui-diccionario.mjs`. **Sin probar en el Motorola G56 5G.**
+
+## 14/12/2026 · Integración de `main`, #109 y #110 en #111
+
+Claude · Se resolvieron los conflictos conservando ambos lados, salvo el emblema: queda el Monograma D + Onda de #110, también en la cabecera y en `assets/`. Verificación local: 239 pruebas de Node y las 24 suites de Chrome. Compilación del APK y emulador: en GitHub Actions. Sin prueba física en el Motorola.
+
+## 14/12/2026 · Pulido visual, modo oscuro, accesibilidad, cuadernos, plantillas clínicas, marca y documentación (Antigravity; rama `feat/mejoras-ui-ux-plantillas-docs`, base `6e28241`)
+
+- **Alcance seguro:** sin cambios en cifrado (`js/vault.js`), almacenamiento (`js/android-storage.js`), anonimización (`js/pure.js`), recuperación de datos (`js/backup.js`) ni arranque de Android (`MainActivity.java`, `AndroidManifest.xml`, `styles.xml`). Sin claves nuevas de almacenamiento ni cambios en la CSP.
+- **Identidad visual, logotipo e icono (`assets/icon-dictavoz.svg`, `assets/logo-dictavoz.svg`, `android/app/src/main/res/drawable/ic_dictavoz_foreground.xml`, `index.html`):** emblema vectorial de DictaVoz (al integrar `main` se reemplazó el micrófono original por el **Monograma D + Onda** de #110, por pedido de Ignacio), aplicado al favicon SVG, cabecera web, activos vectoriales en `assets/` e ícono adaptativo de Android (compatible con íconos monocromáticos).
+- **Diseño visual y modo oscuro (`css/app.css`):** conserva los 8 tonos base aprobados de «Cuaderno de margen» (`U20`) y refina superficies en modo nocturno (`--field`, `--bubble-bg`, `--surface-soft`, `--line-strong`, sombras y tonos de estado), homogeneizando `::backdrop` de todos los `<dialog>` con `var(--scrim)` y eliminando el color fijo `rgb(...)` de `#exitPrompt::backdrop`.
+- **Accesibilidad (`index.html`, `css/app.css`):** enlace de salto «Ir al contenido principal» visible al navegar con teclado, landmark `#mainContent`, soporte para `@media (prefers-contrast: more)`, foco visible en todos los controles y áreas táctiles de 48 px o más.
+- **Textos y ayudas (`index.html`, `tests/motorola.mjs`):** voseo consistente («¿Seguro que querés salir?»), corrección de menciones heredadas a «Brave» y «Mis grabaciones» en textos de ayuda, y aclaración de «Marcar momento» y carga local de audio.
+- **Organización visual de Cuadernos (`index.html`, `css/app.css`, `js/app.js`):** barra de conteo total (`#convListBar`, `#convCount`) y selector de orden en memoria (`#convSort`: *Más recientes*, *Nombre A–Z*, *Más notas*), acento visual de margen en filas del índice, subtítulo informativo en cuaderno abierto (`#convOpenMeta`), separadores editoriales por día y pill para notas con `original cifrado`.
+- **Plantillas de notas clínicas (`index.html`, `css/app.css`, `js/app.js`):** panel desplegable **Plantillas** en el compositor con 6 estructuras clínicas en español rioplatense (*Evolución SOAP*, *Primera entrevista*, *Nota breve DAP*, *Seguimiento de objetivos*, *Interconsulta / Derivación* y *Evaluación de crisis*), inserción no destructiva (nunca borra texto previo) y 100 % en memoria sin `innerHTML`.
+- **Documentación e investigación (`docs/MANUAL-USUARIO.md`, `docs/TUTORIAL-RAPIDO.md`, `docs/INVESTIGACION-FUNCIONALIDADES.md`, `docs/INDICE.md`):** manual completo de usuario, guía rápida de 5 minutos con datos ficticios e investigación priorizada de futuras funcionalidades locales.
+- **Tres niveles:** (a) código, activos, pruebas y documentación en la rama independiente `feat/mejoras-ui-ux-plantillas-docs` (sin fusionar con `main`); (b) verificación técnica local en Node (237/237 pruebas) y suites de interfaz en Chromium/Edge (`dictavoz-ui-apariencia`, `dictavoz-ui-cuadernos`, `dictavoz-ui-editor`, `dictavoz-ui-general`, `dictavoz-ui-ajustes`, `motorola`); (c) **pendiente de validación física en el Motorola G56 5G**.
+
+## 14/12/2026 · Android · Inicio de captura (PR #109)
+
+ChatGPT · APK 57, prueba física en Motorola G56 5G: Base automático, cuatro hilos, grabación de 23 s, preparación 3,6 s, espera final 8,55 s; solo tres palabras y audio guardado con comienzo inaudible según Ignacio. No prueba una mejora válida de velocidad. En Android con motor nativo automático se difiere la preparación hasta el primer fragmento de voz (o Detener); se mantiene la fragmentación en vivo y el comportamiento web/Compatibilidad. Hipótesis de interferencia al iniciar, no causa confirmada. Sin cambios de almacenamiento, cifrado, filtros, permisos ni red. Pendiente CI y validación física.
+
+## 14/12/2026 · Android y web · Nuevo ícono Monograma D + Onda en paleta nocturna (Antigravity; rama `antigravity/icono-monograma-d-android`, base `719d854`)
+
+- **Ícono adaptativo de Android (`API 26+`):** reemplaza el micrófono fino anterior sobre `#713F60` por el **Monograma D + Onda** elegido por Ignacio en la paleta nocturna real de DictaVoz (`#282229` fondo `dark --bg`, `#FAF0F1` «D» `dark --ink`, `#F0BDDA` ondas `dark --acc`), centrado dentro de la zona segura de 66 dp (`android/app/src/main/res/values/ic_launcher_background.xml`, `drawable/ic_dictavoz_foreground.xml`).
+- **Material You (`Android 13+`):** incorpora vector monocromo dedicado (`drawable/ic_dictavoz_monochrome.xml`) referenciado en `mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml`.
+- **Reemplazo de PNG legacy:** regenera `ic_launcher.png`, `ic_launcher_round.png` e `ic_launcher_foreground.png` en las 5 densidades (`mdpi` a `xxxhdpi`), eliminando el ícono azul por defecto de Capacitor.
+- **Web:** sincroniza el favicon SVG en `index.html` con el mismo Monograma D + Onda.
+- **Validación:** verificación visual de los PNG generados y suites automáticas; **pendiente de verificación visual en pantalla de inicio y tema Material You del Motorola G56 5G**.
 
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
