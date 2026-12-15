@@ -284,13 +284,14 @@
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
       <h3 class="aj-title" id="ajT-diccionario" tabindex="-1">Diccionario y correcciones</h3>
         <section class="settings-module aj-block" id="settingsDictionary">
-        <div class="chk-row"><label class="chk"><input type="checkbox" id="learnAuto" checked><span><b>Aprender de mis correcciones</b></span></label><button type="button" class="info-toggle" aria-label="Ayuda sobre aprendizaje de correcciones" aria-expanded="false" aria-controls="learnHelp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button></div><p class="hint help-content" id="learnHelp" hidden>Si corregís una palabra en el texto de una nota, DictaVoz la recuerda y la escribe bien la próxima vez, sin que toques ningún botón. Aprende solo palabras en minúscula que se parecen a lo que escribió Whisper; nunca nombres con mayúscula ni números. Aparece un aviso con «Deshacer» por si fue un error.</p>
+        <div class="chk-row"><label class="chk"><input type="checkbox" id="learnAuto" checked><span><b>Proponer reglas cuando corrijo</b></span></label><button type="button" class="info-toggle" aria-label="Ayuda sobre aprendizaje de correcciones" aria-expanded="false" aria-controls="learnHelp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button></div><p class="hint help-content" id="learnHelp" hidden>Si corregís una palabra en el texto, DictaVoz pregunta si la recordás. Nada se guarda como regla hasta que tocás «Recordar».</p>
+        <div id="dictRules"></div>
         <details class="studio-dictionary">
       <summary>Corregir palabras frecuentes <small>Opcional · para errores que se repiten</small></summary>
       <p class="hint" id="dictHelp">Escribí qué palabra sale mal y por cuál reemplazarla, una corrección por línea. No hace falta explicar el motivo.</p>
       <p class="hint">Ejemplo: <code>contra transferencia =&gt; contratransferencia</code></p>
-      <p class="hint">Lo que DictaVoz aprende de tus correcciones se agrega abajo, en «Aprendido de tus correcciones». Podés editar o borrar esas líneas. Se guarda automáticamente en este navegador y se aplica a las próximas transcripciones. Para corregir el texto que ya tenés, tocá «Aplicar al texto actual».</p>
-      <p class="hint">También podés escribir un término técnico solo, como <code>Winnicott</code>: la app intentará corregir variantes parecidas. Revisá el resultado. Para nombres de pacientes, usá Personas y códigos.</p>
+      <p class="hint">Este es el mismo diccionario como texto. Solo se aplican las reglas activas de la lista de arriba. Para corregir el texto que ya tenés, tocá «Aplicar al texto actual».</p>
+      <p class="hint">También podés escribir un término técnico solo, como <code>Winnicott</code>: la app corrige sola los nombres propios que suenan igual y, con el resto, pregunta antes de cambiar. Para nombres de pacientes, usá Personas y códigos.</p>
       <label for="dict" class="mt-12">Tus palabras y correcciones</label>
       <textarea id="dict" aria-describedby="dictHelp" class="mono" spellcheck="false" autocapitalize="off"></textarea>
       <div class="warn mt-6" id="dictInfo"></div>
@@ -298,6 +299,7 @@
         <button id="applyDict">Aplicar al texto actual</button>
         <button id="voseo">Agregar formas rioplatenses (vos, tenés…)</button>
       </div>
+      <div id="dictDoubts" aria-live="polite"></div>
     </details>
         </section>
     </section>
@@ -478,6 +480,7 @@
     <div id="transcriptionDockBar" class="transcription-dock-bar" role="progressbar" aria-label="Proporción aproximada del audio procesado" aria-valuemin="0" aria-valuemax="100"><i id="transcriptionDockBarFill"></i></div>
     <button type="button" id="transcriptionDockCancel" hidden>Cancelar transcripción</button>
   </section>
+  <div id="learn" role="region" aria-live="polite" aria-label="Reglas propuestas para el diccionario"></div>
   <div id="flash" role="status" aria-live="polite"></div>
   <p id="tabLockWarn" class="warn" role="alert" hidden></p>
   <div id="convComposer" aria-label="Escribir una nota">    <p id="convTarget" class="conv-target" role="status"></p>
@@ -513,8 +516,6 @@
     <div id="busy" role="status"></div>
     <p class="hint selection-help" id="selectionHelp">Tocá una palabra o seleccioná una frase para corregirla.</p>
     <p class="hint where-audio">¿Buscás el audio? Está en <b>Ajustes → Espacio y audios guardados</b>. <button type="button" class="ghost" data-go-view="ajustes" data-go-target="e3Space">Ver audios guardados</button></p>
-
-    <div id="learn"></div>
 
     <details class="studio-workflow"><summary>Exportar este mensaje</summary><div class="studio-workflow-body"><p class="hint">Exporta solo el texto en edición. Para todo un cuaderno, usá «Copiar todo» o «Descargar .txt» en el cuaderno.</p><div id="legacyNoteFields" hidden><div class="note-details">
       <label for="title">Título de la nota <span class="opt">(opcional)</span></label>
@@ -571,7 +572,7 @@
 <dialog id="correctionDialog" aria-labelledby="correctionTitle" aria-describedby="correctionDescription">
   <form id="correctionForm">
     <h2 id="correctionTitle">Corregir selección</h2>
-    <p class="hint" id="correctionDescription">Corregí la palabra; DictaVoz la aprende para la próxima.</p>
+    <p class="hint" id="correctionDescription">Corregí la palabra. Para repetirlo siempre, marcá «Reemplazar siempre».</p>
     <label for="correctionOriginal">Texto seleccionado</label>
     <input id="correctionOriginal" type="text" readonly>
     <label for="correctionReplacement">Reemplazar por…</label>

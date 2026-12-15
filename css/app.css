@@ -421,8 +421,15 @@ body[data-view="transcripcion"] #studioDockNotes{grid-template-columns:minmax(0,
 .where-audio{margin:10px 0 0}
 .where-audio button{min-height:48px;margin-top:6px}
 
+#learn{max-height:34vh;overflow-y:auto;overscroll-behavior:contain}
+#learn:empty{display:none}
 #learn .learned{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
 #learn .learned span{flex:1 1 220px;overflow-wrap:anywhere}
+#learn .learned small,.dict-rule small{display:block;color:var(--ink)}
+#learn .learned button,.dict-rule button,#dictRules summary{min-height:48px}
+.dict-rule{display:grid;gap:4px;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}
+.dict-rule[data-state="revisar"]{border:2px solid var(--acc)}
+#dictRules h4{margin:12px 0 4px}
 
 /* Pestaña Audio: aviso de grabación completa, accesos y puntos de novedad en la barra */
 

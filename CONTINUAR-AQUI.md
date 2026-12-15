@@ -1,4 +1,9 @@
 # CONTINUAR AQUÍ — DictaVoz
+## 14/12/2026 · Estado consolidado en `main` (#109, #110, #111 y #112)
+
+Unidos con autorización de Ignacio. Sin funciones nuevas adicionales, sin cambios de anonimización y sin el rediseño Hilos y Fichas (sigue en su rama experimental). El APK con firma permanente del canal experimental sale de Actions al unir.
+
+Pendiente en el Motorola, con datos inventados: exportar y verificar una copia cifrada **antes**; instalar encima sin desinstalar; comprobar que las notas anteriores siguen; ícono en el inicio; comienzo de la grabación; plantillas; modo oscuro; corregir una palabra, «Recordar» y revisar la lista en Ajustes. Detalle en [CAMBIOS.md](CAMBIOS.md) y decisión `U21`.
 
 ## 14/12/2026 · Android · Inicio de captura (PR #109)
 

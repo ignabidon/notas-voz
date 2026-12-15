@@ -27,23 +27,106 @@ function phon(w) {
     .replace(/(.)\1+/g, '$1');
 }
 
-/* Diccionario: "dice => pone" (reglas) y palabras sueltas (nombres propios) */
+/* Diccionario: "dice => pone" (reglas) y palabras sueltas (nombres propios).
+   Se guarda como un único texto (así viaja igual en las copias). Tres marcas dentro de ese texto:
+   · «# Aprendido de tus correcciones»: bloque de versiones anteriores, que aprendían sin preguntar. Sus reglas
+     no se borran, pero las que cambian letras o tildes quedan «por revisar» y no se aplican solas.
+   · «# Correcciones que confirmaste»: lo que Ignacio aceptó de forma explícita.
+   · «#off dice => pone»: regla desactivada (una versión anterior la lee como comentario y tampoco la aplica). */
+const LEARN_HEADER = '# Aprendido de tus correcciones';
+const OK_HEADER = '# Correcciones que confirmaste';
+const OFF = '#off ';
+const ruleKey = a => String(a || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/* Qué cambia una regla: solo la forma (espacios, guiones, mayúsculas), solo tildes, o las palabras. La ñ cuenta como letra. */
+function ruleKind(a, b) {
+  const form = x => String(x).normalize('NFC').toLowerCase().replace(/[\s-‐‑]+/g, '');
+  const bare = x => form(x).normalize('NFD').replace(/[̀-̂̄-ͯ]/g, '').normalize('NFC');
+  if (!String(b || '').trim()) return 'contenido';
+  if (form(a) === form(b)) return 'forma';
+  return bare(a) === bare(b) ? 'tilde' : 'contenido';
+}
+/* Todas las reglas escritas, con su línea, estado ('activa', 'desactivada', 'revisar') y origen. */
+function dictEntries(src) {
+  const out = []; let section = 'otra';
+  String(src || '').split('\n').forEach((raw, index) => {
+    let line = raw.trim();
+    if (!line) { section = 'otra'; return; }
+    if (line === LEARN_HEADER) { section = 'aprendida'; return; }
+    if (line === OK_HEADER) { section = 'confirmada'; return; }
+    const off = line.startsWith(OFF);
+    if (off) line = line.slice(OFF.length).trim();
+    else if (line[0] === '#') { section = 'otra'; return; }
+    const i = line.indexOf('=>');
+    if (i <= 0) return;
+    const a = line.slice(0, i).trim(), b = line.slice(i + 2).trim(), kind = ruleKind(a, b);
+    if (!(a.match(WORDS) || []).length) return;
+    const state = off ? 'desactivada' : (section === 'aprendida' && kind !== 'forma') ? 'revisar' : 'activa';
+    out.push({index, a, b, kind, state, section});
+  });
+  return out;
+}
+/* Funciones de edición: reciben el texto del diccionario y devuelven el nuevo. Ninguna borra reglas que no se le pidan. */
+function dictRemove(src, index) {
+  return String(src || '').split('\n').filter((_, i) => i !== index).join('\n');
+}
+function dictDisable(src, index) {
+  const lines = String(src || '').split('\n');
+  if (dictEntries(src).some(e => e.index === index && e.state !== 'desactivada')) lines[index] = OFF + lines[index].trim();
+  return lines.join('\n');
+}
+/* Regla aceptada de forma explícita: reemplaza cualquier otra con el mismo «dice» y queda en el bloque confirmado. */
+function dictConfirm(src, a, b) {
+  const gone = new Set(dictEntries(src).filter(e => ruleKey(e.a) === ruleKey(a)).map(e => e.index));
+  const lines = String(src || '').split('\n').filter((_, i) => !gone.has(i));
+  let at = lines.findIndex(l => l.trim() === OK_HEADER);
+  if (at < 0) {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (lines.length) lines.push('');
+    at = lines.push(OK_HEADER) - 1;
+  }
+  let end = at + 1;
+  while (end < lines.length && lines[end].trim() && (lines[end].trim().startsWith(OFF) || lines[end].trim()[0] !== '#')) end++;
+  lines.splice(end, 0, String(a).trim() + ' => ' + String(b).trim());
+  return lines.join('\n').replace(/\n*$/, '\n');
+}
 function parseDict(src) {
   const rules = [], V = [];
+  dictEntries(src).forEach(e => {
+    if (e.state === 'activa') rules.push({a: e.a, w: (e.a.match(WORDS) || []).map(x => x.toLowerCase()), b: e.b});
+  });
   String(src || '').split(/\n/).forEach(line => {
     line = line.trim();
-    if (!line || line[0] === '#') return;
-    const i = line.indexOf('=>');
-    if (i > 0) {
-      const a = line.slice(0, i).trim(), b = line.slice(i + 2).trim();
-      const w = (a.match(WORDS) || []).map(x => x.toLowerCase());
-      if (w.length) rules.push({a, w, b});
-    } else {
-      line.split(',').map(s => s.trim()).filter(t => t && !/\s/.test(t)).forEach(t => V.push({t, l: t.toLowerCase(), k: phon(t)}));
-    }
+    if (!line || line[0] === '#' || line.indexOf('=>') > 0) return;
+    line.split(',').map(s => s.trim()).filter(t => t && !/\s/.test(t)).forEach(t => V.push({t, l: t.toLowerCase(), k: phon(t)}));
   });
   rules.sort((x, y) => y.w.length - x.w.length);
   return {rules, V};
+}
+/* Palabra propia parecida a `v`. «safe» solo si es un nombre propio (con mayúscula en los dos lados) que suena
+   exactamente igual: Winicot → Winnicott. «cesión» y «sesión» suenan igual pero son palabras distintas: nunca solas. */
+function nearTerm(v, D) {
+  if (v.length < 5) return null;
+  const k = phon(v); let best = null, bd = 9;
+  for (const t of D.V) {
+    if (t.k.length < 4 || Math.abs(t.k.length - k.length) > 2) continue;
+    const d = lev(k, t.k), th = t.k.length >= 8 ? 2 : 1;
+    if (d <= th && d < bd) { best = t; bd = d; }
+  }
+  return best ? {t: best.t, safe: bd === 0 && isUp(best.t) && isUp(v)} : null;
+}
+/* Parecidos que NO se cambian solos, para preguntarle a la persona. */
+function dictDoubts(text, D) {
+  const out = [], seen = new Set();
+  if (!D || !D.V.length) return out;
+  for (const v of String(text || '').match(WORDS) || []) {
+    if (seen.has(v) || D.V.some(t => t.l === v.toLowerCase())) continue;
+    seen.add(v);
+    const n = nearTerm(v, D);
+    if (n && !n.safe) out.push({from: v, to: isUp(v) && !isUp(n.t) ? capFirst(n.t) : n.t});
+    if (out.length >= 8) break;
+  }
+  return out;
 }
 function applyDict(text, D) {
   if (!D || !text || (!D.rules.length && !D.V.length)) return text;
@@ -74,14 +157,8 @@ function applyDict(text, D) {
     const v = x.v, l = v.toLowerCase();
     const ex = D.V.find(t => t.l === l);
     if (ex) { if (v !== ex.t && !(isUp(v) && !isUp(ex.t))) x.v = ex.t; return; }
-    if (v.length < 5) return;
-    const k = phon(v); let best = null, bd = 9;
-    for (const t of D.V) {
-      if (t.k.length < 4 || Math.abs(t.k.length - k.length) > 2) continue;
-      const d = lev(k, t.k), th = t.k.length >= 8 ? 2 : 1;
-      if (d <= th && d < bd) { best = t; bd = d; }
-    }
-    if (best) x.v = isUp(v) && !isUp(best.t) ? capFirst(best.t) : best.t;
+    const n = nearTerm(v, D);
+    if (n && n.safe) x.v = n.t;
   });
   let out = res.map(x => x.v).join('');
   if (del) out = out.replace(/ {2,}/g, ' ');
@@ -130,10 +207,10 @@ function suggest(base, edited, known) {
   return out;
 }
 
-/* Aprendizaje automático de correcciones.
-   Solo se aprende lo que parece un error de transcripción: palabras que suenan parecido o se escriben parecido
+/* Propuestas de reglas a partir de tus correcciones (nada se guarda sin confirmación).
+   Solo se propone lo que parece un error de transcripción: palabras que suenan parecido o se escriben parecido
    (contra transferencia → contratransferencia, tenes → tenés). Las reescrituras de contenido, las palabras
-   cortas que cambian de sentido (el → la) y todo lo que tenga mayúsculas o cifras no se aprenden solos
+   cortas que cambian de sentido (el → la) y todo lo que tenga mayúsculas o cifras no se proponen
    (así no se guardan nombres de personas). Devuelve [{a, b}] listos para el diccionario. */
 function learnable(rem, add) {
   const x = phon(rem.join('')), y = phon(add.join(''));

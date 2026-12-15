@@ -68,6 +68,7 @@ Una fila con ID nuevo, fecha, la decisión de Ignacio lo más fiel posible y la 
 | U18 | Estética Clínica serena + modo nocturno opcional (U5) | 18/11 | chat | Hecho (#69); **afinada por U20** |
 | U19 | Dictar simplificado: «Guardar en» arriba; «Conservar audio» en Ajustes; audios guardados en Ajustes › Espacio | 18/11 | pedido adjunto | Hecho (`main`, CI en #83) |
 | U20 | **Revisión visual elegida: «Cuaderno de margen»** (paleta marfil/ciruela + nocturno, índice de cuadernos con vistas previas, menú inferior móvil, bienvenida en perfiles nuevos) | 22/11 | confirmada en chat (24/11) | Hecho (#75 y #76); confirmada en Motorola (8/12: modo nocturno + texto grande) |
+| U21 | El diccionario **pide confirmación** antes de guardar una regla, no cambia solo palabras que puedan alterar el sentido clínico, permite revisar, editar, desactivar y eliminar, conserva las reglas existentes y distingue ortografía de contenido | 14/12 | chat | Unido (PR #112); falta prueba física |
 
 ---
 

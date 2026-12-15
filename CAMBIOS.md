@@ -1,3 +1,21 @@
+## 14/12/2026 · Claude · APK consolidado: #109, #110, #111 y #112 en `main`
+
+Autorizado por Ignacio. #111 entró con commit de merge (`1b3a0f6`), con el historial de #109 y #110; después se actualizó #112 con ese `main` y se unió. Incluye: inicio de captura con motor nativo diferido, ícono Monograma D + Onda, mejoras visuales y modo oscuro, plantillas clínicas y diccionario con confirmación. **No incluye** funciones nuevas, cambios de anonimización ni el rediseño Hilos y Fichas. El APK firmado (canal experimental) sale de Actions al unir; su número figura en la entrega. **Sin probar en el Motorola G56 5G.** Antes de instalar, exportar y verificar una copia cifrada; no desinstalar la app.
+
+## 14/12/2026 · Claude · Diccionario con confirmación (U21, PR #112)
+
+Origen: auditoría independiente del 14/12 (ChatGPT confirmó los tres problemas del diccionario).
+
+- Antes, corregir un texto creaba una regla permanente sin preguntar («refiere afecto» → «refiere efecto», «de muerte» → «de suerte»). Ahora se propone con «Recordar» / «No».
+- El aviso estaba dentro de «Herramientas de la nota», cerrado. Ahora las propuestas se ven sobre la barra inferior.
+- Con palabras propias, «lesión» y «cesión» ya no pasan a «sesión»: solo se cambian solos los nombres propios que suenan igual (Winicot → Winnicott). El resto se pregunta al tocar «Aplicar al texto actual».
+- El diccionario de fábrica ya no trae «por vos => por voz». Si estaba guardada en un diccionario propio, se conserva y se puede desactivar.
+- Lista para revisar, editar, activar, desactivar y eliminar reglas, con el tipo de cambio (ortografía o contenido).
+- **Cambio de comportamiento:** las reglas del bloque «Aprendido de tus correcciones» que cambian letras o tildes quedan «Por revisar» y no se aplican hasta activarlas. No se borra ni se reescribe nada al abrir.
+- Formato: el diccionario sigue siendo el mismo texto y la misma clave. «#off» marca una regla desactivada (versiones anteriores la ignoran). No se tocaron copias, cifrado, almacenamiento ni anonimización.
+- Limitaciones: los parecidos no se preguntan solos después de dictar; todavía no se marca en el texto qué cambió una regla activa; las propuestas no confirmadas se pierden al cerrar o bloquear.
+- Pruebas: Node y suites de Chrome, incluida `dictavoz-ui-diccionario.mjs`. **Sin probar en el Motorola G56 5G.**
+
 ## 14/12/2026 · Integración de `main`, #109 y #110 en #111
 
 Claude · Se resolvieron los conflictos conservando ambos lados, salvo el emblema: queda el Monograma D + Onda de #110, también en la cabecera y en `assets/`. Verificación local: 239 pruebas de Node y las 24 suites de Chrome. Compilación del APK y emulador: en GitHub Actions. Sin prueba física en el Motorola.

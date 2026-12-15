@@ -475,7 +475,7 @@ $('clearLocalTexts').onclick = async () => {
   notes = []; cur = null; tags = []; baseline = ''; clearBackup = null; lastAnonSaved = null;
   convStore.data = convEmpty(); convOpenId = null; convComposeNew = false; convEditingId = null;
   convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++; convResetPending();
-  $('title').value = ''; $('text').value = ''; $('undoClear').hidden = true;
+  $('title').value = ''; $('text').value = ''; $('undoClear').hidden = true; $('learn').textContent = '';
   renderChips(); renderList(); renderConv(); resetEdit(); resetLive();
   lastDraft = snap(); updWC(); refreshLocalTextInfo();
   if (vault.state === 'open') void vault.flush();
@@ -513,18 +513,11 @@ vaultWhenReady(async () => { if (!vault.otherTab) await purgeLegacyAudioDb(); aw
 syncDictRetention();
 
 /* Corrección explícita: una aparición, reglas futuras solo con consentimiento. */
-function correctionRuleKey(value){return value.trim().toLowerCase().replace(/\s+/g,' ');}
 function correctionRuleLines(source, original){
-  const key=correctionRuleKey(original);
-  return source.split('\n').map((line,index)=>({line,index})).filter(({line})=>{
-    const clean=line.trim(), split=clean.indexOf('=>');
-    return clean[0]!=='#' && split>0 && correctionRuleKey(clean.slice(0,split))===key;
-  });
+  return dictEntries(source).filter(e=>ruleKey(e.a)===ruleKey(original));
 }
 function correctionDictionary(source,original,replacement){
-  const matches=new Set(correctionRuleLines(source,original).map(x=>x.index));
-  const lines=source.split('\n').filter((_,i)=>!matches.has(i));
-  return lines.join('\n').trimEnd()+'\n'+original+' => '+replacement+'\n';
+  return dictConfirm(source,original,replacement);
 }
 function correctionCanRemember(text,start,end){
   const chosen=text.slice(start,end);
@@ -618,7 +611,7 @@ function correctionCanRemember(text,start,end){
     saveDraft();
     const saved=remember.checked;
     dialog.close();
-    if(saved) flash('Palabra corregida. Reemplazo guardado en Ajustes → Corregir palabras frecuentes.');
+    if(saved) flash('Palabra corregida. Reemplazo guardado en Ajustes → Diccionario y correcciones.');
     else { flash('Corrección aplicada.'); learnFromEdits(); }
   });
 })();
