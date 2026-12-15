@@ -26,7 +26,7 @@ public class Navigation extends Plugin {
             boolean light = call.getBoolean("light", true);
             WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(light);
             window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-            window.getDecorView().setBackgroundColor(light ? 0xfff7f2ea : 0xff282229);
+            window.getDecorView().setBackgroundColor(light ? 0xfffffaf6 : 0xff171622);
             call.resolve();
         });
     }

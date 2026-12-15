@@ -14,8 +14,8 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const ORIGIN = 'http://localhost:' + server.address().port;
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);
 const PA = 'frase inventada de prueba 111';
-const BG = {light: 'rgb(247, 242, 234)', dark: 'rgb(40, 34, 41)'};
-const TC = {light: '#F7F2EA', dark: '#282229'};
+const BG = {light: 'rgb(255, 250, 246)', dark: 'rgb(23, 22, 34)'};
+const TC = {light: '#FFFAF6', dark: '#171622'};
 const tabla = [];   // filas de la tabla de contrastes: [apariencia, pantalla, par, contraste]
 let ws;
 try {
@@ -73,6 +73,21 @@ try {
   await reset({theme:'light'});
   await ir('ajustes');
   const back=()=>run("window.dispatchEvent(new Event('dictavozBack'));document.body.dataset.view");
+  await run("document.getElementById('pick-mic').click();1");
+  assert.equal(await run("document.getElementById('hfSheet').open"),true);
+  assert.equal(await back(),'ajustes');
+  assert.equal(await run("document.getElementById('hfSheet').open"),false);
+  await run("document.getElementById('hfRules').click();1");
+  assert.equal(await run("document.body.dataset.view"),'anonimizar');
+  assert.equal(await run("document.getElementById('studioAnonConfig').open"),true);
+  await run("document.getElementById('hideXNew').value='Norte, Taller, Norte';document.querySelector('#hideXNew + button').click();1");
+  assert.equal(await run("document.getElementById('hideX').value"),'Norte, Taller');
+  await run("document.querySelector('.hf-tags button').click();1");
+  assert.equal(await run("document.getElementById('hideX').value"),'Taller');
+  await ir('ajustes');
+  await run("ajShow('calidad');1");
+  assert.equal(await back(),'ajustes');
+  assert.equal(await run('ajCurrent'), 'home');
   assert.equal(await back(),'grabacion');
   await back();
   assert.equal(await run('exitPrompt.open'),true);
@@ -95,7 +110,9 @@ try {
   const pt=await run(`(()=>{const r=document.querySelector('[data-delta-view="transcripcion"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
   for (const type of ['mousePressed','mouseReleased']) await call('Input.dispatchMouseEvent',{type,...pt,button:'left',clickCount:1});
   assert.equal(await run("document.body.dataset.view==='transcripcion' && !convListView.hidden"),true);
-  await run(`window.installed=false;window.Capacitor.Plugins.DictaVozModels={
+  await run(`window.DICTAVOZ_BUNDLED_MODELS=['Xenova/whisper-base'];
+    document.getElementById('model').value='Xenova/whisper-base';
+    window.installed=false;window.Capacitor.Plugins.DictaVozModels={
     listModels: async()=>({catalog:[{id:'Xenova/whisper-small',installed}],installed:installed?['Xenova/whisper-small']:[]}),
     downloadModel:async()=>{}
   };initAndroidModels()`);
@@ -105,6 +122,42 @@ try {
   await run('Capacitor.Plugins.DictaVozModels.downloadModel=async()=>{installed=true};1');
   await download();
   assert.match(await run('androidModelsMsg.textContent'),/verificado/);
+  const model = () => run("document.getElementById('model').value");
+  const base = 'Xenova/whisper-base', small = 'Xenova/whisper-small';
+  assert.equal(await model(),base,'descargar no activa');
+  const action = label => run(`[...androidModelsList.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)}).onclick()`);
+  await action('Usar Precisa');
+  assert.equal(await model(),small);
+  await run(`window.confirm=()=>true;Capacitor.Plugins.DictaVozModels.deleteModel=async()=>{
+    window.beforeDelete=JSON.parse(localStorage.getItem(CKEY)).model;installed=false
+  };lockUI(true);1`);
+  assert.ok(await run("[...androidModelsList.querySelectorAll('button')].every(b=>b.disabled)"));
+  await run("lockUI(false);window.originalSet=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error('prueba')};1");
+  await action('Quitar');
+  assert.equal(await model(),small);
+  assert.equal(await run('installed'),true);
+  await run('Storage.prototype.setItem=originalSet;1');
+  await action('Quitar');
+  assert.equal(await run('beforeDelete'),base);
+  assert.equal(await model(),base);
+  assert.equal(await run("installed"),false);
+  await run(`document.getElementById('model').value='Xenova/whisper-small';saveCfg();
+    window.realList=Capacitor.Plugins.DictaVozModels.listModels;
+    Capacitor.Plugins.DictaVozModels.listModels=async()=>{throw Error('sin catálogo')};
+    initAndroidModels()`);
+  assert.equal(await model(),small,'un error de consulta no demuestra que falte el modelo');
+  assert.equal(await run('JSON.parse(localStorage.getItem(CKEY)).model'),small);
+  await run("Capacitor.Plugins.DictaVozModels.listModels=realList;androidModelsList.querySelector('button').click();androidCatalogReady");
+  assert.equal(await model(),base,'recuperación de preferencia ausente');
+  assert.equal(await run('JSON.parse(localStorage.getItem(CKEY)).model'),base);
+  await run(`Capacitor.Plugins.DictaVozModels.downloadModel=()=>new Promise((resolve,reject)=>{
+    Capacitor.Plugins.DictaVozModels.cancelDownload=async()=>reject({code:'DV_MODEL_CANCEL'})
+  });window.dl=androidModelsList.querySelector('button').onclick();1`);
+  assert.equal(await run('androidModelBusy && !vaultBusy()'),true);
+  await action('Cancelar descarga');
+  await run('window.dl');
+  assert.match(await run('androidModelsMsg.textContent'),/cancelada/);
+  assert.equal(await model(),base);
   await run("document.getElementById('vaultLock').hidden=false;1");
   assert.ok(await run("document.getElementById('vaultLockPass').offsetWidth>130"));
   await run("document.getElementById('vaultLock').hidden=true;1");

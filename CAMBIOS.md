@@ -1,3 +1,7 @@
+## 14/12/2026 · Codex · Hilos y Fichas (U22)
+
+Integración de la interfaz de 3f0a42e sobre 7b219a2 con plantillas, orden de cuadernos y diccionario con confirmación. Se preservan el identificador Android y el ícono. Pendiente validación física.
+
 ## 14/12/2026 · Claude · APK consolidado: #109, #110, #111 y #112 en `main`
 
 Autorizado por Ignacio. #111 entró con commit de merge (`1b3a0f6`), con el historial de #109 y #110; después se actualizó #112 con ese `main` y se unió. Incluye: inicio de captura con motor nativo diferido, ícono Monograma D + Onda, mejoras visuales y modo oscuro, plantillas clínicas y diccionario con confirmación. **No incluye** funciones nuevas, cambios de anonimización ni el rediseño Hilos y Fichas. El APK firmado (canal experimental) sale de Actions al unir; su número figura en la entrega. **Sin probar en el Motorola G56 5G.** Antes de instalar, exportar y verificar una copia cifrada; no desinstalar la app.

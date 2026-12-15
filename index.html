@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- SEGURIDAD (ver SEGURIDAD.md): política que limita desde dónde puede cargar código y a qué servidores puede conectarse la página. Si una función deja de andar por un bloqueo, el motivo queda en la consola del navegador («Content Security Policy»). No agregar orígenes sin documentarlo en SEGURIDAD.md. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F7F2EA">
+<meta name="theme-color" content="#FFFAF6">
 <meta name="studio-design" content="delta-11">
 <meta name="description" content="Dictá, transcribí en tu celular y anonimizá antes de compartir.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23282229'/%3E%3Cpath d='M9 7.5H15.5C20.5 7.5 24 11.2 24 16S20.5 24.5 15.5 24.5H9Z' fill='none' stroke='%23FAF0F1' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12.6 14V18M15.8 11.8V20.2M19 13.5V18.5' fill='none' stroke='%23F0BDDA' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -37,16 +37,17 @@
   <section class="card c-rec" id="grabacion">
     <!-- U19: cada nota tiene su fecha; el nombre opcional corresponde al cuaderno. -->
     <section id="firstWelcome" class="first-welcome" aria-labelledby="welcomeTitle" hidden>
-      <p>¡Nuevo DictaVoz!</p>
+
       <h2 id="welcomeTitle">Tus palabras, bajo tu control</h2>
-      <p>Grabá una nota, revisá el texto y guardalo en un cuaderno. Con la anonimización incorporada podés reemplazar datos antes de compartir el texto. Revisá el resultado. El audio original conserva la voz.</p>
+      <p>Grabá y revisá antes de guardar. Podés anonimizar el texto. El audio original conserva la voz.</p>
       <button type="button" id="welcomeStart" class="p">Empezar a dictar</button>
     </section>
     <div class="dictar-heading"><h2>Dictar</h2>
       <button type="button" id="dictRetention" role="switch" aria-checked="false" aria-label="Conservar audio">Conservar audio · <b>No</b></button>
     </div>
     <div class="recrow">
-      <div class="record-clock"><div id="clock" aria-label="Tiempo de grabación">00:00</div><span class="record-caption-label" id="recordLabel">Tocá el micrófono para empezar</span></div>
+      <div class="record-clock"><div id="clock" aria-label="Tiempo de grabación">00:00</div><span class="record-caption-label" id="recordLabel">Listo para grabar</span></div>
+      <div class="hf-wave" aria-hidden="true"></div>
       <button id="rec" type="button">Grabar</button>
       <div class="side">
         <button id="pause" type="button" disabled title="Pausar o reanudar (tecla P)">Pausar</button>
@@ -56,7 +57,10 @@
     <p class="rec-retention" id="recRetention" hidden></p>
     <p class="mark-help">«Marcar momento» agrega una marca de tiempo en la transcripción.</p>
     <div class="dict-dest" id="dictDest">
-      <button type="button" id="dictDestToggle" class="dict-dest-toggle" aria-expanded="false" aria-controls="dictDestBody"><span>Se guarda en: <b id="dictDestNow">Cuaderno nuevo</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" id="dictDestToggle" class="dict-dest-toggle" aria-expanded="false" aria-controls="dictDestBody"><svg class="hf-symbol" aria-hidden="true" viewBox="0 0 64 44" fill="none">
+        <g class="hf-threads" stroke="currentColor" stroke-width="2"><path d="M5 30 21 10 39 34 58 12M5 30 58 12 21 10 39 34"/><circle cx="5" cy="30" r="4"/><circle cx="21" cy="10" r="6"/><circle cx="39" cy="34" r="5"/><circle cx="58" cy="12" r="4"/></g>
+        <g class="hf-sheets"><rect x="6" y="9" width="27" height="31" rx="6" transform="rotate(-14 6 9)"/><rect x="32" y="4" width="27" height="31" rx="6" transform="rotate(12 32 4)"/><rect x="19" y="10" width="27" height="31" rx="6"/><path d="M25 19h15m-15 6h10" stroke="currentColor" stroke-width="2"/></g>
+      </svg><span>Se guarda en: <b id="dictDestNow">Cuaderno nuevo</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div id="dictDestBody" hidden>
       <label for="dictDestSel">Guardar en</label>
       <select id="dictDestSel" aria-describedby="dictDestHint"><option value="">Cuaderno nuevo</option></select>
@@ -95,27 +99,44 @@
     <div class="body">
     <div id="ajHome" class="aj-screen">
       <div class="screen-title"><h2>Ajustes</h2></div>
-      <section class="aj-status" id="ajStatus" aria-labelledby="ajStatusTitle">
-        <div class="aj-status-top"><span class="aj-lock" id="ajLockIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><div><h3 id="ajStatusTitle">Protección desactivada</h3><p class="aj-status-line" id="ajStatusLine"></p></div></div>
-        <div class="aj-status-btns"><button type="button" id="ajProtect" class="p">Activar protección</button><button type="button" id="ajLock" hidden>Bloquear ahora</button></div>
-      </section>
-      <div class="aj-copy-row"><p class="aj-soft" id="ajLastCopy" role="status"></p><button type="button" id="ajCopy">Crear copia</button></div>
-      <h3 class="aj-group">Datos y privacidad</h3>
-      <section class="settings-module aj-list" id="settingsPrivacy">
-        <button type="button" class="aj-row" data-aj-open="proteccion" id="ajRow-proteccion"><span class="aj-row-t"><b>Protección y contraseña</b><small>Contraseña, huella y código de recuperación</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
-        <button type="button" class="aj-row" data-aj-open="copias" id="ajRow-copias"><span class="aj-row-t"><b>Copias de seguridad</b><small>Crear, verificar y restaurar</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
-        <button type="button" class="aj-row" data-aj-open="espacio" id="ajRow-espacio"><span class="aj-row-t"><b>Espacio y audios guardados</b><small>Lo que ocupan tus notas y audios</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
-      </section>
-      <h3 class="aj-group">Lectura</h3>
+      <h3 class="aj-group">Personalización</h3>
       <section class="settings-module aj-list" id="settingsReading">
-        <div class="aj-appearance" id="ajAppearance" role="radiogroup" aria-labelledby="themeLbl" aria-describedby="themeHint">
+        <button type="button" class="aj-row hf-choice" id="pick-theme" data-pick="theme"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-moon"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+</svg></span><span class="aj-row-t"><b>Apariencia</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button><button type="button" class="aj-row hf-choice" id="pick-textSize" data-pick="textSize"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-type"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 4v16" />
+  <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" />
+  <path d="M9 20h6" />
+</svg></span><span class="aj-row-t"><b>Tamaño del texto</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button><div class="aj-appearance" id="ajAppearance" role="radiogroup" aria-labelledby="themeLbl" aria-describedby="themeHint">
           <span class="aj-lbl-t" id="themeLbl">Apariencia</span>
           <div class="aj-seg">
             <label class="aj-seg-opt"><input type="radio" name="theme" id="theme-light" value="light" checked><span>Clara</span></label>
             <label class="aj-seg-opt"><input type="radio" name="theme" id="theme-dark" value="dark"><span>Nocturna</span></label>
             <label class="aj-seg-opt"><input type="radio" name="theme" id="theme-auto" value="auto"><span>Automática</span></label>
           </div>
-          <p class="hint" id="themeHint">«Automática» sigue la apariencia del sistema. Los archivos exportados (Word, TXT) siguen saliendo en claro sobre blanco.</p>
+          <p class="hint" id="themeHint">Fichas en clara y Hilos en nocturna. «Automática» sigue la apariencia del sistema. Los archivos exportados (Word, TXT) siguen saliendo en claro sobre blanco.</p>
         </div>
         <div class="aj-field">
         <div class="label-row"><label for="textSize" class="aj-lbl">Tamaño del texto</label><button type="button" class="info-toggle" aria-label="Ayuda sobre tamaño del texto" aria-expanded="false" aria-controls="textSizeHelp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button></div>
@@ -123,21 +144,167 @@
         <p class="hint help-content" id="textSizeHelp" hidden>Se guarda solo en este dispositivo. Los archivos exportados (Word, TXT) mantienen su formato original.</p>
         </div>
                 <label class="chk aj-switch-row"><input type="checkbox" id="listPreview" class="aj-sw" checked>
-        <span><b>Mostrar vista previa en la lista</b><small>En Cuadernos, cada cuaderno muestra el comienzo de su última nota. Puede dejar a la vista nombres reales si la nota no está anonimizada: apagalo si alguien más mira tu pantalla.</small></span></label>
+        <span><b>Vista previa de notas</b><small>Puede mostrar datos personales en Cuadernos.</small></span></label>
       </section>
-      <h3 class="aj-group">Dictado</h3>
+      <h3 class="aj-group">Grabación</h3>
       <section class="settings-module aj-list" id="settingsAudio">
                 <label class="chk aj-switch-row"><input type="checkbox" id="saveAudio" class="aj-sw" checked>
-        <span><b>Conservar audio</b><small>Guarda la grabación original junto a la nota para reproducirla desde Cuadernos. La grabación puede contener nombres de pacientes. Sin protección, se guarda sin cifrar. La voz original nunca está anonimizada.</small></span></label>
-        <button type="button" class="aj-row" data-aj-open="calidad" id="ajRow-calidad"><span class="aj-row-t"><b>Calidad de transcripción</b><small id="ajCalidadNow">Modelo, micrófono y cómo transcribir</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
-        <button type="button" class="aj-row" data-aj-open="diccionario" id="ajRow-diccionario"><span class="aj-row-t"><b>Diccionario y correcciones</b><small>Palabras que se corrigen solas</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+        <span><b>Conservar audio</b><small>La voz no se anonimiza. Sin protección, el audio se guarda sin cifrar.</small></span></label>
+        <button type="button" class="aj-row" data-aj-open="calidad" id="ajRow-calidad"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-audio-lines"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2 10v3" />
+  <path d="M6 6v11" />
+  <path d="M10 3v18" />
+  <path d="M14 8v7" />
+  <path d="M18 5v13" />
+  <path d="M22 10v3" />
+</svg></span><span class="aj-row-t"><b>Calidad de transcripción</b><small id="ajCalidadNow">Modelo, micrófono y cómo transcribir</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+        <button type="button" class="aj-row" data-aj-open="diccionario" id="ajRow-diccionario"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-book-open"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 5v16" />
+  <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
+</svg></span><span class="aj-row-t"><b>Diccionario y correcciones</b><small>Palabras que se corrigen solas</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+<button type="button" class="aj-row hf-choice" id="pick-mic" data-pick="mic"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-mic"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 19v3" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <rect x="9" y="2" width="6" height="13" rx="3" />
+</svg></span><span class="aj-row-t"><b>Micrófono</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button>      </section>
+      <h3 class="aj-group">Privacidad</h3>
+            <section class="aj-status" id="ajStatus" aria-labelledby="ajStatusTitle">
+        <div class="aj-status-top"><span class="aj-lock" id="ajLockIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><div><h3 id="ajStatusTitle">Protección desactivada</h3><p class="aj-status-line" id="ajStatusLine"></p></div></div>
+        <div class="aj-status-btns"><button type="button" id="ajProtect" class="p">Activar protección</button><button type="button" id="ajLock" hidden>Bloquear ahora</button></div>
       </section>
-      <h3 class="aj-group">Avanzado</h3>
+<section class="settings-module aj-list" id="settingsPrivacy">
+        <button type="button" class="aj-row" data-aj-open="proteccion" id="ajRow-proteccion"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-key-round"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg></span><span class="aj-row-t"><b>Protección y contraseña</b><small>Contraseña, huella y código de recuperación</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+<button type="button" class="aj-row" id="hfRules"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-shield-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</svg></span><span class="aj-row-t"><b>Anonimización</b><small>Palabras y códigos</small></span><span class="aj-chev" aria-hidden="true">›</span></button></section>
+      <h3 class="aj-group">Almacenamiento</h3>
+      <section class="settings-module aj-list" id="hfStorage"><button type="button" class="aj-row" data-aj-open="copias" id="ajRow-copias"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-cloud"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" />
+</svg></span><span class="aj-row-t"><b>Copias de seguridad</b><small>Crear, verificar y restaurar</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+        <button type="button" class="aj-row" data-aj-open="espacio" id="ajRow-espacio"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-hard-drive"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 16h.01" />
+  <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  <path d="M21.946 12.013H2.054" />
+  <path d="M6 16h.01" />
+</svg></span><span class="aj-row-t"><b>Espacio y audios guardados</b><small>Lo que ocupan tus notas y audios</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+      </section><div class="aj-copy-row"><p class="aj-soft" id="ajLastCopy" role="status"></p><button type="button" id="ajCopy">Crear copia</button></div>
+      <h3 class="aj-group">Opciones avanzadas</h3>
       <section class="settings-module aj-list" id="settingsAdvanced">
-        <button type="button" class="aj-row" data-aj-open="diagnostico" id="ajRow-diagnostico"><span class="aj-row-t"><b>Diagnóstico</b><small>Detalles técnicos para soporte</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
-        <button type="button" class="aj-row aj-row-danger" data-aj-open="borrar" id="ajRow-borrar"><span class="aj-row-t"><b>Borrar datos</b><small>Notas, borradores y audio antiguo</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+        <button type="button" class="aj-row" data-aj-open="diagnostico" id="ajRow-diagnostico"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-activity"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+</svg></span><span class="aj-row-t"><b>Diagnóstico</b><small>Detalles técnicos para soporte</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+        <button type="button" class="aj-row aj-row-danger" data-aj-open="borrar" id="ajRow-borrar"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-trash-2"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 11v6" />
+  <path d="M14 11v6" />
+  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+  <path d="M3 6h18" />
+  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+</svg></span><span class="aj-row-t"><b>Borrar datos</b><small>Notas, borradores y audio antiguo</small></span><span class="aj-chev" aria-hidden="true">›</span></button>
       </section>
-      <p class="aj-credit" id="ajCredit">Psicólogo Ignacio Lasarte · creador de la aplicación</p>
+      <details class="hf-about"><summary>Acerca de DictaVoz</summary><p class="aj-credit" id="ajCredit">Psicólogo Ignacio Lasarte · creador de la aplicación</p></details>
     </div>
     <section class="aj-screen aj-sub" id="ajSub-proteccion" data-aj-sub="proteccion" aria-labelledby="ajT-proteccion" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
@@ -239,32 +406,73 @@
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
       <h3 class="aj-title" id="ajT-calidad" tabindex="-1">Calidad de transcripción</h3>
         <section class="settings-module aj-block" id="settingsQuality">
-        <label for="model" class="mt-16">Modelo de Whisper</label>
+        <div id="modelPicker"><label for="model" class="mt-16">Modelo de Whisper</label>
       <select id="model">
         <option value="Xenova/whisper-tiny">Rápida · Whisper Tiny</option>
         <option value="Xenova/whisper-base">Equilibrada · Whisper Base</option>
         <option value="Xenova/whisper-small" selected>Precisa · Whisper Small</option>
       </select>
       <div class="hint" id="modelHint" role="status">Small: para mayor precisión. Requiere más memoria y tiempo de procesamiento.</div>
-      <div class="hint">Cambiar de modelo puede requerir una descarga.</div>
+      <div class="hint">Cambiar de modelo puede requerir una descarga.</div></div>
       <div id="androidModelsBox" class="privacy-group" hidden>
-        <div class="gl">Modelos sin internet (Android)</div>
-        <p class="hint" id="androidModelsMsg" role="status">Whisper Base viene incluido en la app. Tiny y Small se descargan aparte y se conservan al actualizar.</p>
+        <div class="gl">Elegí la calidad</div>
+        <p class="hint" id="androidModelsMsg" role="status">Consultando modelos…</p>
         <div id="androidModelsList"></div>
       </div>
-        <details class="settings-inner" open><summary>Micrófono y rendimiento</summary><div class="settings-inner-content"><label for="accel" class="mt-14">Velocidad de cálculo</label>
+        <details class="settings-inner" open><summary>Micrófono y rendimiento</summary><div class="settings-inner-content"><button type="button" class="aj-row hf-choice" id="pick-accel" data-pick="accel"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-cpu"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 20v2" />
+  <path d="M12 2v2" />
+  <path d="M17 20v2" />
+  <path d="M17 2v2" />
+  <path d="M2 12h2" />
+  <path d="M2 17h2" />
+  <path d="M2 7h2" />
+  <path d="M20 12h2" />
+  <path d="M20 17h2" />
+  <path d="M20 7h2" />
+  <path d="M7 20v2" />
+  <path d="M7 2v2" />
+  <rect x="4" y="4" width="16" height="16" rx="2" />
+  <rect x="8" y="8" width="8" height="8" rx="1" />
+</svg></span><span class="aj-row-t"><b>Procesamiento</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button><label for="accel" class="mt-14">Velocidad de cálculo</label>
       <select id="accel">
         <option value="auto" selected>Automática (usa la placa de video si puede)</option>
         <option value="cpu">Solo procesador (si da errores o escribe cosas raras)</option>
       </select>
 
-      <label for="mic" class="mt-14">Micrófono</label>
+      <button type="button" class="aj-row hf-choice" id="pick-micQuality" data-pick="mic"><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-mic"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 19v3" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <rect x="9" y="2" width="6" height="13" rx="3" />
+</svg></span><span class="aj-row-t"><b>Micrófono</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button><label for="mic" class="mt-14">Micrófono</label>
       <select id="mic">
-        <option value="std" selected>Con filtros del navegador (reducen ruido y eco)</option>
-        <option value="agc">Solo volumen automático</option>
-        <option value="raw">Natural, sin filtros</option>
+        <option value="std" selected>Reducción de ruido</option>
+        <option value="agc">Volumen automático</option>
+        <option value="raw">Audio natural</option>
       </select>
-      <div class="hint">Para comparar, grabá el mismo párrafo con cada opción.</div></div></details>
+      <div class="hint">La reducción de ruido atenúa el eco y el sonido de fondo.</div></div></details>
         <div class="aj-block-eng">
         <details class="settings-inner" open><summary>Cómo transcribir y otras opciones</summary><div class="settings-inner-content">
         <label>Cómo transcribir</label>
@@ -396,27 +604,41 @@
     </div></div>
 
     <div class="group privacy-group" id="privacidad">
-      <p class="anon-preview-label" id="anonPreviewLabel">Así queda tu nota <span class="opt">(solo lectura; se edita en Cuadernos)</span></p>
+      <div id="hfEmpty" hidden><span class="hf-icon" aria-hidden="true"><svg
+  class="lucide lucide-shield-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</svg></span><h3>Protegé tu información</h3><p>Elegí una nota para ocultar datos personales.</p></div><p class="anon-preview-label" id="anonPreviewLabel">Vista previa</p>
       <button type="button" id="anonChoose" hidden>Elegí una nota</button><div id="anonPreview" class="anon-preview" tabindex="0" role="region" aria-labelledby="anonPreviewLabel"></div>
-      <div class="studio-anon-actions" id="anonActions"><button class="p" id="anon" title="Reemplaza nombres y datos por etiquetas. Se puede deshacer.">Anonimizar nota</button><button type="button" class="p" id="anonCopy" hidden>Copiar texto anonimizado</button><div class="studio-anon-secondary"><button type="button" id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Deshacer</span></button><button type="button" id="studioAnonSettings" aria-expanded="false" aria-controls="studioAnonConfig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Más opciones</span></button></div></div>
+      <div class="studio-anon-actions" id="anonActions"><button class="p" id="anon" title="Reemplaza nombres y datos por etiquetas. Se puede deshacer.">Anonimizar nota</button><button type="button" class="p" id="anonCopy" hidden>Copiar texto anonimizado</button><div class="studio-anon-secondary"><button type="button" id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Deshacer</span></button></div></div>
       <div class="warn mt-8" id="anonRes" role="status"></div>
       <div id="susBox"></div>
-      <button type="button" class="ghost" id="anonEditNote" data-go-view="transcripcion">Ir a la nota para editarla</button>
+      <button type="button" class="ghost" id="anonEditNote" data-go-view="transcripcion">Editar nota</button>
       <p id="anonVoiceNotice" class="hint anon-after">Revisá los reemplazos y los datos que quedaron visibles. Si conservaste el audio, la voz original sigue intacta.</p>
-      <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg><span>La anonimización es automática y puede fallar: revisá siempre el texto antes de guardarlo o exportarlo.</span></div>
+      <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg><span>La detección puede fallar. Revisá el texto antes de guardar o compartir.</span></div>
       <details id="studioAnonConfig">
-        <summary>Más opciones de anonimización</summary>
-        <label for="hideX" class="mt-10">Ocultar también estas palabras <span class="opt">(separadas por coma)</span></label>
+        <summary>Palabras y excepciones</summary>
+        <label for="hideX" class="mt-10">Palabras para ocultar</label>
         <input type="text" id="hideX" placeholder="Ej.: nombre de una escuela, apodo">
-        <p class="hint">Sirve para lugares, instituciones o apodos que el programa no reconoce solo.</p>
-        <label for="keepX" class="mt-12">No ocultar nunca estas palabras</label>
-        <input type="text" id="keepX" placeholder="Ej.: Freud, Winnicott">
-        <p class="hint">Sirve para autores o términos con mayúscula que no son personas a proteger.</p>
+        <p class="hint">Agregá lugares, instituciones o apodos.</p>
+        <label for="keepX" class="mt-12">Excepciones</label>
+        <input type="text" id="keepX" placeholder="Ej.: Central">
+        <p class="hint">Conservá términos que podrían parecer nombres.</p>
       </details>
     </div>
 
     <details id="peopleBox" class="studio-patients">
-      <summary>Personas y códigos <small>· opcional: qué código lleva cada nombre</small></summary>
+      <summary>Personas y códigos <small>Asignar un código a cada nombre</small></summary>
       <div class="anon-explain people-explain">
         <p><b>¿Qué es esto?</b> Una lista que le dice a DictaVoz: «cuando aparezca <b>este nombre</b>, escribí <b>este código</b>». Así, en todas tus notas la misma persona tiene siempre el mismo código y vos sabés quién es.</p>
         <p class="hint" id="peoplePrivacyNote">Es opcional. Si no cargás a nadie, los nombres se ocultan como [Persona 1], [Persona 2]… La lista se guarda <b>solo en este navegador</b> y contiene nombres reales (sin cifrar si la protección está apagada).</p>
@@ -569,6 +791,10 @@
   <a href="#anonimizar" id="studioAnonLink" data-delta-view="anonimizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Anonimizar</span></a>
   <a href="#ajustes" id="studioSettingsLink" data-delta-view="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h6M14 6h6M4 12h11M19 12h1M4 18h3M11 18h9"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span>Ajustes</span></a>
 </nav></aside>
+<dialog id="hfSheet" aria-labelledby="hfTitle">
+  <div class="hf-head"><h3 id="hfTitle"></h3><button type="button" aria-label="Cerrar" id="hfClose">×</button></div>
+  <div id="hfOptions"></div>
+</dialog>
 <dialog id="correctionDialog" aria-labelledby="correctionTitle" aria-describedby="correctionDescription">
   <form id="correctionForm">
     <h2 id="correctionTitle">Corregir selección</h2>

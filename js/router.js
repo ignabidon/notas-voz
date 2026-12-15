@@ -43,6 +43,11 @@ function initDictaVozRouter(){
       if (leaving) return;
       const modal = document.querySelector('dialog[open]');
       if (modal) { modal.requestClose?.(); if (!modal.requestClose) modal.close(); return; }
+      if (document.getElementById('vaultLock').hidden && document.body.dataset.view === 'ajustes' &&
+          window.ajShow && document.getElementById('ajHome').hidden) {
+        window.ajShow('home');
+        return;
+      }
       if (document.getElementById('vaultLock').hidden && document.body.dataset.view !== 'grabacion') {
         chooseDeltaView('grabacion');
         history.replaceState(null,'','#grabacion');
@@ -95,8 +100,6 @@ function initDictaVozRouter(){
       if (target) requestAnimationFrame(()=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
     });
   });
-  const btn=document.getElementById('studioAnonSettings'),panel=document.getElementById('studioAnonConfig');
-  if(btn&&panel){btn.addEventListener('click',function(){panel.open=!panel.open;btn.setAttribute('aria-expanded',String(panel.open));});}
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDictaVozRouter, {once: true});
 else initDictaVozRouter();

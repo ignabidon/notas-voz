@@ -85,6 +85,7 @@ try{
     assert.equal(await run('document.documentElement.scrollWidth<=360'),true);
     await screenshot('u19-dictar-grabando-'+label+'.png');
     await run('recording=false;paused=false;stopUI();updProgress()');
+    assert.equal(await run('document.getElementById("clock").textContent'), '00:00', 'reinicio visual del reloj');
     await view('ajustes');await run(`ajShow('espacio',false);`);
     assert.equal(await run(`document.getElementById('e3Space').getBoundingClientRect().height>0`),true);
     await screenshot('u19-espacio-audios-'+label+'.png');

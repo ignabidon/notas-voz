@@ -38,8 +38,9 @@ const wait=async(expr,label,ms=18000)=>{
   throw Error('No ocurrió: '+label);
 };
 try{
-  const {targetInfos}=await send('Target.getTargets');
-  sessionId=(await send('Target.attachToTarget',{targetId:targetInfos.find(t=>t.type==='page').targetId,flatten:true})).sessionId;
+  // Chromium puede responder antes de crear su primera pestaña.
+  const {targetId} = await send('Target.createTarget', {url: 'about:blank'});
+  sessionId=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
   await call('Page.enable');await call('Runtime.enable');
   await call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
   await call('Page.navigate',{url});

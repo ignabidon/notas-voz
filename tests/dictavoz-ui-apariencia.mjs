@@ -20,8 +20,8 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const ORIGIN = 'http://localhost:' + server.address().port;
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank']);
 const PA = 'frase inventada de prueba 111';
-const BG = {light: 'rgb(247, 242, 234)', dark: 'rgb(40, 34, 41)'};
-const TC = {light: '#F7F2EA', dark: '#282229'};
+const BG = {light: 'rgb(255, 250, 246)', dark: 'rgb(23, 22, 34)'};
+const TC = {light: '#FFFAF6', dark: '#171622'};
 const tabla = [];   // filas de la tabla de contrastes: [apariencia, pantalla, par, contraste]
 let ws;
 try {
@@ -80,7 +80,10 @@ try {
     const lum = c => .2126 * lin(c.r) + .7152 * lin(c.g) + .0722 * lin(c.b);
     const over = (f, b) => ({r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1});
     const ratio = (x, y) => { const a = lum(x), b = lum(y); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
-    const fondo = el => { const capas = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; capas.push(parse(cs.backgroundColor)); if (capas[capas.length - 1].a === 1) break; }
+    const fondo = el => { const capas = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') {
+        // Hilos: medir contra el extremo más claro del degradado (peor contraste).
+        if (e===document.body && cs.backgroundImage.includes('rgb(34, 41, 62)')) { capas.push({r:34,g:41,b:62,a:1}); break; }
+        return null; } capas.push(parse(cs.backgroundColor)); if (capas[capas.length - 1].a === 1) break; }
       let base = {r: 255, g: 255, b: 255, a: 1}; for (let i = capas.length - 1; i >= 0; i--) base = over(capas[i], base); return base; };
     const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('[hidden]') && cs.opacity !== '0'; };
     const nombre = e => (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '') || e.tagName.toLowerCase();
@@ -151,13 +154,13 @@ try {
   let e = await estado();
   assert.deepEqual([e.tema, e.pref, e.esquema, e.color, e.css, e.fondo, e.radio], ['light', 'light', 'light', TC.light, 'light', BG.light, 'light'], 'por defecto: Clara');
   const paleta = await run(`(() => { const cs = getComputedStyle(document.documentElement); return ['--bg','--card','--bg2','--line','--ink','--mut','--acc','--acc-ink','--note-bg','--note-ink','--error-bg','--error'].map(v => cs.getPropertyValue(v).trim().toUpperCase()).join(' ') })()`);
-  assert.equal(paleta, '#F7F2EA #FFFDF8 #EFDFE8 #D4C4CB #302933 #655964 #713F60 #FFFFFF #FFF4DD #7A4E00 #FBEAEA #9B2C26', 'la paleta clara es la actual');
+  assert.equal(paleta, '#FFFAF6 #F2EFE8 #D1ECDF #C8D4CB #202E2A #495953 #315D51 #FFFFFF #FFF4DD #7A4E00 #FBEAEA #9B2C26', 'la paleta clara es la actual');
   console.log('U5 · por defecto Clara OK');
 
   // =====================================================================================================
   // 2) La fila «Apariencia» en Ajustes, grupo LECTURA, con tres opciones; cada una cambia los colores y se guarda.
   await ir('ajustes');
-  assert.equal(await run(`(() => { const g = [...document.querySelectorAll('#ajHome .aj-group')].find(h => h.textContent === 'Lectura'); return g && g.nextElementSibling.id })()`), 'settingsReading', 'el grupo LECTURA existe');
+  assert.equal(await run(`(() => { const g = [...document.querySelectorAll('#ajHome .aj-group')].find(h => h.textContent === 'Personalización'); return g && g.nextElementSibling.id })()`), 'settingsReading', 'el grupo LECTURA existe');
   assert.equal(await run(`document.querySelector('#settingsReading #ajAppearance') !== null`), true, '«Apariencia» está dentro del grupo LECTURA');
   assert.deepEqual(await run(`[...document.querySelectorAll('#ajAppearance label')].map(l => l.textContent)`), ['Clara', 'Nocturna', 'Automática']);
   assert.equal(await run(`document.getElementById('themeLbl').textContent`), 'Apariencia');
@@ -172,7 +175,7 @@ try {
   await load(); e = await estado();
   assert.deepEqual([e.tema, e.pref, e.esquema, e.color, e.css, e.fondo, e.cfg, e.radio], ['dark', 'dark', 'dark', TC.dark, 'dark', BG.dark, 'dark', 'dark'], 'Nocturna sobrevive a recargar');
   const paletaN = await run(`(() => { const cs = getComputedStyle(document.documentElement); return ['--bg','--card','--bg2','--line','--ink','--mut','--acc','--acc-ink'].map(v => cs.getPropertyValue(v).trim().toUpperCase()).join(' ') })()`);
-  assert.equal(paletaN, '#282229 #342D34 #4E3949 #675A64 #FAF0F1 #D1C2C9 #F0BDDA #282229', 'la paleta nocturna pedida');
+  assert.equal(paletaN, '#171622 #242638 #213E49 #454659 #F5F4FF #C7C8DC #88DFEC #171622', 'la paleta nocturna pedida');
   await elegir('light'); await load(); e = await estado();
   assert.deepEqual([e.tema, e.cfg, e.radio, e.fondo], ['light', 'light', 'light', BG.light], 'Clara sobrevive a recargar');
   console.log('U5 · Clara y Nocturna: cambian, se guardan y sobreviven a recargar OK');
@@ -229,9 +232,8 @@ try {
     await medirPantalla(nombre, 'Dictar', '.wrap');
     await medirPantalla(nombre, 'Dictar · barra inferior', '.studio-dock');
     const rec = await run(`(() => { const r = document.getElementById('rec').getBoundingClientRect(), cs = getComputedStyle(document.getElementById('rec')); return {ancho: Math.round(r.width), alto: Math.round(r.height), radio: cs.borderTopLeftRadius, anillo: cs.boxShadow} })()`);
-    assert.ok(rec.ancho >= 144 && rec.ancho <= 152 && rec.ancho === rec.alto, nombre + ': el botón de grabar es redondo y mide unos 150 px (' + rec.ancho + ')');
-    assert.ok(rec.radio.includes('%') ? parseFloat(rec.radio) >= 50 : parseFloat(rec.radio) >= rec.ancho / 2 - 1, 'es redondo (' + rec.radio + ')');
-    assert.match(rec.anillo, /0px 0px 0px 12px/, 'tiene un anillo suave alrededor');
+    assert.deepEqual([rec.ancho,rec.alto,rec.radio],[278,92,tema==='dark'?'50px':'24px'],nombre + ': acción horizontal del kit HF');
+    assert.notEqual(rec.anillo,'none');
     // Revisión 22/11 (D1): «Guardar en» ya no es una tarjeta: es una línea plegable con borde de control.
     const dest = await run(`(() => { const d = document.getElementById('dictDest'), t = document.getElementById('dictDestToggle'), cs = getComputedStyle(t); return {borde: cs.borderTopWidth, radio: parseFloat(cs.borderTopLeftRadius), alto: t.getBoundingClientRect().height, contiene: !!d.querySelector('select#dictDestSel')} })()`);
     assert.ok(dest.contiene && dest.borde === '1px' && dest.radio >= 12 && dest.alto >= 47.5, nombre + ': «Se guarda en» es una línea de 48 px con borde fino');
@@ -241,7 +243,10 @@ try {
     assert.ok(tarj >= 18 && tarj <= 20, 'tarjetas con esquinas de 18 a 20 px (' + tarj + ')');
     await captura(`u5-dictar-360-${nombre}.png`);
     // Grabando y en pausa (estados simulados): la franja de grabación y el botón también cumplen.
+    const posRec = () => run('Math.round(document.getElementById("rec").getBoundingClientRect().top + scrollY)');
+    const inicio = await posRec();
     await grabando(false); await sleep(100);
+    assert.ok(Math.abs((await posRec())-inicio)<=2, 'Detener conserva la posición de Grabar');
     await medirPantalla(nombre, 'Dictar · grabando', '.wrap'); await medirPantalla(nombre, 'Dictar · franja de grabación', '.studio-dock');
     if (nombre === 'nocturno' || nombre === 'claro') await captura(`u5-grabando-360-${nombre}.png`);
     await grabando(true); await sleep(100);
@@ -253,7 +258,7 @@ try {
     const item = await run(`(() => { const b = document.querySelector('#convList .conv-item'), cs = getComputedStyle(b), ico = b.querySelector('.conv-ico'), t = b.children[1], s = b.children[2];
       return {radio: parseFloat(cs.borderTopLeftRadius), borde: cs.borderBottomWidth, ico: !!ico && ico.getBoundingClientRect().width, icoFondo: getComputedStyle(ico).backgroundColor, icoRadio: parseFloat(getComputedStyle(ico).borderTopLeftRadius),
         peso: +getComputedStyle(t).fontWeight, tY: t.getBoundingClientRect().top, sY: s.getBoundingClientRect().top, icoX: ico.getBoundingClientRect().right, tX: t.getBoundingClientRect().left, small: s.tagName + ' ' + s.textContent, hijos: [...b.children].map(c => c.tagName.toLowerCase())} })()`);
-    assert.ok(item.radio === 0 && item.borde === '1px', nombre + ': filas de índice con separador inferior');
+    assert.ok(item.radio === (tema==='dark'?10:16) && item.borde === '0px', nombre + ': tarjetas de cuaderno HF');
     assert.equal(item.ico, 0, 'el índice reserva el ancho para los títulos');
     assert.ok(item.icoX <= item.tX, 'el ícono queda a la izquierda del nombre'); assert.ok(item.peso >= 700, 'nombre en negrita'); assert.ok(item.sY > item.tY, '«N notas · fecha» queda debajo del nombre');
     assert.match(item.small, /^SMALL 1 nota/, 'N notas · fecha');
@@ -272,7 +277,7 @@ try {
     await run(`document.getElementById('convMoveDialog').showModal()`); await sleep(100);
     await medirPantalla(nombre, 'Diálogo · mover nota', '#convMoveDialog');
     const dlg = await run(`(() => { const d = document.getElementById('convMoveDialog'), cs = getComputedStyle(d), b = getComputedStyle(d, '::backdrop'); return {fondo: cs.backgroundColor, radio: parseFloat(cs.borderTopLeftRadius), backdrop: b.backgroundColor} })()`);
-    assert.equal(dlg.fondo, tema === 'dark' ? 'rgb(52, 45, 52)' : 'rgb(255, 253, 248)', nombre + ': el diálogo usa la tarjeta de la apariencia'); assert.ok(dlg.radio >= 18 && dlg.radio <= 20);
+    assert.equal(dlg.fondo, tema === 'dark' ? 'rgb(36, 38, 56)' : 'rgb(242, 239, 232)', nombre + ': el diálogo usa la tarjeta de la apariencia'); assert.ok(dlg.radio >= 18 && dlg.radio <= 20);
     assert.notEqual(dlg.backdrop, 'rgba(0, 0, 0, 0)');
     await run(`document.getElementById('convMoveDialog').close()`);
     await run(`document.getElementById('correctionDialog').showModal()`); await sleep(100);
@@ -287,8 +292,11 @@ try {
     // ---- Ajustes: pantalla principal y una subpantalla ----
     assert.equal(await ir('ajustes'), 'ajustes'); await sleep(150);
     await medirPantalla(nombre, 'Ajustes', '#ajustes'); await medirPantalla(nombre, 'Ajustes · barra inferior', '.studio-dock');
-    const seg = await run(`(() => { const s = document.querySelector('.aj-seg'), cs = getComputedStyle(s), op = [...document.querySelectorAll('.aj-seg-opt')].map(l => Math.round(l.getBoundingClientRect().height)); return {ancho: Math.round(s.getBoundingClientRect().width), op, activa: getComputedStyle(document.querySelector('.aj-seg-opt:has(input:checked)')).backgroundColor} })()`);
-    assert.ok(seg.op.every(h => h >= 48), 'las tres opciones miden 48 px o más');
+    await run("document.getElementById('pick-theme').click()");
+    const alturas = await run("[...document.querySelectorAll('#hfOptions button')].map(b => b.getBoundingClientRect().height)");
+    assert.equal(alturas.length,3);
+    assert.ok(alturas.every(h => h >= 48), 'las tres opciones miden 48 px o más');
+    await run("document.getElementById('hfClose').click()");
     await captura(`u5-ajustes-360-${nombre}.png`);
     await run(`document.getElementById('ajRow-copias').click()`); await sleep(100);
     await medirPantalla(nombre, 'Ajustes · Copias de seguridad', '#ajustes');
@@ -304,7 +312,7 @@ try {
     assert.equal(await run(`!document.getElementById('vaultLock').hidden`), true, 'la pantalla de bloqueo está a la vista');
     e = await estado(); assert.equal(e.tema, tema, 'el bloqueo también sigue la apariencia');
     const blq = await run(`(() => { const l = document.getElementById('vaultLock'), cs = getComputedStyle(l), c = getComputedStyle(l.querySelector('.vault-lock-card')); return {fondo: cs.backgroundColor, tarjeta: c.backgroundColor, radio: parseFloat(c.borderTopLeftRadius)} })()`);
-    assert.equal(blq.fondo, BG[tema]); assert.equal(blq.tarjeta, tema === 'dark' ? 'rgb(52, 45, 52)' : 'rgb(255, 253, 248)');
+    assert.equal(blq.fondo, BG[tema]); assert.equal(blq.tarjeta, tema === 'dark' ? 'rgb(36, 38, 56)' : 'rgb(242, 239, 232)');
     await medirPantalla(nombre, 'Pantalla de bloqueo', '#vaultLock');
     await captura(`u5-bloqueo-360-${nombre}.png`);
     // Al desbloquear con la contraseña, sigue igual.
