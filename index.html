@@ -43,10 +43,10 @@
       <button type="button" id="welcomeStart" class="p">Empezar a dictar</button>
     </section>
     <div class="dictar-heading"><h2>Dictar</h2>
-      <button type="button" id="dictRetention" role="switch" aria-checked="false" aria-label="Conservar audio">Conservar audio · <b>No</b></button>
+      <button type="button" id="dictRetention" role="switch" aria-checked="false">Conservar audio · <b>No</b></button>
     </div>
     <div class="recrow">
-      <div class="record-clock"><div id="clock" aria-label="Tiempo de grabación">00:00</div><span class="record-caption-label" id="recordLabel">Listo para grabar</span></div>
+      <div class="record-clock"><div id="clock" role="timer" aria-label="Tiempo de grabación">00:00</div><span class="record-caption-label" id="recordLabel">Listo para grabar</span></div>
       <div class="hf-wave" aria-hidden="true"></div>
       <button id="rec" type="button">Grabar</button>
       <div class="side">
@@ -308,6 +308,7 @@
     </div>
     <section class="aj-screen aj-sub" id="ajSub-proteccion" data-aj-sub="proteccion" aria-labelledby="ajT-proteccion" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-proteccion" tabindex="-1">Protección y contraseña</h3>
         <section class="vault-panel" id="vaultPanel" aria-labelledby="vaultTitle">
           <h4 id="vaultTitle">Protección con contraseña y huella</h4>
@@ -347,6 +348,7 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-copias" data-aj-sub="copias" aria-labelledby="ajT-copias" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-copias" tabindex="-1">Copias de seguridad</h3>
         <section class="vault-panel" id="copiaPanel" aria-labelledby="copiaTitle">
           <h4 id="copiaTitle">Copia cifrada</h4>
@@ -388,8 +390,9 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-espacio" data-aj-sub="espacio" aria-labelledby="ajT-espacio" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-espacio" tabindex="-1">Espacio y audios guardados</h3>
-        <section class="vault-panel" id="e3Space" aria-labelledby="e3SpaceTitle">
+        <section class="vault-panel" id="e3Space">
           <h4 id="e3SpaceTitle">Espacio y audios guardados</h4>
           <p id="e3SpaceMsg" class="hint" role="status"></p>
           <p id="e3TextSpace" class="hint"></p>
@@ -404,6 +407,7 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-calidad" data-aj-sub="calidad" aria-labelledby="ajT-calidad" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-calidad" tabindex="-1">Calidad de transcripción</h3>
         <section class="settings-module aj-block" id="settingsQuality">
         <div id="modelPicker"><label for="model" class="mt-16">Modelo de Whisper</label>
@@ -475,8 +479,8 @@
       <div class="hint">La reducción de ruido atenúa el eco y el sonido de fondo.</div></div></details>
         <div class="aj-block-eng">
         <details class="settings-inner" open><summary>Cómo transcribir y otras opciones</summary><div class="settings-inner-content">
-        <label>Cómo transcribir</label>
-      <div class="eng">
+        <label id="engLbl">Cómo transcribir</label>
+      <div class="eng" role="radiogroup" aria-labelledby="engLbl">
         <label><input type="radio" name="eng" value="whisper" checked>
           <span><strong>Whisper</strong> (recomendado)<small>Transcribe en el celular. La primera vez descarga el modelo.</small></span></label>
         <label id="lblNative"><input type="radio" name="eng" value="native" disabled>
@@ -490,6 +494,7 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-diccionario" data-aj-sub="diccionario" aria-labelledby="ajT-diccionario" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-diccionario" tabindex="-1">Diccionario y correcciones</h3>
         <section class="settings-module aj-block" id="settingsDictionary">
         <div class="chk-row"><label class="chk"><input type="checkbox" id="learnAuto" checked><span><b>Proponer reglas cuando corrijo</b></span></label><button type="button" class="info-toggle" aria-label="Ayuda sobre aprendizaje de correcciones" aria-expanded="false" aria-controls="learnHelp"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button></div><p class="hint help-content" id="learnHelp" hidden>Si corregís una palabra en el texto, DictaVoz pregunta si la recordás. Nada se guarda como regla hasta que tocás «Recordar».</p>
@@ -513,6 +518,7 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-diagnostico" data-aj-sub="diagnostico" aria-labelledby="ajT-diagnostico" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title" id="ajT-diagnostico" tabindex="-1">Diagnóstico</h3>
         <p class="hint">Información técnica para quien te ayude a resolver un problema. No incluye nada de lo que dijiste.</p>
       <details class="settings-inner" open><summary>Diagnóstico del dictado del navegador</summary><pre id="nativeDiag"></pre></details>
@@ -525,6 +531,7 @@
     </section>
     <section class="aj-screen aj-sub" id="ajSub-borrar" data-aj-sub="borrar" aria-labelledby="ajT-borrar" hidden>
       <button type="button" class="aj-back" data-aj-back>‹ Ajustes</button>
+      <h2 class="vh">Ajustes</h2>
       <h3 class="aj-title aj-title-danger" id="ajT-borrar" tabindex="-1">Borrar datos</h3>
         <details id="localPrivacy" class="privacy-panel" open>
         <summary>Privacidad y datos guardados <small>Notas y borradores locales</small></summary>
@@ -569,6 +576,7 @@
       </div>
       <div id="convOpenView" hidden>
         <div class="conv-heading"><button type="button" class="ghost conv-back" id="convBack">← Cuadernos</button><button type="button" id="convNewFromSheet">+ Nueva nota</button></div>
+        <h2 class="vh">Cuadernos</h2>
         <div class="conv-title-row"><div class="conv-title-stack"><h3 class="conv-h" id="convTitle"></h3><p class="conv-open-meta" id="convOpenMeta"></p></div>
         <details class="conv-sheet-tools"><summary aria-label="Opciones de este cuaderno"><span class="vh">Opciones de este cuaderno</span><span aria-hidden="true">⋯</span></summary><div class="conv-tools">
           <button type="button" id="convRename">Renombrar</button>
@@ -689,7 +697,7 @@
     <div class="transcription-dock-top">
       <span class="transcription-spinner" aria-hidden="true"></span>
       <strong id="transcriptionDockTitle" role="status" aria-live="polite">Transcribiendo</strong>
-      <span id="transcriptionDockTime" aria-label="Tiempo de procesamiento" aria-live="off"></span>
+      <span id="transcriptionDockTime" role="timer" aria-label="Tiempo de procesamiento" aria-live="off"></span>
       <button type="button" id="transcriptionDockToggle" aria-expanded="false" aria-controls="transcriptionDockDetails">Detalles</button>
     </div>
     <div id="transcriptionDockDetails" hidden>
@@ -705,9 +713,9 @@
   <div id="learn" role="region" aria-live="polite" aria-label="Reglas propuestas para el diccionario"></div>
   <div id="flash" role="status" aria-live="polite"></div>
   <p id="tabLockWarn" class="warn" role="alert" hidden></p>
-  <div id="convComposer" aria-label="Escribir una nota">    <p id="convTarget" class="conv-target" role="status"></p>
+  <div id="convComposer" role="group" aria-label="Escribir una nota">    <p id="convTarget" class="conv-target" role="status"></p>
     <div class="conv-compose-actions"><button type="button" id="convTemplatesBtn" class="ghost" aria-expanded="false" aria-controls="convTemplatesPanel">Plantillas</button><button type="button" id="convToolsToggle">Herramientas</button><button type="button" class="ghost danger" id="convDiscard">Descartar</button><button type="button" class="ghost" id="convCancelEdit" hidden>Cancelar edición</button></div>
-    <div id="convTemplatesPanel" class="conv-templates" hidden aria-label="Plantillas de notas clínicas">
+    <div id="convTemplatesPanel" class="conv-templates" role="group" hidden aria-label="Plantillas de notas clínicas">
       <p class="hint conv-templates-hint">Tocá una plantilla para insertarla en la nota (conserva el texto que ya escribiste).</p>
       <div id="convTemplatesList" class="conv-templates-list"></div>
     </div>
@@ -727,7 +735,6 @@
         <button type="button" class="ghost" id="share">Compartir</button>
       </div>
     <div class="lbl-row">
-      <label for="text">Mensaje sin guardar <span class="opt">(editable)</span></label>
       <details class="text-tools"><summary>Otras herramientas</summary>
         <div class="tools">
           <button class="ghost danger" id="clear" title="Podés deshacer el borrado">Borrar texto</button>
@@ -775,10 +782,10 @@
     <button type="button" id="studioDockStart" aria-label="Empezar a grabar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg><span>Grabar</span></button>
     <button type="button" class="p" id="save" title="Guarda el mensaje en el cuaderno, con la fecha y hora de guardado. No descarga archivos."><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/></svg><span>Guardar</span></button>
   </div>
-  <div id="studioDockCapture" hidden aria-label="Controles fijos de grabación">
+  <div id="studioDockCapture" role="group" hidden aria-label="Controles fijos de grabación">
     <div class="dock-capture-status" role="status" aria-live="off">
       <span class="capture-mode"><span class="capture-dot" aria-hidden="true"></span><span id="studioDockMode">Grabando</span></span>
-      <span id="studioDockRetention"></span><span class="capture-clock" id="studioDockClock" aria-label="Tiempo grabado">00:00</span>
+      <span id="studioDockRetention"></span><span class="capture-clock" id="studioDockClock" role="timer" aria-label="Tiempo grabado">00:00</span>
     </div>
     <div class="dock-actions">
       <button type="button" id="studioDockPause">Pausar</button>
