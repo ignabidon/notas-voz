@@ -286,8 +286,8 @@ function updateModelHint(){
   }
 }
 if (globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper')) {
-  $('accel').querySelector('[value="auto"]').textContent = 'Automática · procesador nativo multinúcleo';
-  $('accel').querySelector('[value="cpu"]').textContent = 'Compatibilidad · motor anterior';
+  $('accel').querySelector('[value="auto"]').textContent = 'Automática';
+  $('accel').querySelector('[value="cpu"]').textContent = 'Compatibilidad';
 }
 $('model').addEventListener('change', updateModelHint);
 const hasOpt = (sel, v) => [...sel.options].some(o => o.value === v);
@@ -493,6 +493,7 @@ function updWC(){
 $('text').addEventListener('input', updWC);
 setInterval(updWC, 300);
 initErgonomics(); loadCfg(); updateModelHint();
+if (androidModelPlugin()) androidCatalogReady = initAndroidModels();
 function finishWelcome(){
   if ($('firstWelcome').hidden) return;
   $('firstWelcome').hidden = true;
@@ -614,4 +615,113 @@ function correctionCanRemember(text,start,end){
     if(saved) flash('Palabra corregida. Reemplazo guardado en Ajustes → Diccionario y correcciones.');
     else { flash('Corrección aplicada.'); learnFromEdits(); }
   });
+})();
+
+/* HF 2 · Los controles originales conservan su estado y sus eventos de guardado. */
+(function initPreferenceSheets(){
+  const sheet = $('hfSheet'), choices = $('hfOptions');
+  const triggers = [...document.querySelectorAll('[data-pick]')];
+  const labels = {light:'Fichas · Clara',dark:'Hilos · Nocturna',auto:'Automática'};
+  const descriptions = {
+    theme:['Fondo claro y tonos verdes.','Fondo oscuro y acentos turquesa.','Sigue la apariencia del sistema.'],
+    mic:['Reduce ruido y eco.','Regula el nivel de la voz.','Graba sin filtros.'],
+    accel:['Elige el motor disponible.','Si la transcripción falla.']
+  };
+  function refresh(){
+    for (const btn of triggers){
+      const id = btn.dataset.pick;
+      btn.querySelector('small').textContent = id === 'theme' ? labels[themePref()] : $(id).selectedOptions[0]?.textContent;
+      btn.disabled = id !== 'theme' && $(id).disabled;
+    }
+  }
+  $('ajAppearance').hidden = true;
+  $('textSize').closest('.aj-field').hidden = true;
+  for (const id of ['mic','accel']){
+    $(id).hidden = true;
+    document.querySelector('label[for="'+id+'"]').hidden = true;
+    new MutationObserver(refresh).observe($(id),{attributes:true,attributeFilter:['disabled']});
+  }
+  $('hfClose').onclick = () => sheet.close();
+  for (const btn of triggers){
+    btn.setAttribute('aria-haspopup','dialog');
+    btn.onclick = () => {
+      const id = btn.dataset.pick, theme = id === 'theme';
+      $('hfTitle').textContent = btn.querySelector('b').textContent;
+      choices.replaceChildren();
+      const options = theme ? document.querySelectorAll('input[name=theme]') : $(id).options;
+      [...options].forEach((option,i) => {
+        const b = document.createElement('button'), text = document.createElement('span');
+        b.type = 'button';
+        b.setAttribute('aria-pressed',String(theme ? option.checked : option.selected));
+        text.textContent = theme ? labels[option.value] : option.textContent;
+        if (descriptions[id]){
+          const hint = document.createElement('small');
+          hint.textContent = descriptions[id][i];
+          text.append(hint);
+        }
+        b.append(text);
+        b.onclick = () => {
+          if (theme) option.click();
+          else if (!$(id).disabled && !option.disabled){
+            $(id).value = option.value;
+            $(id).dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          sheet.close();
+          refresh();
+        };
+        choices.append(b);
+      });
+      sheet.showModal();
+      choices.querySelector('[aria-pressed=true]')?.focus();
+    };
+  }
+  document.addEventListener('change',refresh);
+  refresh();
+})();
+
+/* Las etiquetas editan la misma lista temporal que lee el anonimizador. */
+(function initAnonRules(){
+  const panel = $('studioAnonConfig');
+  $('hfRules').onclick = () => {
+    document.querySelector('[data-delta-view="anonimizar"]').click();
+    panel.open = true;
+    panel.querySelector('summary').focus();
+    panel.scrollIntoView({block:'start'});
+  };
+  for (const id of ['hideX','keepX']){
+    const source = $(id), controls = document.createElement('div'), input = document.createElement('input');
+    const tags = document.createElement('div'), add = document.createElement('button');
+    input.type = 'text'; input.id = id+'New'; input.placeholder = source.placeholder;
+    input.autocomplete = 'off'; input.spellcheck = false;
+    document.querySelector('label[for="'+id+'"]').htmlFor = input.id;
+    source.hidden = true;
+    tags.className = 'hf-tags'; controls.className = 'hf-entry';
+    add.type = 'button'; add.textContent = 'Agregar';
+    controls.append(input,add); source.after(tags,controls);
+    const terms = () => source.value.split(',').map(t=>t.trim()).filter(Boolean);
+    function draw(){
+      tags.replaceChildren();
+      terms().forEach((term,i) => {
+        const chip = document.createElement('button');
+        chip.type = 'button'; chip.textContent = term+' ×';
+        chip.setAttribute('aria-label','Quitar '+term);
+        chip.onclick = () => {
+          const list = terms(); list.splice(i,1); source.value = list.join(', ');
+          draw(); input.focus();
+        };
+        tags.append(chip);
+      });
+    }
+    function commit(){
+      if (!input.value.trim()) return;
+      source.value = [...new Set(terms().concat(input.value.split(',').map(t=>t.trim()).filter(Boolean)))].join(', ');
+      input.value = ''; draw();
+    }
+    input.onblur = commit;
+    add.onclick = () => { commit(); input.focus(); };
+    input.onkeydown = e => { if (e.key==='Enter' && !e.isComposing){ e.preventDefault(); commit(); } };
+    $('anon').addEventListener('click',commit,true);
+    source.oninput = draw;
+    draw();
+  }
 })();

@@ -95,8 +95,8 @@ try {
     assert.equal(await run(`document.getElementById('ajLastCopy').textContent`), 'Todavía no preparaste ninguna copia.');
     assert.equal(await run(`document.getElementById('ajCredit').textContent`), 'Psicólogo Ignacio Lasarte · creador de la aplicación');
     assert.equal(await run(`/\\b(Claude|ChatGPT|OpenAI|Anthropic)\\b/i.test(document.getElementById('ajustes').textContent)`), false, 'sin nombres de IA en Ajustes');
-    assert.deepEqual(await run(`[...document.querySelectorAll('#ajHome .aj-group')].map(h=>h.textContent)`), ['Datos y privacidad', 'Lectura', 'Dictado', 'Avanzado']);   // revisión 22/11: lo de lectura antes que lo técnico
-    for (const id of ['saveAudio', 'listPreview', 'textSize']) assert.equal(await visible(id), true, '#' + id + ' está directamente en la pantalla principal');
+    assert.deepEqual(await run(`[...document.querySelectorAll('#ajHome .aj-group')].map(h=>h.textContent)`), ['Personalización', 'Grabación', 'Privacidad', 'Almacenamiento', 'Opciones avanzadas']);   // revisión 22/11: lo de lectura antes que lo técnico
+    for (const id of ['saveAudio', 'listPreview', 'pick-textSize']) assert.equal(await visible(id), true, '#' + id + ' está directamente en la pantalla principal');
     let m = await medidas();
     assert.ok(m.ancho <= 360, modo + ': sin desplazamiento horizontal en la principal (' + m.ancho + ')');
     assert.deepEqual(m.chicos, [], modo + ': todo lo tocable mide 48 px o más (principal)'); assert.deepEqual(m.fuera, []);

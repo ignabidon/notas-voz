@@ -2,7 +2,7 @@
    en nocturno, y se repite en la pantalla de bloqueo y en todas las pantallas (todo sale de las variables de :root). Lee solo el campo «theme»
    de la configuración existente (notasvoz.gamma.cfg.v1, sin cifrar): no contiene datos de pacientes. Ver SEGURIDAD.md, regla 7. */
 var dvTheme=(function(){
-  var CFG='notasvoz.gamma.cfg.v1',BG={light:'#F7F2EA',dark:'#282229'},mq=null,pref='light';
+  var CFG='notasvoz.gamma.cfg.v1',BG={light:'#FFFAF6',dark:'#171622'},mq=null,pref='light';
   try{mq=matchMedia('(prefers-color-scheme: dark)')}catch(e){}
   function resolved(){return pref==='dark'||(pref==='auto'&&!!mq&&mq.matches)?'dark':'light'}
   function paint(){

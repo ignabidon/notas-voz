@@ -37,8 +37,8 @@ try {
  // Native keyboard activation of help controls.
  await call('Page.bringToFront');
  await call('Emulation.setFocusEmulationEnabled',{enabled:true});
- await run('document.querySelector(\'[data-delta-view="ajustes"]\').click();document.querySelector("#settingsReading .info-toggle").focus()');   // U19: la primera ayuda visible ahora es la de «Tamaño del texto», en Ajustes
- const helpId=await run('document.activeElement.getAttribute("aria-controls")');assert.ok(helpId,'la primera ayuda controla un texto');   // U19: ya no está la ayuda de «Conservar audio»
+ await run('document.getElementById("studioAnonLink").click();document.querySelector("#anonimizar .info-toggle").focus()');
+ const helpId=await run('document.activeElement.getAttribute("aria-controls")');assert.equal(helpId,'anonHelp');
  for(const [key,hidden] of [['Enter',false],['Enter',true]]){await call('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Enter',text:'\r',windowsVirtualKeyCode:13});await call('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Enter',windowsVirtualKeyCode:13});assert.equal(await run('document.getElementById("'+helpId+'").hidden'),hidden); }
  assert.equal(await run('document.getElementById("'+helpId+'").hidden'),true);
 // Cuaderno de margen: ambas vistas usan la misma preferencia y el bloqueo de captura.

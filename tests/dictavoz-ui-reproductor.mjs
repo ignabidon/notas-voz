@@ -30,8 +30,9 @@ try {
     pending.set(n,{resolve,reject,timer});
     chrome.stdio[3].write(JSON.stringify({id:n,method,params,...(sessionId ? {sessionId} : {})}) + '\0');
   });
-  const {targetInfos} = await send('Target.getTargets');
-  const {sessionId} = await send('Target.attachToTarget', {targetId: targetInfos.find(t => t.type === 'page').targetId, flatten: true});
+  // Chromium puede responder antes de crear su primera pestaña.
+  const {targetId} = await send('Target.createTarget', {url: 'about:blank'});
+  const {sessionId} = await send('Target.attachToTarget', {targetId, flatten: true});
   const call = (m, p = {}) => send(m, p, sessionId);
   const run = async expression => { if(process.env.DEBUG_E3) console.log(expression.slice(0,120)); const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true, timeout:5000}); if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails)); return r.result.value; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));

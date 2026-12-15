@@ -1,7 +1,7 @@
 # CONTINUAR AQUÍ — DictaVoz
-## 14/12/2026 · Estado consolidado en `main` (#109, #110, #111 y #112)
+## Hilos y Fichas · U22 · en revisión sobre APK 71
 
-Unidos con autorización de Ignacio. Sin funciones nuevas adicionales, sin cambios de anonimización y sin el rediseño Hilos y Fichas (sigue en su rama experimental). El APK con firma permanente del canal experimental sale de Actions al unir.
+La APK 71 ya incluye #109 a #112. Esta rama incorpora Fichas en claro e Hilos en nocturno, junto con los paneles de Ajustes y Anonimizar. Conserva el canal habitual y el ícono D + onda. No instalar la variante HF independiente para probar esta actualización. Falta validar en Android y en el Motorola.
 
 Pendiente en el Motorola, con datos inventados: exportar y verificar una copia cifrada **antes**; instalar encima sin desinstalar; comprobar que las notas anteriores siguen; ícono en el inicio; comienzo de la grabación; plantillas; modo oscuro; corregir una palabra, «Recordar» y revisar la lista en Ajustes. Detalle en [CAMBIOS.md](CAMBIOS.md) y decisión `U21`.
 

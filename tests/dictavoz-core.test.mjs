@@ -458,7 +458,7 @@ test('Delta 08: ajustes agrupados y privacidad, audio y diccionario intactos', (
 
 test('Delta 08: nuevo sistema visual y diseño móvil adaptable', () => {
   assert.match(html,/\/\* DELTA 08: three real screens/);
-  assert.match(html,/--bg:#F7F2EA/);
+  assert.match(html,/--bg:#FFFAF6/);
   assert.match(html,/#rec\{width:154px;height:154px/);
   assert.match(html,/#clock\{font-size:64px/);
   assert.match(html,/\.studio-dock \.studio-nav\{display:grid;grid-template-columns:repeat\(4,1fr\)/);
@@ -1434,7 +1434,7 @@ test('ayudas accesibles: controles únicos, destino debajo y advertencias fuera'
   assert.match(html, /#studioDockCapture:not\(\[hidden\]\):not\(.paused\) .capture-dot\{animation:capturePulse/);
   assert.match(html, /prefers-reduced-motion:reduce\)\{#studioDockCapture .capture-dot\{animation:none!important/);
   assert.match(html, /id="dictUploadHint">[\s\S]*?30 MB y 15 minutos/);
-  assert.match(html,/La anonimización es automática y puede fallar: revisá siempre/);
+  assert.match(html,/La detección puede fallar. Revisá el texto antes de guardar o compartir/);
 });
 
 /* ---- Protección cifrada (seguridad-02, 16/11/2026). Datos ficticios. ---- */
@@ -2774,4 +2774,12 @@ test('Android: el inicio de captura no prepara el motor nativo antes del primer 
   }
   const pump = html.match(/async function pump\(\)\{[\s\S]*?\n\}/)[0];
   assert.match(pump, /await ensureModel\(\)/);
+});
+
+test('Hilos y Fichas conserva ambos temas, el diccionario y las plantillas en la app principal', () => {
+  assert.match(html, /--reading-font:DM,system-ui/);
+  assert.match(html, /--reading-font:Manrope,system-ui/);
+  for (const id of ['hfSheet', 'hfOptions', 'dictRules', 'convTemplatesBtn', 'convTemplatesPanel']) {
+    assert.equal(ids.filter(value => value === id).length, 1, id);
+  }
 });
