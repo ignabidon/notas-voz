@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -204,6 +205,8 @@ public class MainActivity extends BridgeActivity {
             setContentView(scroll);
             return;
         }
+        // Impedir capturas de pantalla y miniaturas sin cifrar en Recientes (notas clínicas).
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         // Respetar barra de estado (hora, Wi-Fi, batería) y barra de navegación en Android 15 edge-to-edge.
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {

@@ -254,6 +254,7 @@ public final class ModelManager extends Plugin {
 
     @PluginMethod
     public void downloadModel(PluginCall call) {
+        boolean acquired = false;
         try {
             assertOrigin();
             String id = call.getString("model");
@@ -275,6 +276,7 @@ public final class ModelManager extends Plugin {
                 call.reject("Ya hay una descarga de modelo en curso.", "DV_MODEL_BUSY");
                 return;
             }
+            acquired = true;
             cancelRequested.set(false);
             final Context ctx = getContext().getApplicationContext();
             executor.execute(() -> {
@@ -297,47 +299,51 @@ public final class ModelManager extends Plugin {
                             continue;
                         }
                         File tmp = new File(parent, target.getName() + ".tmp");
-                        String urlStr = "https://huggingface.co/" + spec.id + "/resolve/" + spec.revision + "/" + f.path;
-                        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                        conn.setInstanceFollowRedirects(true);
-                        conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                        conn.setReadTimeout(READ_TIMEOUT_MS);
-                        conn.setRequestProperty("User-Agent", "DictaVoz-Android");
-                        int code = conn.getResponseCode();
-                        if (code < 200 || code >= 300) {
-                            conn.disconnect();
-                            throw new IOException("HTTP " + code);
-                        }
-                        MessageDigest md = MessageDigest.getInstance("SHA-256");
-                        long fileBytes = 0L;
-                        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
-                             FileOutputStream out = new FileOutputStream(tmp)) {
-                            byte[] buf = new byte[65536];
-                            int r;
-                            while ((r = in.read(buf)) != -1) {
-                                if (cancelRequested.get()) throw new InterruptedException("cancel");
-                                out.write(buf, 0, r);
-                                md.update(buf, 0, r);
-                                fileBytes += r;
-                                if (fileBytes > f.bytes) throw new IOException("size");
-                                long now = System.currentTimeMillis();
-                                if (now - lastEmit >= 250) {
-                                    lastEmit = now;
-                                    emitProgress(spec.id, doneTotal + fileBytes, spec.totalBytes);
-                                }
+                        boolean renamed = false;
+                        try {
+                            String urlStr = "https://huggingface.co/" + spec.id + "/resolve/" + spec.revision + "/" + f.path;
+                            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                            conn.setInstanceFollowRedirects(true);
+                            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                            conn.setReadTimeout(READ_TIMEOUT_MS);
+                            conn.setRequestProperty("User-Agent", "DictaVoz-Android");
+                            int code = conn.getResponseCode();
+                            if (code < 200 || code >= 300) {
+                                conn.disconnect();
+                                throw new IOException("HTTP " + code);
                             }
-                            out.getFD().sync();
+                            MessageDigest md = MessageDigest.getInstance("SHA-256");
+                            long fileBytes = 0L;
+                            try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
+                                 FileOutputStream out = new FileOutputStream(tmp)) {
+                                byte[] buf = new byte[65536];
+                                int r;
+                                while ((r = in.read(buf)) != -1) {
+                                    if (cancelRequested.get()) throw new InterruptedException("cancel");
+                                    out.write(buf, 0, r);
+                                    md.update(buf, 0, r);
+                                    fileBytes += r;
+                                    if (fileBytes > f.bytes) throw new IOException("size");
+                                    long now = System.currentTimeMillis();
+                                    if (now - lastEmit >= 250) {
+                                        lastEmit = now;
+                                        emitProgress(spec.id, doneTotal + fileBytes, spec.totalBytes);
+                                    }
+                                }
+                                out.getFD().sync();
+                            } finally {
+                                conn.disconnect();
+                            }
+                            if (fileBytes != f.bytes || !f.sha256.equals(toHex(md.digest()))) {
+                                throw new IOException("sha256");
+                            }
+                            if (target.exists()) target.delete();
+                            if (!tmp.renameTo(target)) {
+                                throw new IOException("rename");
+                            }
+                            renamed = true;
                         } finally {
-                            conn.disconnect();
-                        }
-                        if (fileBytes != f.bytes || !f.sha256.equals(toHex(md.digest()))) {
-                            tmp.delete();
-                            throw new IOException("sha256");
-                        }
-                        if (target.exists()) target.delete();
-                        if (!tmp.renameTo(target)) {
-                            tmp.delete();
-                            throw new IOException("rename");
+                            if (!renamed && tmp.exists()) tmp.delete();
                         }
                         doneTotal += f.bytes;
                         emitProgress(spec.id, doneTotal, spec.totalBytes);
@@ -368,8 +374,9 @@ public final class ModelManager extends Plugin {
                     downloading.set(false);
                 }
             });
+            acquired = false;
         } catch (Exception e) {
-            downloading.set(false);
+            if (acquired) downloading.set(false);
             call.reject("No se pudo iniciar la descarga del modelo.", "DV_MODEL_ERROR");
         }
     }
