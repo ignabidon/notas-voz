@@ -195,7 +195,10 @@ function copia2CheckInventory(inv, audios, contenido){
     ids.add(x.id);
   }
   // biblioteca: cuántos audios había al crearla. Lo que entró más lo excluido tiene que sumar exactamente eso.
-  if (inv.biblioteca !== undefined && (!Number.isSafeInteger(inv.biblioteca) || inv.biblioteca !== audios.length + inv.exclusiones.length)) fail();
+  // Compatibilidad con el archivo fijo anterior de formato 2: solo se admite sin «biblioteca» si no hay exclusiones.
+  if (inv.biblioteca === undefined) {
+    if (inv.exclusiones.length > 0) fail();
+  } else if (!Number.isSafeInteger(inv.biblioteca) || inv.biblioteca !== audios.length + inv.exclusiones.length) fail();
   return {exclusiones: inv.exclusiones.length, biblioteca: inv.biblioteca === undefined ? null : inv.biblioteca};
 }
 function copia2Head(tipo,nombre,largo){
@@ -281,8 +284,9 @@ function copia2Writer(header,key,contenido,creado){
     async finish(biblioteca){
       open1();
       if (!config) throw new Error('falta configuración');
-      const inventario={formato:COPIA2_FORMATO,contenido,audios,exclusiones,biblioteca:audios.length+exclusiones.length};
-      if (biblioteca !== undefined && biblioteca !== inventario.biblioteca) throw new Error('el inventario no coincide con la biblioteca');
+      if (!Number.isSafeInteger(biblioteca) || biblioteca < 0) throw new Error('falta el total de la biblioteca');
+      if (biblioteca !== audios.length + exclusiones.length) throw new Error('el inventario no coincide con la biblioteca');
+      const inventario={formato:COPIA2_FORMATO,contenido,audios,exclusiones,biblioteca};
       copia2CheckInventory(inventario,audios,contenido);
       closed=true;
       await add('I','inventario',await copia2Seal(key,header.id,'inventario',vaultEnc.encode(JSON.stringify(inventario))));

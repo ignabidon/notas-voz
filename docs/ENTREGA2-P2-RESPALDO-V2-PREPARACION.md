@@ -6,7 +6,7 @@
 
 El propietario aprobó continuar con la biblioteca unificada y el nuevo formato de respaldo; **no realizará pruebas físicas en Motorola**. Esto no equivale a verificar Android. Se mantienen las pruebas automáticas Node/Chrome con archivos inventados.
 
-No se aprobó ni ejecutó **K2 (restauración que reemplaza datos)**, **T**, **AO**, ningún borrado o migración de la base histórica, ni cambios a `notasvoz.boveda.v1`, a AES-GCM de E2 o al **formato 1 de copia**. Antes de activar almacenamiento de audio sin bóveda como opción cotidiana, debe existir un recorrido restaurable verificado con los datos sintéticos y compatibilidad retrospectiva.
+En esta entrega no se ejecutó **K2 (restauración que reemplaza datos)** —autorizada en forma condicionada para otro PR en `docs/DECISIONES.md` (A4/A5)—, ni **T**, **AO**, borrado/migración de la base histórica, ni cambios a `notasvoz.boveda.v1`, a AES-GCM de E2 o al **formato 1 de copia**. Antes de activar almacenamiento de audio sin bóveda como opción cotidiana, debe existir un recorrido restaurable verificado con los datos sintéticos y compatibilidad retrospectiva.
 
 ## Lo añadido, sin publicar para usuarios finales
 
@@ -27,7 +27,7 @@ Bloque `COPIA2`, funciones `copia2Writer` y `copia2Verify`, **sin modificar las 
 - El lector nuevo deriva a `copiaVerify` cuando encuentra versión 1; el lector antiguo rechaza versión 2 como `FormatoNuevo` (comportamiento seguro).
 - Tipos `R`, `C`, `M`, `A`: registros, configuración y audio AES-GCM de E2; mismos bloques de carga cifrada existentes.
 - Tipos nuevos `P` (ficha de audio claro **cifrada dentro del archivo**), `B` (fragmento originalmente en claro, **cifrado en el archivo**), `I` (inventario cifrado). Bloque `F` autentica cantidades y cadena SHA-256 como en la versión anterior.
-- Todo bloque `P/B` se abre con AES-GCM y AAD que incluye el identificador y posición del audio; los fragmentos también se comparan contra sus SHA-256. El manifiesto se compara con la secuencia leída, sin aceptar exclusiones en las copias de ensayo.
+- Todo bloque `P/B` se abre con AES-GCM y AAD que incluye el identificador y posición del audio; los fragmentos también se comparan contra sus SHA-256. El manifiesto se compara con la secuencia leída y, desde las correcciones de la sección final, declara explícitamente cualquier exclusión junto con el total de la biblioteca (nunca silenciosamente).
 - El ensayo no incluye todavía una copia de la base heredada `last/previous` ni implementa una restauración. Por lo tanto, **no hay botón «copia completa» respaldando todos los audios**, ni afirmación de restaurabilidad en la interfaz. El formato 2 no se convierte en predeterminado ni se descarga desde la app.
 
 ## Pruebas y condiciones para activar

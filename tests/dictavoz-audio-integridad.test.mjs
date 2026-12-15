@@ -38,11 +38,14 @@ async function material(){
 }
 const open = h => api.copiaOpenWithSecret(h, PASS);
 async function mixta(m, opts = {}){
-  const w = api.copia2Writer(m.header, m.key, opts.contenido || 'completa', T0);
+  const contenido = opts.contenido || 'completa';
+  const w = api.copia2Writer(m.header, m.key, contenido, T0);
   await w.config({cfg: null, generador: null});
-  if ((opts.contenido || 'completa') === 'completa') { await w.audioCifrado(m.eMeta, m.eChunks); await w.audioClaro(m.pMeta, m.pChunks); }
-  for (const [id, modo, motivo] of opts.excluir || []) w.exclusion({id}, modo, motivo);
-  return w.finish(opts.biblioteca);
+  if (contenido === 'completa') { await w.audioCifrado(m.eMeta, m.eChunks); await w.audioClaro(m.pMeta, m.pChunks); }
+  const excluir = opts.excluir || [];
+  for (const [id, modo, motivo] of excluir) w.exclusion({id}, modo, motivo);
+  const total = 'biblioteca' in opts ? opts.biblioteca : (contenido === 'completa' ? 2 : 0) + excluir.length;
+  return w.finish(total);
 }
 const fails = async (blob) => { try { await api.copia2Verify(blob, open); return null; } catch (e) { return e.copia || 'otro: ' + e.message; } };
 
@@ -55,6 +58,15 @@ test('#60: una ficha sin cifrar solo se reconoce con marca expresa y sin claves;
   assert.equal(api.anIsPlainMeta(null), false);
   // A medio escribir (sin huellas completas) igual es «sin cifrar»: no traba la protección y se informa aparte.
   assert.equal(api.anIsPlainMeta({...m.pMeta, state: 'escribiendo', plain: {parts: [{...m.pMeta.plain.parts[0], hashes: []}]}}), true);
+  // #63: fichas estructuralmente inválidas o ambiguas nunca se consideran «sin cifrar» (tratamiento conservador).
+  assert.equal(api.anIsPlainMeta({...m.pMeta, sealed: m.eMeta.sealed}), false, 'claro con sealed: se trata como cifrado');
+  assert.equal(api.anIsPlainMeta({...m.pMeta, id: ''}), false, 'sin id: cuenta como cifrado/ambiguo');
+  assert.equal(api.anIsPlainMeta({mode: api.AN_PLAIN_MODE, key: null, sealed: null}), false, 'objeto mínimo sin campos: cuenta como cifrado');
+  assert.equal(api.anIsPlainMeta({...m.pMeta, bytes: -1}), false, 'bytes negativos: cuenta como cifrado');
+  assert.equal(api.anIsPlainMeta({...m.pMeta, plain: null}), false, 'sin estructura plain.parts: cuenta como cifrado');
+  // #63: anReviewOnOpen usa el mismo criterio estricto anIsPlainMeta (no solo mode !== AN_PLAIN_MODE).
+  const reviewFn = html.slice(html.indexOf('async function anReviewOnOpen'), html.indexOf('async function anReviewOnOpen') + 900);
+  assert.match(reviewFn, /metas\.filter\(m => !anIsPlainMeta\(m\)\)/);
 });
 
 test('#60: copia 2 con audios cifrados y sin cifrar mezclados se verifica, con contraseña y con código', async () => {
@@ -93,6 +105,12 @@ test('#60: una copia que omite audios lo declara y nunca se presenta como comple
 test('#60: el escritor no arma una copia cuyo inventario no cierra con la biblioteca', async () => {
   const m = await material();
   await assert.rejects(mixta(m, {biblioteca: 3}), /no coincide con la biblioteca/, 'había 3 audios y solo se dieron cuenta de 2');
+  await assert.rejects(mixta(m, {biblioteca: undefined}), /falta el total de la biblioteca/, '#63: finish() sin total explícito se rechaza');
+  await assert.rejects(mixta(m, {biblioteca: -1}), /falta el total de la biblioteca/, '#63: total negativo se rechaza');
+  // #63: un audio omitido con total real mayor tampoco puede cerrar como completa.
+  const wOm = api.copia2Writer(m.header, m.key, 'completa', T0); await wOm.config({});
+  await wOm.audioClaro(m.pMeta, m.pChunks);
+  await assert.rejects(wOm.finish(2), /no coincide con la biblioteca/, 'se omitió un audio respecto del total real');
   // Excluir un audio que ya entró, repetirlo, motivo desconocido o motivo de otro tipo de copia: se rechaza.
   const w = api.copia2Writer(m.header, m.key, 'completa', T0); await w.config({});
   await w.audioClaro(m.pMeta, m.pChunks);
@@ -110,6 +128,17 @@ test('#60: un audio que falla a mitad no deja bloques sueltos en la copia (todo 
   const m = await material(), w = api.copia2Writer(m.header, m.key, 'completa', T0); await w.config({});
   // Fragmento cambiado: su huella no coincide con la ficha → el audio no entra, y la copia sigue siendo válida.
   await assert.rejects(w.audioClaro(m.pMeta, [m.pChunks[0], {part: 0, n: 1, blob: new Blob([new Uint8Array(70).fill(9)])}]), /no coincide/);
+  // #63: fragmento modificado ENTRE la primera comprobación y el cifrado → se rechaza y no deja bloques sueltos.
+  const origBuf = await m.pChunks[1].blob.arrayBuffer();
+  class ChangingBlob extends Blob {
+    constructor(){ super([origBuf]); this._reads = 0; }
+    async arrayBuffer(){
+      this._reads++;
+      if (this._reads === 1) return origBuf.slice(0);
+      return new Uint8Array(origBuf.byteLength).fill(9).buffer;
+    }
+  }
+  await assert.rejects(w.audioClaro(m.pMeta, [m.pChunks[0], {part: 0, n: 1, blob: new ChangingBlob()}]), /cambió durante la copia/);
   // Fragmento que no es Blob a mitad de un audio cifrado: nada del audio entra.
   await assert.rejects(w.audioCifrado(m.eMeta, [m.eChunks[0], {part: 0, n: 1, blob: 'no-blob'}]), /audio cifrado inválido/);
   assert.deepEqual(w.resumen().audios, 0);
@@ -125,6 +154,7 @@ test('#60: inventario: cada inconsistencia se rechaza (comprobación pura)', () 
   // El ejemplo fijo de formato 2 (anterior a esta corrección) no trae «biblioteca»: sigue valiendo.
   assert.deepEqual(api.copia2CheckInventory({formato: 2, contenido: 'completa', audios: a, exclusiones: []}, a, 'completa'), {exclusiones: 0, biblioteca: null});
   const bad = [
+    {formato: 2, contenido: 'completa', audios: a, exclusiones: [{id: 'b1', modo: 'cifrado', motivo: 'danado'}]}, // #63: sin biblioteca con exclusiones
     {...ok, biblioteca: 3},                                                     // falta dar cuenta de un audio
     {...ok, biblioteca: 1},
     {...ok, exclusiones: [{id: 'a1', modo: 'claro', motivo: 'danado'}]},        // incluido y excluido a la vez

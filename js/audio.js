@@ -265,9 +265,11 @@ async function anReadAudio(db, kAudio, hid, id){
    versión 2 y restauración probada. Esta capa no migra ni borra el audio de la base anterior. */
 /*P2-BIBLIOTECA-START*/
 const AN_PLAIN_MODE = 'claro', AN_PLAIN_MAX_BYTES = 30 * 1024 * 1024;
-/* ¿La ficha es de un audio guardado SIN cifrar? Solo si lo dice expresamente y no trae clave ni detalle cifrado.
+/* ¿La ficha es de un audio guardado SIN cifrar? Solo si es estructuralmente válida, lo dice expresamente,
+   trae su estructura plain.parts y no trae clave ni detalle cifrado.
    Cualquier otra ficha (también una dañada o ambigua) se trata como cifrada: así nunca se la da por «libre» de la protección. */
-const anIsPlainMeta = m => !!m && typeof m === 'object' && m.mode === AN_PLAIN_MODE && m.key == null && m.sealed == null;
+const anIsPlainMeta = m => anValidMeta(m) && m.mode === AN_PLAIN_MODE && m.key == null && m.sealed == null &&
+  !!m.plain && typeof m.plain === 'object' && Array.isArray(m.plain.parts);
 function anPlainValidMeta(m){
   return anValidMeta(m) && m.mode === AN_PLAIN_MODE && m.key == null && m.sealed == null &&
     m.plain && typeof m.plain === 'object' && Array.isArray(m.plain.parts) &&
@@ -1194,8 +1196,8 @@ async function anReviewOnOpen(){
     if (!(await anLockOk())) return;
     const db = await anDb(), metas = await anListMeta(db), counts = {};
     // El recorrido E2 solo sabe abrir audios cifrados. Nunca borrar ni declarar dañada
-    // una ficha P2 expresamente marcada como audio en claro al activar la bóveda.
-    const cifrados = metas.filter(m => !m || m.mode !== AN_PLAIN_MODE);
+    // una ficha P2 legítima de audio en claro al activar la bóveda; lo ambiguo o corrupto sí se revisa.
+    const cifrados = metas.filter(m => !anIsPlainMeta(m));
     for (const m of cifrados) if (m && typeof m.id === 'string') counts[m.id] = await anCountChunks(db, m.id);
     const notes = convStore.data ? convStore.data.entries.map(e => e.audioId).filter(Boolean) : [];
     const r = anReview(cifrados, counts, notes, [convAudioId]);
