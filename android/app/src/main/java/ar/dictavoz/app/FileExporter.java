@@ -17,6 +17,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +32,7 @@ import java.util.UUID;
 @CapacitorPlugin(name = "DictaVozFileExporter")
 public final class FileExporter extends Plugin {
     private static final int MAX_CHUNK_BYTES = 512 * 1024;
+    private static final int MAX_SESSIONS = 8;
     private static final int MAX_NAME_LEN = 180;
     private static final int MAX_MIME_LEN = 128;
     private static final String TOKEN_FORMAT = "^[a-f0-9-]{36}$";
@@ -82,12 +84,14 @@ public final class FileExporter extends Plugin {
 
     private void closeQuietly(Session s, boolean deleteOnAbort) {
         if (s == null) return;
-        try { s.out.close(); } catch (IOException ignored) {}
-        if (deleteOnAbort && s.uri != null) {
-            try {
-                DocumentsContract.deleteDocument(getContext().getContentResolver(), s.uri);
-            } catch (Exception ignored) {
-                // Mejor esfuerzo si el proveedor no admite borrado.
+        synchronized (s) {
+            try { s.out.close(); } catch (IOException ignored) {}
+            if (deleteOnAbort && s.uri != null) {
+                try {
+                    DocumentsContract.deleteDocument(getContext().getContentResolver(), s.uri);
+                } catch (Exception ignored) {
+                    // Mejor esfuerzo si el proveedor no admite borrado.
+                }
             }
         }
     }
@@ -128,6 +132,11 @@ public final class FileExporter extends Plugin {
             }
             String token = UUID.randomUUID().toString();
             synchronized (sessions) {
+                if (sessions.size() >= MAX_SESSIONS) {
+                    try { raw.close(); } catch (IOException ignored) {}
+                    call.reject("Demasiadas exportaciones abiertas en simultáneo.", "DV_EXPORT_BUSY");
+                    return;
+                }
                 sessions.put(token, new Session(uri, new BufferedOutputStream(raw, 65536)));
             }
             call.resolve(new JSObject().put("token", token));
@@ -139,6 +148,7 @@ public final class FileExporter extends Plugin {
     @PluginMethod
     public void writeChunk(PluginCall call) {
         String token = null;
+        byte[] bytes = null;
         try {
             assertOrigin();
             token = validateToken(call.getString("token"));
@@ -146,7 +156,7 @@ public final class FileExporter extends Plugin {
             if (encoded == null || encoded.length() > ((MAX_CHUNK_BYTES + 2) / 3) * 4 + 4) {
                 throw new IllegalArgumentException();
             }
-            byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+            bytes = Base64.decode(encoded, Base64.NO_WRAP);
             if (bytes.length > MAX_CHUNK_BYTES) throw new IllegalArgumentException();
             Session s;
             synchronized (sessions) {
@@ -156,9 +166,12 @@ public final class FileExporter extends Plugin {
                 call.reject("Sesión de guardado inexistente.", "DV_EXPORT_INVALID");
                 return;
             }
-            s.out.write(bytes);
-            s.written += bytes.length;
-            call.resolve(new JSObject().put("written", bytes.length));
+            int len = bytes.length;
+            synchronized (s) {
+                s.out.write(bytes);
+                s.written += len;
+            }
+            call.resolve(new JSObject().put("written", len));
         } catch (IllegalArgumentException e) {
             call.reject("Bloque inválido.", "DV_EXPORT_INVALID");
         } catch (Exception e) {
@@ -168,6 +181,8 @@ public final class FileExporter extends Plugin {
             }
             closeQuietly(removed, true);
             call.reject("No se pudo escribir el archivo.", "DV_EXPORT_IO");
+        } finally {
+            if (bytes != null) Arrays.fill(bytes, (byte) 0);
         }
     }
 
@@ -187,14 +202,16 @@ public final class FileExporter extends Plugin {
                 call.reject("Sesión de guardado inexistente.", "DV_EXPORT_INVALID");
                 return;
             }
-            s.out.flush();
-            s.out.close();
-            if (s.written != expected) {
-                closeQuietly(s, true);
-                call.reject("El archivo quedó incompleto.", "DV_EXPORT_IO");
-                return;
+            synchronized (s) {
+                s.out.flush();
+                s.out.close();
+                if (s.written != expected) {
+                    closeQuietly(s, true);
+                    call.reject("El archivo quedó incompleto.", "DV_EXPORT_IO");
+                    return;
+                }
+                call.resolve(new JSObject().put("saved", true).put("bytes", s.written));
             }
-            call.resolve(new JSObject().put("saved", true).put("bytes", s.written));
         } catch (IllegalArgumentException e) {
             if (s != null) closeQuietly(s, true);
             call.reject("Confirmación inválida.", "DV_EXPORT_INVALID");

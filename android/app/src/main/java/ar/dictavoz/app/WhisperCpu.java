@@ -30,12 +30,18 @@ final class WhisperCpu implements AutoCloseable {
                 throw e;
             }
         }
-        outputs.add("logits");
-        for (String input : decoder.getInputNames()) {
-            if (!input.startsWith("past_key_values.")) continue;
-            String present = input.replace("past_key_values.", "present.");
-            past.put(input, present);
-            outputs.add(present);
+        try {
+            outputs.add("logits");
+            for (String input : decoder.getInputNames()) {
+                if (!input.startsWith("past_key_values.")) continue;
+                String present = input.replace("past_key_values.", "present.");
+                past.put(input, present);
+                outputs.add(present);
+            }
+        } catch (RuntimeException | Error e) {
+            try { decoder.close(); } catch (Exception ignored) {}
+            try { encoder.close(); } catch (Exception ignored) {}
+            throw e;
         }
     }
 

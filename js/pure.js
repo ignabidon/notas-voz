@@ -308,7 +308,7 @@ const mkSet = s => new Set(s.split(/\s+/).filter(Boolean).map(norm));
 const NAMES_OK = mkSet(`
 maria ana anna laura marta carmen lucia sofia camila valentina martina julieta florencia agustina micaela carolina natalia veronica monica patricia adriana alicia beatriz cecilia gabriela graciela silvia liliana susana teresa ramona olga hilda irene lidia berta josefa juana julia marcela elena paula lorena brenda daiana yamila selene karina cristina andrea sandra romina emilia catalina isabella delfina renata bianca lara ema eva elsa nora mabel noelia melisa mariana antonella ailen aylen anahi araceli ariana carla claudia daniela ines ivana jimena jessica johana leonor luciana lourdes magdalena malena miriam nadia nancy nelida nelly noemi paola pamela rebeca rosana roxana ruth sabrina sara silvana stella tamara tatiana valeria vanesa viviana ximena yanina zulma analia cintia constanza eugenia evelyn fabiana fernanda giselle gisela griselda lilian luisa maite marisa marisol maribel mirta ofelia oriana priscila rafaela sonia tomasa ursula rita alejandra
 jose juan luis carlos jorge pedro pablo miguel manuel mario ricardo roberto alberto eduardo daniel fernando javier sergio diego gustavo ruben hector oscar raul walter marcelo matias nicolas agustin joaquin tomas mateo benjamin bruno valentin facundo lucas santiago martin gonzalo ramiro lautaro thiago dante hugo ariel andres alejandro adrian alan alexis antonio armando augusto cesar cristian damian dario emanuel emilio enrique ernesto esteban ezequiel fabian federico felipe francisco gabriel gaston german guillermo horacio ignacio ivan jeremias joel julian kevin leandro leonardo lisandro luciano mauricio maximiliano nahuel nelson norberto octavio omar patricio rafael ramon renzo rodolfo rodrigo samuel santino sebastian simon teodoro tobias vicente victor waldo abel adolfo alfredo anibal braian brian bryan christian cristobal dylan elias esequiel fausto fidel florencio genaro gerardo gregorio ismael isaac jonatan jonathan jesus lazaro lorenzo lucio matheo maxi nestor nicanor orlando osvaldo pascual rolando saul severo silvio ulises felix
-pepe nacho mati fede facu santi paco lalo beto toto tito juancito pedrito
+pepe nacho mati fede facu santi paco lalo beto toto tito juancito pedrito nico cami agus juampi luli mili valen maru caro vero gaby seba guille manu tobi tomy bauti benja joaco lauty tincho romi tami euge rochi belu vicky cande pili pau
 gonzalez rodriguez fernandez lopez martinez perez gomez sanchez diaz romero alvarez ramirez benitez acosta medina herrera suarez aguirre gimenez gutierrez pereyra pereira molina castro ortiz silva nunez juarez cabrera dominguez munoz alonso navarro vazquez peralta sosa ledesma ibarra vargas roldan cardozo maidana godoy rivero montenegro sandoval quiroga villalba figueroa carrizo cardenas miranda pacheco duarte bustos arias ojeda ferreyra ferreira garcia ponce coria leiva mansilla olivera palacios sanabria tapia toledo valdez valdes varela velazquez vidal villarreal zapata zarate zalazar aranda avila baez barrera bianchi chavez contreras escobar galvan gallardo gauna guzman heredia hernandez lezcano maldonado marquez montiel nieva ocampo orellana pavon quinteros rinaldi rivas rossi russo saavedra soto trejo ugarte urquiza vallejos vilchez yanez ybarra zamora zelaya ferrari esposito colombo ricci conti greco
 `);
 const NAMES_AMB = mkSet(`
@@ -368,7 +368,14 @@ function anonNames(text, S){
   };
   /* palabra con mayúscula que no es de ninguna lista: se suma a un nombre vecino (Sofronio López, José Quevedo) */
   const cap = j => !S.rulesOnly && isUp(parts[j]) && parts[j].length >= 3 && !S.keep.has(nw[j]) && !COMMON_START.has(nw[j]);
-  const more = last => last + 2 < n && sp(last + 1) && isW[last + 2] && !rule(last + 2) && (kind(last + 2) === 'name' || cap(last + 2));
+  const NAME_LINK = new Set(['de','del','la','los','las','di','da','van','von','san','santa']);
+  const isNameTok = j => j < n && isW[j] && !rule(j) && (kind(j) === 'name' || cap(j));
+  const nextPart = last => {
+    if (last + 2 < n && sp(last + 1) && isNameTok(last + 2)) return last + 2;
+    if (last + 4 < n && sp(last + 1) && isW[last + 2] && NAME_LINK.has(nw[last + 2]) && sp(last + 3) && isNameTok(last + 4)) return last + 4;
+    if (last + 6 < n && sp(last + 1) && isW[last + 2] && nw[last + 2] === 'de' && sp(last + 3) && isW[last + 4] && (nw[last + 4] === 'la' || nw[last + 4] === 'los' || nw[last + 4] === 'las') && sp(last + 5) && isNameTok(last + 6)) return last + 6;
+    return -1;
+  };
   const out = []; let i = 0;
   while (i < n) {
     if (!isW[i]) { out.push(parts[i]); i++; continue; }
@@ -376,7 +383,7 @@ function anonNames(text, S){
     if (r) { // persona de la tabla o frase de ocultar; si es de la tabla y le sigue un apellido, se absorbe
       let last = i + 2 * (r.w.length - 1);
       if (r.out) {
-        while (more(last)) last += 2;
+        let nxt; while ((nxt = nextPart(last)) > 0) last = nxt;
         if (S.trackRules) S.found.push(parts.slice(i, last + 1).join(''));
         out.push(r.out); S.stat.t++;
       } else {
@@ -387,7 +394,7 @@ function anonNames(text, S){
     }
     if (kind(i) === 'name' || (cap(i) && mid(i) && sp(i + 1) && isW[i + 2] && !rule(i + 2) && kind(i + 2) === 'name')) {
       let last = i;
-      while (more(last)) last += 2;
+      let nxt; while ((nxt = nextPart(last)) > 0) last = nxt;
       const phrase = parts.slice(i, last + 1).join('');
       S.found.push(phrase); out.push(S.person(phrase)); i = last + 1; continue;
     }
@@ -418,7 +425,7 @@ const ANON_NUM_WORDS = new Set([
   'diez','once','doce','trece','catorce','quince','dieciseis','diecisiete','dieciocho','diecinueve',
   'veinte','veintiuno','veintidos','veintitres','veinticuatro','veinticinco','veintiseis','veintisiete','veintiocho','veintinueve',
   'treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa',
-  'cien','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos','mil'
+  'cien','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos','mil','millon','millones'
 ]);
 const ANON_NUM_CUES = new Set(['telefono','tel','celular','cel','whatsapp','dni','documento','cuil','cuit','cbu','numero','nro','fijo','movil']);
 function anonMaskSpokenNumbers(text, onHit){
@@ -446,7 +453,7 @@ function anonMaskSpokenNumbers(text, onHit){
       let last = i, valCount = 0, digitCount = 0;
       const addTok = p => {
         if (/^\d+$/.test(p)) { digitCount += p.length; valCount++; }
-        else if (norm(p) !== 'mil') valCount++;
+        else { const w = norm(p); if (w !== 'mil' && w !== 'millon' && w !== 'millones') valCount++; }
       };
       addTok(parts[i]);
       let k = i;
@@ -483,6 +490,40 @@ function anonMaskNumbers(text, onHit){
 function anonFindNumbers(text){
   const hits = [];
   anonMaskNumbers(text, h => hits.push(h));
+  return hits;
+}
+/* Correos electrónicos (escritos y dictados por voz con «arroba … punto …») */
+const ANON_EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const ANON_SPOKEN_EMAIL_RE = /\b[\p{L}\p{N}._-]{2,40}[ \t]+arroba[ \t]+[\p{L}\p{N}-]{2,30}(?:[ \t]+punto[ \t]+[a-z]{2,10})+\b/giu;
+function anonMaskEmails(text, onHit){
+  const mask = (s, re) => s.replace(re, (m, off, str) => {
+    const before = str.slice(0, off);
+    if (before.lastIndexOf('[') > before.lastIndexOf(']')) return m;
+    if (onHit) onHit(m);
+    return '[correo]';
+  });
+  return mask(mask(String(text || ''), ANON_EMAIL_RE), ANON_SPOKEN_EMAIL_RE);
+}
+function anonFindEmails(text){
+  const hits = [];
+  anonMaskEmails(text, h => hits.push(h));
+  return hits;
+}
+/* Fechas numéricas (dd/mm/aaaa) y en texto hablado («15 de marzo de 1994», «3 de abril») */
+const ANON_SLASH_DATE_RE = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+const ANON_SPOKEN_DATE_RE = /\b\d{1,2}[ \t]+de[ \t]+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?:[ \t]+(?:de|del)[ \t]+\d{2,4})?\b/gi;
+function anonMaskDates(text, onHit){
+  const mask = (s, re) => s.replace(re, (m, off, str) => {
+    const before = str.slice(0, off);
+    if (before.lastIndexOf('[') > before.lastIndexOf(']')) return m;
+    if (onHit) onHit(m);
+    return '[fecha]';
+  });
+  return mask(mask(String(text || ''), ANON_SLASH_DATE_RE), ANON_SPOKEN_DATE_RE);
+}
+function anonFindDates(text){
+  const hits = [];
+  anonMaskDates(text, h => hits.push(h));
   return hits;
 }
 /*PURE-END*/

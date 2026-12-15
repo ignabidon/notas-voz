@@ -9,6 +9,31 @@
 - **Hallazgos que requieren cambiar `js/` (NO aplicados):** (1) `js/vault.js:637-649`: el botón «Ver» tiene `aria-label` «Mostrar contraseña» (WCAG 2.5.3; debería decir «Ver contraseña»). (2) `js/app.js:172-186`: el menú `⋯` es `role="menu"` pero no responde a flechas/Inicio/Fin y Tab lo deja abierto. (3) `js/init.js:194`: con el micrófono denegado o ausente Firefox muestra el texto crudo en inglés («The request is not allowed by the user agent…», «The object can not be found here.»); conviene mapear por `e.name` (`NotAllowedError`, `NotFoundError`, `NotReadableError`) a mensajes en español con qué hacer. (4) `js/init.js:70`: un archivo de audio vacío dice «supera 30 MB». (5) `js/app.js:1901`: cualquier límite de tiempo (también «activación del audio») aconseja «probar con Base o Tiny y comprobar la conexión». (6) Si el permiso de micrófono queda sin responder, `#rec` queda deshabilitado y sin mensaje (no hay plazo ni texto «Esperando permiso»). Observado y no corregido: a 360 px o menos con texto Grande, «Herramientas» roza el borde de su botón (en 412 px entra justo).
 - **Tres niveles:** (a) código guardado en la rama `fix/a11y-y-firefox` (aún sin unir a `main`); (b) 245/245 pruebas Node; las 24 suites de Chrome en verde salvo `dictavoz-ui-restaurar-candado.mjs`, que en este laboratorio falla igual en `main` limpio (`ReferenceError` tras recargar; el CI de `main` está en verde) y debe confirmarse en el CI del PR; (c) **sin validación física en el Motorola G56 5G**: queda por mirar a ojo el aviso largo con texto Grande y probar con TalkBack los relojes (`role="timer"`) y los títulos de Ajustes.
 
+## 15/12/2026 · Antigravity · Hardening de seguridad y concurrencia Android (`fix/android-seguridad-concurrencia`)
+
+- **Privacidad de pantalla (`MainActivity.java`):** activado `WindowManager.LayoutParams.FLAG_SECURE` en `onCreate` para impedir capturas de pantalla y miniaturas sin cifrar en el selector de apps recientes.
+- **Inferencia nativa (`NativeWhisper.java`, `WhisperCpu.java`):** corregida condición de carrera donde una llamada tardía cancelada (`CancellationException`) o inválida (`IllegalArgumentException`) llamaba `release()` sobre la sesión activa; agregada validación de nulidad/rango `[0, 51865)` en `suppress`, borrado de `features` e `ids` en memoria (`Arrays.fill`), guarda ante `RejectedExecutionException` y cierre seguro de sesiones ORT si falla `getInputNames()`.
+- **Exportación SAF (`FileExporter.java`):** sincronizadas las operaciones de escritura/cierre/borrado sobre `synchronized (s)`, limpieza de `byte[]` exportados en `finally` (`Arrays.fill`) y tope máximo de 8 sesiones concurrentes.
+- **Biometría, modelos, almacenamiento y navegación (`BiometricVault.java`, `ModelManager.java`, `PrivateStore.java`, `Navigation.java`):** liberación condicional de `promptActive`/`downloading` solo si fueron adquiridos (`acquired`), limpieza garantizada de archivos `.tmp` huérfanos en descargas canceladas/fallidas, captura de `OutOfMemoryError` y cierre de `SQLiteOpenHelper` en `PrivateStore.handleOnDestroy()`, y validación de nulidad/`isFinishing()`/`isDestroyed()` con `try/catch` en `Navigation`.
+- **Pruebas (`tests/dictavoz-android-storage.test.mjs`):** agregadas aserciones de contrato de seguridad y concurrencia para los 7 archivos Java.
+- **Tres niveles:** (a) código y pruebas en rama `fix/android-seguridad-concurrencia`; (b) 247/247 pruebas Node en verde + compilación APK y emulador API 35 en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
+## 15/12/2026 · Antigravity · Mejoras de anonimización: fugas y falsos positivos (`fix/anonimizacion-fugas-y-fp`)
+
+- **Fugas corregidas (`js/pure.js`, `js/app.js`):**
+  - Fechas habladas (`15 de marzo de 1994`, `3 de abril del 98`) mediante `anonMaskDates` / `anonFindDates` (tanto en `anonymize()` como en `scanLeft()`).
+  - DNI hablado con «millón / millones» (`treinta y dos millones …`) en `ANON_NUM_WORDS` sin falsos positivos en frases cortas.
+  - Correos dictados por voz (`usuario arroba dominio punto com`) mediante `anonMaskEmails` / `anonFindEmails`.
+  - Apellidos compuestos con partículas (`de`, `del`, `de la`, `de los`, `di`, `da`, `van`, `von`, `san`, `santa`) absorbidos como una sola persona en `anonNames`.
+  - Emparejamiento fonético activado en `buildAnon` (`js/app.js`) para nombres de una palabra ≥ 4 letras en la tabla de personas (tolerancia ante variantes de Whisper como `Sesilia` → `Cecilia`).
+  - Apodos rioplatenses frecuentes en minúscula agregados a `NAMES_OK` (`nico`, `cami`, `agus`, `juampi`, `luli`, `mili`, `valen`, etc.).
+- **Falsos positivos corregidos (`js/app.js`):**
+  - `CAP` y `scanLeft` ya no cortan palabras CamelCase (`WhatsApp` dejaba `[Persona 1]App`).
+  - `startsSentence` reconoce apertura tras `(`, `"`, `«`, `“`, `—`, `-` y `anonymize()` respeta `COMMON_START` (evita reemplazar `(Después…)`, `"Bueno…"`, `— Cuando…`).
+  - `KEEP` ampliado con abreviaturas (`Av.`, `Dr.`, `Dra.`, `Lic.`, `Sr.`, `Sra.`, `Prof.`, `WhatsApp`) y psicofármacos frecuentes (`Sertralina`, `Clonazepam`, etc.).
+- **Pruebas (`tests/dictavoz-core.test.mjs`):** agregada batería de regresión para todos los casos anteriores.
+- **Tres niveles:** (a) código y pruebas en rama `fix/anonimizacion-fugas-y-fp`; (b) 246/246 pruebas Node en verde + 25 suites Chrome en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Cierre de incidencia #63 y sincronización documental
 
 - **Inventario de copia formato 2 (`js/backup.js`):** `copia2CheckInventory` restringe la compatibilidad sin campo `biblioteca` exclusivamente a inventarios sin exclusiones (preservando el archivo fijo `tests/copia-formato-2.dictanota.base64`); `copia2Writer.finish(biblioteca)` exige siempre el total independiente y verificable de la biblioteca (entero seguro ≥ 0 coincidente con `audios + exclusiones`).

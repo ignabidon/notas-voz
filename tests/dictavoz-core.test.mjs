@@ -2783,3 +2783,34 @@ test('Hilos y Fichas conserva ambos temas, el diccionario y las plantillas en la
     assert.equal(ids.filter(value => value === id).length, 1, id);
   }
 });
+
+test('Anonimización 15/12: fechas habladas, millones en DNI, correo dictado, partículas, apodos y falsos positivos', () => {
+  const pure = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//)[1];
+  const api = new Function(pure + ';return {anonNames, mkAnon, anonMaskNumbers, anonMaskEmails, anonMaskDates, phon};')();
+  // Fechas habladas y numéricas
+  assert.equal(api.anonMaskDates('Nació el 15 de marzo de 1994 y vino el 03/11/2026.'), 'Nació el [fecha] y vino el [fecha].');
+  assert.equal(api.anonMaskDates('Control el 3 de abril del 98.'), 'Control el [fecha].');
+  // DNI hablado con millones (y sin falso positivo en «dos millones»)
+  assert.equal(api.anonMaskNumbers('Su DNI es treinta y dos millones cuatrocientos cincuenta mil doscientos diez.'), 'Su DNI es [número].');
+  assert.equal(api.anonMaskNumbers('Habló de dos millones de cosas.'), 'Habló de dos millones de cosas.');
+  // Correo dictado por voz (arroba / punto)
+  assert.equal(api.anonMaskEmails('Escribió a juan.ficticio arroba gmail punto com y maria@ejemplo.com.'), 'Escribió a [correo] y [correo].');
+  // Apellidos compuestos con partículas: una sola persona
+  const s1 = api.mkAnon({});
+  assert.equal(api.anonNames('Vino Juan de la Cruz con María del Carmen y Carlos Di Stefano.', s1),
+    'Vino [Persona 1] con [Persona 2] y [Persona 3].');
+  // No absorbe «de» si no le sigue nombre/apellido
+  assert.equal(api.anonNames('Juan de vacaciones llegó bien.', api.mkAnon({})), '[Persona 1] de vacaciones llegó bien.');
+  // Apodos rioplatenses en minúscula (salida Whisper)
+  assert.equal(api.anonNames('Me contó que nico y cami discutieron con agus y juampi.', api.mkAnon({})),
+    'Me contó que [Persona 1] y [Persona 2] discutieron con [Persona 3] y [Persona 4].');
+  // Emparejamiento fonético en tabla de personas (js/app.js activa k: phon(w[0]))
+  const s2 = api.mkAnon({rules: [{w: ['cecilia'], k: api.phon('cecilia'), out: '[Hermana de X-901]'}]});
+  assert.equal(api.anonNames('Hoy vino Sesilia.', s2), 'Hoy vino [Hermana de X-901].');
+  assert.match(html, /k: w\.length === 1 && w\[0\]\.length >= 4 \? phon\(w\[0\]\) : null/);
+  // Falsos positivos corregidos en js/app.js: CamelCase (WhatsApp), inicio tras paréntesis/comillas/raya, KEEP ampliado
+  assert.match(html, /const CAP = \/\(\?<!\[\\p\{L\}\\\[\]\)\\p\{Lu\}\\p\{Ll\}\+\(\?!\[\\p\{L\}\]\)/);
+  assert.ok(html.includes('const startsSentence = (str, off) => /(^|[.!?¿¡\\n:(\\["«“—–-]\\s*)$/.test(str.slice(0, off));'));
+  assert.match(html, /!keep\.has\(k\) && !COMMON_START\.has\(k\)/);
+  assert.match(html, /'whatsapp'[\s\S]*'sertralina'[\s\S]*'clonazepam'/);
+});

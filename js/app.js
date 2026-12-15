@@ -885,7 +885,7 @@ $('tagSug').onclick = () => {
 };
 
 /* ---------- Anonimizar (reglas locales) ---------- */
-const KEEP = ['lunes','martes','miércoles','jueves','viernes','sábado','domingo','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre','hoy','ayer','mañana','argentina','buenos','aires','dios','freud','winnicott','klein','lacan','salud','adolescencia','claude','whisper','word','sigmund','melanie','donald','jacques','wilfred','bion','jung','adler','ferenczi','bowlby','spitz','mahler','piaget','aberastury','pichon','riviere','dolto','erikson'];
+const KEEP = ['lunes','martes','miércoles','jueves','viernes','sábado','domingo','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre','hoy','ayer','mañana','argentina','buenos','aires','dios','freud','winnicott','klein','lacan','salud','adolescencia','claude','whisper','word','whatsapp','sigmund','melanie','donald','jacques','wilfred','bion','jung','adler','ferenczi','bowlby','spitz','mahler','piaget','aberastury','pichon','riviere','dolto','erikson','av','dr','dra','lic','sr','sra','prof','sertralina','fluoxetina','escitalopram','paroxetina','venlafaxina','clonazepam','alprazolam','lorazepam','diazepam','risperidona','quetiapina','olanzapina','aripiprazol','litio','lamotrigina','valproato','metilfenidato','atomoxetina','zolpidem'];
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function anonymize(){
   // No volver a procesar los marcadores [Persona N] ni perder la copia original.
@@ -899,18 +899,21 @@ function anonymize(){
   D.V.forEach(v => keep.add(norm(v.t)));
   const np0 = maxPersona($('title').value + ' ' + $('text').value), S = buildAnon(new Map(), {n: np0});
   const person = S.person; let nOther = 0;
-  const CAP = /(?<![\p{L}\[])\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+)*/gu;
-  const startsSentence = (str, off) => /(^|[.!?¿¡\n:]\s*)$/.test(str.slice(0, off));
+  const CAP = /(?<![\p{L}\[])\p{Lu}\p{Ll}+(?![\p{L}])(?:[ \t]+\p{Lu}\p{Ll}+(?![\p{L}]))*/gu;
+  const startsSentence = (str, off) => /(^|[.!?¿¡\n:(\["«“—–-]\s*)$/.test(str.slice(0, off));
   // Pasada 1: nombres seguros (mayúscula en medio de la oración)
   const known = new Set();
   [$('title').value, $('text').value].forEach(src => src.replace(CAP, (m, off, str) => {
-    m.split(/\s+/).forEach((w, i) => { if (!(i === 0 && startsSentence(str, off)) && !keep.has(norm(w))) known.add(norm(w)); });
+    m.split(/\s+/).forEach((w, i) => {
+      const k = norm(w);
+      if (!(i === 0 && startsSentence(str, off)) && !keep.has(k) && !COMMON_START.has(k)) known.add(k);
+    });
     return m;
   }));
   hide.forEach(h => { const ws = h.split(/\s+/).filter(Boolean); if (ws.length === 1) known.add(norm(ws[0])); });
   const run = s => {
-    s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, () => { nOther++; return '[correo]'; });
-    s = s.replace(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, () => { nOther++; return '[fecha]'; });
+    s = anonMaskEmails(s, () => { nOther++; });
+    s = anonMaskDates(s, () => { nOther++; });
     s = anonMaskNumbers(s, () => { nOther++; });
     hide.forEach(h => { s = s.replace(new RegExp('(?<![\\p{L}\\[])' + reEsc(h) + '(?![\\p{L}])', 'giu'), () => person(h)); });
     s = anonNames(s, S); // tabla de personas + nombres comunes
@@ -926,7 +929,7 @@ function anonymize(){
       parts.forEach(p => {
         if (/^\s+$/.test(p)) { if (!group.length) out += p; else group.push(null); return; }
         const k = norm(p);
-        const isName = !keep.has(k) && (known.has(k) || !(wi === 0 && st));
+        const isName = !keep.has(k) && !COMMON_START.has(k) && (known.has(k) || !(wi === 0 && st));
         wi++;
         if (isName) { while (group.length && group[group.length - 1] === null) group.pop(); group.push(p); }
         else {
@@ -1005,7 +1008,7 @@ function buildAnon(ids, np, rulesOnly){
   people.forEach(p => p.names.forEach(nm => {
     const w = (nm.match(WORDS) || []).map(norm); if (!w.length) return;
     if (!p.code) { w.forEach(x => hide.add(x)); return; }
-    rules.push({w, k: null, out: p.rel ? '[' + p.rel + ' de ' + p.code + ']' : '[' + p.code + ']'});
+    rules.push({w, k: w.length === 1 && w[0].length >= 4 ? phon(w[0]) : null, out: p.rel ? '[' + p.rel + ' de ' + p.code + ']' : '[' + p.code + ']'});
   }));
   rules.sort((a, b) => b.w.length - a.w.length);
   return mkAnon({rules, hide, keep, ids, np, rulesOnly: !!rulesOnly});
@@ -1143,16 +1146,16 @@ function showSuspects(list){
 const ANON_TAG_RE = /\[(?:Persona \d+|correo|fecha|número|[^\[\]\n]{1,40} de [^\[\]\n]{1,20}|[A-Z0-9_-]{2,14})\]/;
 function scanLeft(text){
   const S = buildAnon(new Map(), {n: 0}); S.trackRules = true; anonNames(text, S);
-  const res = S.found.slice(), re = /(?<![\p{L}\[])\p{Lu}\p{Ll}+/gu; let m;
+  const res = S.found.slice(), re = /(?<![\p{L}\[])\p{Lu}\p{Ll}+(?![\p{L}])/gu; let m;
   while ((m = re.exec(text))) {
     const before = text.slice(0, m.index);
     if (before.lastIndexOf('[') > before.lastIndexOf(']')) continue;
-    if (/(^|[.!?¿¡\n:]\s*)$/.test(before)) continue;
+    if (/(^|[.!?¿¡\n:(\["«“—–-]\s*)$/.test(before)) continue;
     const w = norm(m[0]); if (S.keep.has(w) || COMMON_START.has(w)) continue;
     res.push(m[0]);
   }
-  (text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).forEach(x => res.push(x));
-  (text.match(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g) || []).forEach(x => res.push(x));
+  anonFindEmails(text).forEach(x => res.push(x));
+  anonFindDates(text).forEach(x => res.push(x));
   anonFindNumbers(text).forEach(x => res.push(x));
   return [...new Set(res)];
 }

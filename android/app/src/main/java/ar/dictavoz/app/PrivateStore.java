@@ -118,7 +118,7 @@ public final class PrivateStore extends Plugin {
                 throw new SecurityException();
             call.resolve(op.execute(db()));
         }
-        catch (Exception e) { call.reject("No se pudo confirmar el almacenamiento privado.", "DV_" + e.getClass().getSimpleName()); }
+        catch (Exception | OutOfMemoryError e) { call.reject("No se pudo confirmar el almacenamiento privado.", "DV_" + e.getClass().getSimpleName()); }
     }
     @PluginMethod public void freeBytes(PluginCall call) {
         execute(call, db -> out(new StatFs(getContext().getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes()));
@@ -182,7 +182,7 @@ public final class PrivateStore extends Plugin {
             AtomicFile f = new AtomicFile(new File(chunks, name));
             FileOutputStream s = f.startWrite();
             try { s.write(data); s.getFD().sync(); }
-            catch (IOException e) { f.failWrite(s); throw e; }
+            catch (Throwable e) { f.failWrite(s); throw e; }
             f.finishWrite(s);
             // The DB never points to a file that has not finished writing.
             if (f.getBaseFile().length() != data.length || !f.getBaseFile().isFile()) throw new IOException();
@@ -316,5 +316,16 @@ public final class PrivateStore extends Plugin {
                 return out(Base64.encodeToString(bytes, Base64.NO_WRAP));
             }
         });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        synchronized (this) {
+            if (helper != null) {
+                try { helper.close(); } catch (Exception ignored) {}
+                helper = null;
+            }
+        }
+        super.handleOnDestroy();
     }
 }
