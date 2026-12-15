@@ -1235,3 +1235,7 @@ body[data-view="grabacion"] .recrow .record-caption-label{line-height:1.35;font-
 .hf-entry button,.hf-tags button{width:auto;min-height:48px;margin:0;max-width:100%;overflow-wrap:anywhere}
 .hf-tags button{background:var(--acc-soft);color:var(--acc);border-radius:24px}
 #anonimizar:has(.hf-empty) .screen-title>p{display:none}
+/* Accesibilidad (revisión 15/12/2026): con texto Grande el aviso se escala y un mensaje largo ya no queda cortado en una cajita con barra
+   (antes: 42 px de alto fijo con el editor ampliado). Solo tamaños; sin colores nuevos. */
+.studio-dock #flash{font-size:max(14px,calc(14px * var(--text-scale)));max-height:min(40vh,14em)}
+body.conv-editor-expanded .studio-dock #flash{max-height:min(30vh,12em)}

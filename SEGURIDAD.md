@@ -85,7 +85,7 @@ Niveles siempre separados: **[código]** en GitHub · **[prueba técnica]** prue
 
 ### Qué NO está confirmado
 - **[Motorola]:** re-prueba del **paso 5** tras el fix del 8/12 (teléfonos con comas/palabras, aviso al copiar sin anonimizar y Deshacer), **huella real (WebAuthn PRF)** y tiempo de desbloqueo con 600.000 iteraciones en Brave, autobloqueo con pantalla apagada, **restauración K2** y respuesta de `navigator.storage.persist()`.
-- **Firefox (Windows/Linux)** con la CSP actual sin `'unsafe-inline'` (pendiente de prueba puntual).
+- **Firefox en Windows** y la transcripción completa en Firefox con la CSP actual (en Firefox 162 sobre Linux la página carga sin violaciones: prueba técnica del 15/12/2026).
 - Comportamiento ante archivos de audio dañados o extremos de memoria en el dispositivo real, y auditoría del historial antiguo completo de commits/ramas archivadas.
 
 ---
@@ -128,7 +128,8 @@ Todo lo demás queda bloqueado bajo `default-src 'none'`.
 - [ ] Probar **protección cifrada completa** en Motorola (o definir validación directa sobre huella nativa `BiometricPrompt` + Keystore en la app Android según [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).
 - [ ] Probar **restauración K2** en Motorola con datos inventados (pestaña incógnito).
 - [x] Eliminar dependencia de jsDelivr empaquetando Whisper y ONNX WASM localmente (`U10`, Hallazgo 2 — hecho en código y pruebas técnicas; validar transcripción en Motorola).
-- [ ] Probar CSP actual en Firefox y revisar permisos de micrófono / archivos dañados.
+- [x] Probar la CSP actual en Firefox: **[prueba técnica · 15/12/2026]** Firefox 162 (Linux, sin pantalla) carga la app con la CSP sin `'unsafe-inline'` sin ninguna violación (Worker `blob:`, WebAssembly, AudioWorklet `blob:`, motor local de `vendor/transformers/`, diálogos). Falta [Motorola/Windows] y la transcripción completa en Firefox.
+- [ ] Mensajes ante micrófono denegado/ausente y archivos dañados: revisados el 15/12/2026; los archivos dañados ya muestran un mensaje claro y la pantalla queda lista para reintentar. Con el micrófono denegado Firefox muestra el texto del navegador en inglés y un archivo vacío dice «supera 30 MB» (detalle y propuesta en [CAMBIOS.md](CAMBIOS.md)). Requiere cambios en `js/init.js`.
 
 ---
 
