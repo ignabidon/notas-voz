@@ -1,3 +1,19 @@
+## 15/12/2026 · Antigravity · Mejoras de anonimización: fugas y falsos positivos (`fix/anonimizacion-fugas-y-fp`)
+
+- **Fugas corregidas (`js/pure.js`, `js/app.js`):**
+  - Fechas habladas (`15 de marzo de 1994`, `3 de abril del 98`) mediante `anonMaskDates` / `anonFindDates` (tanto en `anonymize()` como en `scanLeft()`).
+  - DNI hablado con «millón / millones» (`treinta y dos millones …`) en `ANON_NUM_WORDS` sin falsos positivos en frases cortas.
+  - Correos dictados por voz (`usuario arroba dominio punto com`) mediante `anonMaskEmails` / `anonFindEmails`.
+  - Apellidos compuestos con partículas (`de`, `del`, `de la`, `de los`, `di`, `da`, `van`, `von`, `san`, `santa`) absorbidos como una sola persona en `anonNames`.
+  - Emparejamiento fonético activado en `buildAnon` (`js/app.js`) para nombres de una palabra ≥ 4 letras en la tabla de personas (tolerancia ante variantes de Whisper como `Sesilia` → `Cecilia`).
+  - Apodos rioplatenses frecuentes en minúscula agregados a `NAMES_OK` (`nico`, `cami`, `agus`, `juampi`, `luli`, `mili`, `valen`, etc.).
+- **Falsos positivos corregidos (`js/app.js`):**
+  - `CAP` y `scanLeft` ya no cortan palabras CamelCase (`WhatsApp` dejaba `[Persona 1]App`).
+  - `startsSentence` reconoce apertura tras `(`, `"`, `«`, `“`, `—`, `-` y `anonymize()` respeta `COMMON_START` (evita reemplazar `(Después…)`, `"Bueno…"`, `— Cuando…`).
+  - `KEEP` ampliado con abreviaturas (`Av.`, `Dr.`, `Dra.`, `Lic.`, `Sr.`, `Sra.`, `Prof.`, `WhatsApp`) y psicofármacos frecuentes (`Sertralina`, `Clonazepam`, etc.).
+- **Pruebas (`tests/dictavoz-core.test.mjs`):** agregada batería de regresión para todos los casos anteriores.
+- **Tres niveles:** (a) código y pruebas en rama `fix/anonimizacion-fugas-y-fp`; (b) 246/246 pruebas Node en verde + 25 suites Chrome en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Cierre de incidencia #63 y sincronización documental
 
 - **Inventario de copia formato 2 (`js/backup.js`):** `copia2CheckInventory` restringe la compatibilidad sin campo `biblioteca` exclusivamente a inventarios sin exclusiones (preservando el archivo fijo `tests/copia-formato-2.dictanota.base64`); `copia2Writer.finish(biblioteca)` exige siempre el total independiente y verificable de la biblioteca (entero seguro ≥ 0 coincidente con `audios + exclusiones`).
