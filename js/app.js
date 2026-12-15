@@ -183,7 +183,22 @@ function convToggleMenu(menu, btn){
   const first = menu.querySelector('button'); if (first) first.focus();
 }
 document.addEventListener('click', ev => { const o = convMenuOpen; if (o && !o.menu.contains(ev.target) && !o.btn.contains(ev.target)) convCloseMenu(false); });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && convMenuOpen) { ev.stopPropagation(); convCloseMenu(true); } });
+document.addEventListener('keydown', ev => {
+  if (!convMenuOpen) return;
+  if (ev.key === 'Escape') { ev.stopPropagation(); convCloseMenu(true); return; }
+  if (ev.key === 'Tab') { convCloseMenu(false); return; }
+  if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ev.key)) {
+    const items = [...convMenuOpen.menu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
+    if (!items.length) return;
+    ev.preventDefault();
+    const cur = items.indexOf(document.activeElement);
+    let next = 0;
+    if (ev.key === 'ArrowDown') next = cur >= 0 ? (cur + 1) % items.length : 0;
+    else if (ev.key === 'ArrowUp') next = cur > 0 ? cur - 1 : items.length - 1;
+    else if (ev.key === 'End') next = items.length - 1;
+    items[next].focus();
+  }
+});
 function convIcon(){   // U5: ícono decorativo del cuaderno (solo presentación; hereda el color del texto)
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.8');
@@ -1900,8 +1915,11 @@ function onMsg(m){
 function failAll(err){ const a = [...waiters.values()]; waiters.clear(); a.forEach(w => { clearTimeout(w.timer); w.rej(err); }); }
 /* Cada petición tiene plazo absoluto; el Worker terminado no puede responder a otra sesión. */
 function engineError(stage, timeout = false){
+  const localStage = /^(?:activación del audio|preparación de la captura|permiso del micrófono|lectura del archivo|decodificación del archivo)$/.test(String(stage || ''));
   return Object.assign(new Error(timeout
-    ? 'Se agotó el tiempo de ' + stage + '. Reintentá con Base o Tiny y comprobá la conexión para descargar el modelo.'
+    ? (localStage
+        ? 'Se agotó el tiempo de ' + stage + '. Verificá el micrófono o el archivo y volvé a intentar.'
+        : 'Se agotó el tiempo de ' + stage + '. Reintentá con Base o Tiny y comprobá la conexión para descargar el modelo.')
     : 'El motor de transcripción se interrumpió. Podés reintentar con el audio disponible.'), {stage});
 }
 function resetEngine(err){
@@ -2149,7 +2167,7 @@ async function initAndroidModels(){
 /* Captura de audio: bloques de 4096 muestras, sin pasar por MediaRecorder */
 const WL = "class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===4096){const o=this.b;this.port.postMessage(o,[o.buffer]);this.b=new Float32Array(4096);this.n=0}}}return true}}registerProcessor('cap',P)";
 async function startCapture(onBlock){
-  const stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation: $('mic').value === 'std', noiseSuppression: $('mic').value === 'std', autoGainControl: $('mic').value !== 'raw'}});
+  const stream = await withDeadline(navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation: $('mic').value === 'std', noiseSuppression: $('mic').value === 'std', autoGainControl: $('mic').value !== 'raw'}}), 30000, 'permiso del micrófono');
   let ctx;
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();

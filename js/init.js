@@ -67,7 +67,8 @@ $('retryTranscription').onclick = () => {
 /* Importar un archivo del celular: solo transcribir, con validación previa de peso y duración. */
 const IMPORT_MAX_BYTES = 30 * 1024 * 1024, IMPORT_MAX_SEC = 15 * 60;
 function validateImport(bytes, sec){
-  if (!Number.isFinite(bytes) || bytes <= 0 || bytes > IMPORT_MAX_BYTES) throw new Error('el archivo supera 30 MB');
+  if (!Number.isFinite(bytes) || bytes <= 0) throw new Error('el archivo está vacío');
+  if (bytes > IMPORT_MAX_BYTES) throw new Error('el archivo supera 30 MB');
   if (!Number.isFinite(sec) || sec <= 0 || sec > IMPORT_MAX_SEC) throw new Error('la duración no es válida o supera 15 minutos');
 }
 function inspectImport(blob){
@@ -131,6 +132,7 @@ $('loadAudioFile').addEventListener('change', () => {
   $('loadAudioFile').value = '';
   if (!f) return;
   if (audioBusy()) return flash('Esperá a que termine lo que se está haciendo.');
+  if (f.size <= 0) return flash('Ese archivo de audio está vacío.');
   if (f.size > IMPORT_MAX_BYTES) return flash('Ese archivo supera 30 MB. Cortalo en partes.');
   if (f.type && !/^(audio|video)\//.test(f.type)) return flash('Ese archivo no parece un audio. Elegí un archivo de sonido (MP3, M4A, WAV, OGG…).');
   const guardaCifrado = anUsable() && $('saveAudio').checked;
@@ -172,6 +174,22 @@ function stopUI(){
   $('lv').style.display = 'none'; $('lvTxt').textContent = ''; $('rec').classList.remove('on'); $('rec').textContent = 'Grabar';
   setCtl(false); updClock();
 }
+function micErrorMessage(e){
+  const name = e && e.name ? String(e.name) : '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Permiso de micrófono denegado. Habilitalo en los ajustes del navegador o del celular y volvé a intentar.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'No se encontró ningún micrófono disponible en este dispositivo.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Otro programa está usando el micrófono o el sistema no pudo abrirlo.';
+  }
+  if (name === 'OverconstrainedError') {
+    return 'El micrófono no admite la configuración de captura solicitada.';
+  }
+  return 'No se pudo usar el micrófono: ' + (e && e.message ? e.message : e);
+}
 $('rec').onclick = async () => {
   if (!recording) {
     if (k2ReplaceMark()) {setStatus('Terminá la restauración antes de comenzar una grabación.');return;}
@@ -185,13 +203,14 @@ $('rec').onclick = async () => {
     try {
       if (recEng === 'native') { startNative(); return; }
       recording = true;
+      setStatus('Esperando permiso del micrófono…');
       await startWhisper();
       $('rec').classList.add('on'); $('rec').textContent = 'Detener'; beginClock(); setCtl(true); updateDockRecording();
     } catch (e) {
       if (cap) { stopCapture(cap); cap = null; }
       unlockWake();
       stopUI(); lockUI(false); clearInterval(timer); timer = null;
-      setStatus('No se pudo usar el micrófono: ' + (e.message || e));
+      setStatus(micErrorMessage(e));
     }
     $('rec').disabled = false;
     updateDockRecording();
