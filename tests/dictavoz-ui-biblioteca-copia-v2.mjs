@@ -51,14 +51,14 @@ try{
   "const password='clave inventada de ensayo 903',c=await vaultCreate(password);" +
   'const key=await vaultImportDataKey(c.dek);c.dek.fill(0);' +
   "const writer=copia2Writer(c.header,key,'completa',Date.now());await writer.config({cfg:null,generador:null});" +
-  'await writer.audioClaro(m,chunks);const file=await writer.finish(),open=h=>copiaOpenWithSecret(h,password);' +
+  'await writer.audioClaro(m,chunks);const file=await writer.finish(1),open=h=>copiaOpenWithSecret(h,password);' +
   'const good=await copia2Verify(file,open);let old="",bad="",cut="";' +
   'try{await copiaVerify(file,open)}catch(e){old=e.copia};' +
   'const changed=new Uint8Array(await file.arrayBuffer());changed[changed.length-60]^=1;' +
   'try{await copia2Verify(new Blob([changed]),open)}catch(e){bad=e.copia};' +
   'try{await copia2Verify(file.slice(0,file.size-22),open)}catch(e){cut=e.copia};' +
   "const wt=copia2Writer(c.header,key,'solo-texto',Date.now());await wt.config({cfg:null,generador:null});" +
-  'const text=await copia2Verify(await wt.finish(),open);' +
+  'const text=await copia2Verify(await wt.finish(0),open);' +
   'return JSON.stringify({size:file.size,format:good.formato,clear:good.claro,encrypted:good.cifrado,blocks:good.fragmentos,old,bad,cut,text:text.contenido,textAudios:text.audios});' +
   '})()'));
  assert.equal(saved.format,2);assert.equal(saved.clear,1);assert.equal(saved.encrypted,0);

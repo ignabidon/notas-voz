@@ -1,3 +1,11 @@
+## 15/12/2026 · Antigravity · Cierre de incidencia #63 y sincronización documental
+
+- **Inventario de copia formato 2 (`js/backup.js`):** `copia2CheckInventory` restringe la compatibilidad sin campo `biblioteca` exclusivamente a inventarios sin exclusiones (preservando el archivo fijo `tests/copia-formato-2.dictanota.base64`); `copia2Writer.finish(biblioteca)` exige siempre el total independiente y verificable de la biblioteca (entero seguro ≥ 0 coincidente con `audios + exclusiones`).
+- **Clasificación conservadora de fichas de audio (`js/audio.js`):** `anIsPlainMeta` exige ahora `anValidMeta(m)` además de `mode === 'claro'`, `key == null`, `sealed == null` y estructura `plain.parts` (preservando fichas claras interrumpidas legítimas pero tratando fichas corruptas o sin `id`/con `bytes < 0` como cifradas/ambiguas). `anReviewOnOpen` usa el mismo criterio `!anIsPlainMeta(m)`.
+- **Pruebas (`tests/dictavoz-audio-integridad.test.mjs`, `tests/dictavoz-core.test.mjs`, `tests/dictavoz-ui-biblioteca-copia-v2.mjs`, `tests/dictavoz-ui-restaurar-vacia.mjs`):** agregados tests negativos para inventario sin `biblioteca` con exclusiones, `finish()` sin total o con audio omitido, modificación de fragmento entre la primera verificación y el cifrado, fichas claras corruptas/ambiguas y alineación de `anReviewOnOpen`.
+- **Documentación (`docs/ENTREGA2-P2-RESPALDO-V2-PREPARACION.md`, `CONTINUAR-AQUI.md`, `README.md`):** resueltas las dos contradicciones documentales de la incidencia #63, consolidado `CONTINUAR-AQUI.md` en una sola página vigente tras #111–#113 y actualizados los conteos de suites en `README.md` (6 suites Node / 245 pruebas y 25 suites Chrome).
+- **Tres niveles:** (a) código, pruebas y documentación en rama `fix/issue-63-y-docs`; (b) 245/245 pruebas Node en verde + verificación completa en GitHub Actions; (c) **sin cambios de UI ni validación física adicional en Motorola G56 5G**.
+
 ## 14/12/2026 · Codex · Hilos y Fichas (U22)
 
 Integración de la interfaz de 3f0a42e sobre 7b219a2 con plantillas, orden de cuadernos y diccionario con confirmación. Se preservan el identificador Android y el ícono. Pendiente validación física.

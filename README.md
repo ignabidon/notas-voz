@@ -39,10 +39,10 @@ DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositiv
 |---|---|
 | `index.html` | Entrada HTML oficial (sin scripts ni estilos en línea; CSP sin `'unsafe-inline'`). |
 | `css/app.css` | Hoja de estilos unificada (variables claro/nocturno, diseño móvil y accesibilidad). |
-| `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `bundled-models.js`, `app.js`, `audio.js`, `backup.js`, `init.js`. |
+| `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `bundled-models.js`, `app.js`, `audio.js`, `backup.js`, `init.js` (y `android-storage.js` en Android). |
 | `vendor/transformers/` | Motor Whisper `@huggingface/transformers@3.8.1` + ONNX WASM empaquetados localmente con manifiesto `SHA256SUMS.json` (`U10`). |
 | `android/` + `scripts/` | Proyecto Capacitor Android (`ar.dictavoz.app`), privacidad sin backups automáticos y scripts de empaquetado + verificación SHA-256 de Whisper Base (`M4`). |
-| `tests/` | 5 suites unitarias en Node (**210 pruebas**) y 23 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
+| `tests/` | 6 suites unitarias en Node (**245 pruebas**) y 25 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
 | `.github/workflows/` | `dictavoz-ci.yml` (check obligatorio `prueba-estatica`) y `dictavoz-android-apk.yml` (compilación automática del APK). |
 
 ### Documentación esencial
@@ -66,12 +66,12 @@ Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados 
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (210 pruebas; Windows y Linux)
-node --test tests/dictavoz-core.test.mjs tests/dictavoz-borradores-audio.test.mjs tests/dictavoz-restauracion.test.mjs tests/dictavoz-audio-integridad.test.mjs tests/dictavoz-registros.test.mjs
+# Pruebas unitarias en Node (6 suites, 245 pruebas; Windows y Linux)
+npm test
 
 # Ejemplos de pruebas de interfaz en Chrome (en Windows se puede definir CHROME_BIN)
 node tests/dictavoz-ui-general.mjs
 node tests/dictavoz-ui-whisper-local.mjs
 ```
 
-El CI de GitHub Actions ejecuta las 5 suites de Node y las 23 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado real de pruebas físicas en el Motorola G56 5G, ver [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).
+El CI de GitHub Actions ejecuta las 6 suites de Node y las 25 suites de Chrome en cada push a `main` y en cada Pull Request. Para el estado real de pruebas físicas en el Motorola G56 5G, ver [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) y [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md).

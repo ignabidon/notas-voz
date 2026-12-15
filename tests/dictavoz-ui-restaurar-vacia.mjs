@@ -121,7 +121,7 @@ try{
     'const chunks=plan.chunks.filter(c=>c.id===m.id).map(c=>({part:c.part,n:c.index,blob:f.slice(c.start,c.start+c.size)}));'+
     'await w.audioCifrado(m,chunks);'+
     '}'+
-    'const file2=await w.finish(),check=await copia2Verify(file2,header=>copiaOpenWithSecret(header,pass));'+
+    'const file2=await w.finish(plan.audios.length),check=await copia2Verify(file2,header=>copiaOpenWithSecret(header,pass));'+
     'const restored=await k2RestoreEmpty(file2,pass),db=await anDb(),metas=await anListMeta(db);'+
     'const health=await anAudioHealth(db,opened.audioKey,h.id,metas[0].id);'+
     'return JSON.stringify({format:restored.formato,audios:restored.audios,fragmentos:restored.fragmentos,'+
