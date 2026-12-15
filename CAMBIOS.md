@@ -1,3 +1,17 @@
+## 14/12/2026 · Claude · Diccionario con confirmación (U21, PR sin unir)
+
+Origen: auditoría independiente del 14/12 (ChatGPT confirmó los tres problemas del diccionario).
+
+- Antes, corregir un texto creaba una regla permanente sin preguntar («refiere afecto» → «refiere efecto», «de muerte» → «de suerte»). Ahora se propone con «Recordar» / «No».
+- El aviso estaba dentro de «Herramientas de la nota», cerrado. Ahora las propuestas se ven sobre la barra inferior.
+- Con palabras propias, «lesión» y «cesión» ya no pasan a «sesión»: solo se cambian solos los nombres propios que suenan igual (Winicot → Winnicott). El resto se pregunta al tocar «Aplicar al texto actual».
+- El diccionario de fábrica ya no trae «por vos => por voz». Si estaba guardada en un diccionario propio, se conserva y se puede desactivar.
+- Lista para revisar, editar, activar, desactivar y eliminar reglas, con el tipo de cambio (ortografía o contenido).
+- **Cambio de comportamiento:** las reglas del bloque «Aprendido de tus correcciones» que cambian letras o tildes quedan «Por revisar» y no se aplican hasta activarlas. No se borra ni se reescribe nada al abrir.
+- Formato: el diccionario sigue siendo el mismo texto y la misma clave. «#off» marca una regla desactivada (versiones anteriores la ignoran). No se tocaron copias, cifrado, almacenamiento ni anonimización.
+- Limitaciones: los parecidos no se preguntan solos después de dictar; todavía no se marca en el texto qué cambió una regla activa; las propuestas no confirmadas se pierden al cerrar o bloquear.
+- Pruebas: Node y suites de Chrome, incluida `dictavoz-ui-diccionario.mjs`. **Sin probar en el Motorola G56 5G.**
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 El APK requiere Android 7 (API 24) en adelante por la dependencia nativa. La app web no cambia de requisitos.

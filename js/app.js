@@ -691,7 +691,7 @@ async function convSave(){
       }
     }
     if ($('learnAuto').checked) learnFromEdits();
-    else { showSuggestions(suggest(baseline, text, D.rules.map(r => r.a.toLowerCase()))); baseline = text; }
+    else { showSuggestions(suggest(baseline, text, dictEntries($('dict').value).map(e => ruleKey(e.a)))); baseline = text; }
     convComposeNew = false; convOpenId = dest; dictDestName = ''; $('dictName').value = ''; convClearComposer();
     if (savedAnonPrev) lastAnonSaved = {id: editing.id, prev: savedAnonPrev, savedText: text};
     const draftCleared = await saveDraft();
@@ -1176,7 +1176,6 @@ const VOSEO = ['# Voseo rioplatense', 'tú => vos', 'tienes => tenés', 'quieres
   'queréis => querés', 'podéis => podés', 'tenéis => tenés', 'sabéis => sabés', 'sois => sos', 'hacéis => hacés', 'pensáis => pensás', 'vosotros => ustedes'];
 const DEFAULT_DICT = [
   '# Reglas: lo que escribe Whisper => lo que querés que diga',
-  'por vos => por voz',
   '',
   ...VOSEO,
   '',
@@ -1191,77 +1190,137 @@ function loadDict(){
   updDict(false);
 }
 function updDict(save){
-  D = parseDict($('dict').value);
-  $('dictInfo').textContent = D.rules.length + ' regla(s) y ' + D.V.length + ' palabra(s) propia(s).';
-  if (save) { try { vaultStore.setItem(DKEY, $('dict').value); } catch (e) {} }
+  const src = $('dict').value;
+  D = parseDict(src);
+  const review = dictEntries(src).filter(e => e.state === 'revisar').length;
+  $('dictInfo').textContent = D.rules.length + ' regla(s) activa(s) y ' + D.V.length + ' palabra(s) propia(s).' + (review ? ' Hay ' + review + ' por revisar: no se aplican hasta que las actives.' : '');
+  if (save) { try { vaultStore.setItem(DKEY, src); } catch (e) {} }
+  renderDictRules();
 }
 $('dict').addEventListener('input', () => updDict(true));
-const LEARN_HEADER = '# Aprendido de tus correcciones';
-function addRule(a, b){
-  const d = $('dict'); let v = d.value.replace(/\s*$/, '');
-  if (!v.includes(LEARN_HEADER)) v += '\n\n' + LEARN_HEADER;
-  d.value = v + '\n' + a + ' => ' + b + '\n'; updDict(true);
+/* Guarda un diccionario ya editado. Devuelve false si el navegador no pudo guardarlo (vale hasta cerrar). */
+function setDict(src){
+  $('dict').value = src; updDict(true);
+  try { return vaultStore.getItem(DKEY) === src; } catch (e) { return false; }
 }
-function forgetRule(a, b){
-  const line = a + ' => ' + b, d = $('dict');
-  d.value = d.value.split('\n').filter(l => l.trim() !== line).join('\n'); updDict(true);
+function addRule(a, b){ return setDict(dictConfirm($('dict').value, a, b)); }
+
+const KIND_TEXT = {forma: 'Ortografía: espacios o mayúsculas', tilde: 'Ortografía: tildes (revisá el sentido)', contenido: 'Cambia palabras: puede modificar el sentido'};
+const STATE_TEXT = {activa: 'Activa', desactivada: 'Desactivada', revisar: 'Por revisar'};
+const ruleText = (a, b) => '«' + a + '» → ' + (b ? '«' + b + '»' : '(se borra)');
+function dictEl(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function dictButton(label, fn, cls){ const b = dictEl('button', cls, label); b.type = 'button'; b.onclick = fn; return b; }
+const toldDict = (saved, ok) => flash(saved ? ok : 'No se pudo guardar en este navegador: el cambio vale solo hasta cerrar la página.');
+function dictCard(e){
+  const card = dictEl('div', 'dict-rule'); card.dataset.state = e.state;
+  const actions = dictEl('div', 'row');
+  card.append(dictEl('b', '', ruleText(e.a, e.b)), dictEl('small', '', STATE_TEXT[e.state] + ' · ' + KIND_TEXT[e.kind]), actions);
+  if (e.state === 'activa') actions.append(dictButton('Desactivar', () => toldDict(setDict(dictDisable($('dict').value, e.index)), 'Regla desactivada. No se borró.')));
+  else actions.append(dictButton('Activar', () => toldDict(addRule(e.a, e.b), 'Regla activada.')));
+  actions.append(dictButton('Editar', () => dictEditCard(card, e)), dictButton('Eliminar', () => {
+    if (!confirm('¿Eliminar la regla ' + ruleText(e.a, e.b) + '? Si solo querés que deje de usarse, podés desactivarla.')) return;
+    toldDict(setDict(dictRemove($('dict').value, e.index)), 'Regla eliminada.');
+  }, 'danger'));
+  return card;
 }
-/* Aprende sola de lo que el usuario corrige en el texto (ver autoLearn). Se puede apagar en Ajustes. */
+function dictEditCard(card, e){
+  const field = (name, value) => { const l = dictEl('label', '', name), i = dictEl('input'); i.type = 'text'; i.value = value; i.autocomplete = 'off'; l.append(i); return [l, i]; };
+  const [la, ia] = field('Cuando aparezca', e.a), [lb, ib] = field('Escribir', e.b), error = dictEl('p', 'hint'), actions = dictEl('div', 'row');
+  error.setAttribute('role', 'alert');
+  actions.append(dictButton('Guardar', () => {
+    const a = ia.value.trim(), b = ib.value.trim();
+    if (!(a.match(WORDS) || []).length || !b || a.includes('=>') || b.includes('=>') || a[0] === '#') { error.textContent = 'Completá los dos campos, sin «=>» y sin empezar con «#».'; return; }
+    toldDict(setDict(dictConfirm(dictRemove($('dict').value, e.index), a, b)), 'Regla guardada y activa.');
+  }, 'p'), dictButton('Cancelar', renderDictRules));
+  card.textContent = ''; card.append(la, lb, error, actions); ia.focus();
+}
+/* Lista para revisar las reglas. Las aprendidas y confirmadas a la vista; voseo y escritas a mano, plegadas. */
+function renderDictRules(){
+  const box = $('dictRules'), open = !!box.querySelector('details[open]');
+  box.textContent = '';
+  const all = dictEntries($('dict').value);
+  const own = all.filter(e => e.section !== 'otra' || e.state === 'desactivada').sort((x, y) => (y.state === 'revisar') - (x.state === 'revisar'));
+  const rest = all.filter(e => !own.includes(e));
+  box.append(dictEl('h4', '', 'Reglas aprendidas (' + own.length + ')'));
+  if (!own.length) box.append(dictEl('p', 'hint', 'Todavía no confirmaste ninguna regla.'));
+  own.forEach(e => box.append(dictCard(e)));
+  if (rest.length) {
+    const d = dictEl('details'); d.open = open;
+    d.append(dictEl('summary', '', 'Voseo y reglas escritas a mano (' + rest.length + ')'));
+    rest.forEach(e => d.append(dictCard(e)));
+    box.append(d);
+  }
+}
+
+/* Propone reglas a partir de lo que corregís (ver autoLearn). Nada se guarda hasta que tocás «Recordar». */
+const declinedRules = new Set();
 function learnFromEdits(){
   if (!$('learnAuto').checked) return;
   const t = $('text').value;
   if (t === baseline) return;
   let found = [];
-  try { found = autoLearn(baseline, t, D.rules.map(r => r.a.toLowerCase())); } catch (e) {}
+  try { found = autoLearn(baseline, t, dictEntries($('dict').value).map(e => ruleKey(e.a))); } catch (e) {}
   baseline = t; // lo ya evaluado no se vuelve a analizar
-  if (!found.length) return;
-  found.forEach(f => addRule(f.a, f.b));
-  let saved = false; try { saved = vaultStore.getItem(DKEY) === $('dict').value; } catch (e) {}
-  showLearned(found, saved);
+  offerRules(found);
 }
-function showLearned(list, saved){
-  const box = $('learn');
+function offerRules(list){
+  const box = $('learn'), have = new Set(dictEntries($('dict').value).map(e => ruleKey(e.a)));
   list.forEach(f => {
-    const d = document.createElement('div'); d.className = 'learned';
-    const t = document.createElement('span'); t.textContent = 'Aprendí tu corrección: «' + f.a + '» → «' + f.b + '». La próxima vez lo escribo así.' + (saved ? '' : ' (No se pudo guardar en este navegador: vale solo hasta cerrar la página.)');
-    const u = document.createElement('button'); u.type = 'button'; u.textContent = 'Deshacer';
-    u.onclick = () => { forgetRule(f.a, f.b); d.remove(); flash('Listo: ya no recuerdo esa corrección.'); };
-    d.append(t, u); box.append(d);
+    const id = f.a + '\n' + f.b;
+    /* Si deshiciste el cambio, la propuesta anterior ya no tiene sentido. */
+    const reverse = [...box.querySelectorAll('.learned')].find(x => x.dataset.id === f.b + '\n' + f.a);
+    if (reverse) { reverse.remove(); return; }
+    if (declinedRules.has(id) || have.has(ruleKey(f.a)) || [...box.querySelectorAll('.learned')].some(x => x.dataset.id === id)) return;
+    const d = dictEl('div', 'learned'); d.dataset.id = id;
+    const t = dictEl('span');
+    t.append(dictEl('b', '', '¿Recordar este cambio? ' + ruleText(f.a, f.b)), dictEl('small', '', KIND_TEXT[ruleKind(f.a, f.b)]));
+    d.append(t, dictButton('Recordar', () => {
+      const saved = addRule(f.a, f.b); d.remove();
+      flash(saved ? 'Regla guardada. La podés cambiar en Ajustes → Diccionario y correcciones.' : 'No se pudo guardar en este navegador: la regla vale solo hasta cerrar la página.');
+    }), dictButton('No', () => { declinedRules.add(id); d.remove(); }));
+    box.append(d);
   });
   while (box.querySelectorAll('.learned').length > 4) box.querySelector('.learned').remove();
-  flash(list.length === 1 ? 'Aprendí tu corrección: «' + list[0].a + '» → «' + list[0].b + '». Podés deshacerla debajo del texto.' : 'Aprendí ' + list.length + ' correcciones de lo que editaste. Podés deshacerlas debajo del texto.');
 }
 $('text').addEventListener('change', learnFromEdits);
 $('text').addEventListener('blur', learnFromEdits);
 document.addEventListener('visibilitychange', () => { if (document.hidden) learnFromEdits(); });
 $('applyDict').onclick = () => {
   const t = $('text').value, n = applyDict(t, D);
-  if (n === t) return flash('El diccionario no encontró nada para cambiar.');
-  if (t === baseline) baseline = n;
-  $('text').value = n; flash('Correcciones aplicadas.');
+  if (n !== t) {
+    if (t === baseline) baseline = n;
+    $('text').value = n;
+  }
+  const doubts = showDoubts();
+  flash((n === t ? 'El diccionario no cambió nada solo.' : 'Correcciones aplicadas.') + (doubts ? ' Hay palabras parecidas para que decidas.' : ''));
 };
+/* Palabras parecidas a tus términos: se muestran y se cambian solo si tocás «Cambiar». */
+function showDoubts(){
+  const box = $('dictDoubts'); box.textContent = '';
+  const list = dictDoubts($('text').value, D);
+  list.forEach(x => {
+    const d = dictEl('div', 'dict-rule');
+    d.append(dictEl('b', '', 'En el texto dice «' + x.from + '». ¿Era «' + x.to + '»?'), dictButton('Cambiar', () => {
+      const t = $('text').value;
+      const n = t.replace(WORDS, w => w === x.from ? x.to : w);
+      if (t === baseline) baseline = n;
+      $('text').value = n; d.remove(); saveDraft(); flash('Cambiado en el texto actual.');
+    }));
+    box.append(d);
+  });
+  return list.length;
+}
 $('voseo').onclick = () => {
   /* Agrega solo las reglas que todavía no están, así también completa un diccionario que ya tenía una versión anterior del voseo. */
-  const have = new Set(parseDict($('dict').value).rules.map(r => r.a.toLowerCase()));
+  const have = new Set(dictEntries($('dict').value).map(e => e.a.toLowerCase()));
   const missing = VOSEO.slice(1).filter(l => !have.has(l.split('=>')[0].trim().toLowerCase()));
   if (!missing.length) return flash('El voseo ya está en el diccionario.');
   const head = $('dict').value.includes(VOSEO[0]) ? '' : VOSEO[0] + '\n';
   $('dict').value = $('dict').value.replace(/\s*$/, '') + '\n\n' + head + missing.join('\n') + '\n'; updDict(true);
   flash('Agregado. Podés borrar las reglas que no quieras.');
 };
-function showSuggestions(list){
-  const box = $('learn'); box.innerHTML = '';
-  if (!list.length) return;
-  const h = document.createElement('div'); h.className = 'warn'; h.style.margin = '8px 0 4px';
-  h.textContent = 'Corregiste algunas palabras. Tocá para que la app las corrija sola la próxima vez:';
-  box.append(h);
-  list.forEach(s => {
-    const b = document.createElement('button'); b.className = 'chip'; b.textContent = s.a + ' → ' + s.b + '  ＋';
-    b.onclick = () => { addRule(s.a, s.b); b.remove(); flash('Agregada al diccionario.'); if (!box.querySelector('.chip')) box.innerHTML = ''; };
-    box.append(b);
-  });
-  const x = document.createElement('button'); x.className = 'chip'; x.textContent = 'Ignorar'; x.onclick = () => box.innerHTML = ''; box.append(x);
-}
+/* Con las propuestas apagadas mientras editás, se ofrecen igual al guardar. */
+function showSuggestions(list){ offerRules(list); }
 
 /* ====================================================================
    Transcripción

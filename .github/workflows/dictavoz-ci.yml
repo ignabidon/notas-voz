@@ -82,6 +82,9 @@ jobs:
       - name: DictaVoz UI · Elegir cuaderno y nombre desde Dictar (Chrome)
         run: node tests/dictavoz-ui-dictar-destino.mjs
         timeout-minutes: 6
+      - name: DictaVoz UI · Diccionario con confirmación (Chrome)
+        run: node tests/dictavoz-ui-diccionario.mjs
+        timeout-minutes: 6
       - name: DictaVoz UI · Subpantallas de Ajustes (Chrome)
         run: node tests/dictavoz-ui-ajustes.mjs
         timeout-minutes: 8

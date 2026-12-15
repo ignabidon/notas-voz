@@ -1,4 +1,8 @@
 # CONTINUAR AQUÍ — DictaVoz
+## 14/12/2026 · Diccionario con confirmación (PR sin unir)
+
+Rama `claude/diccionario-con-confirmacion`. No unir sin el visto bueno de Ignacio. Pendiente: probar en el Motorola con datos inventados (corregir una palabra, «Recordar», revisar la lista en Ajustes, guardar). Detalle en [CAMBIOS.md](CAMBIOS.md) y decisión `U21`.
+
 ## 13/12/2026 · Android · Procesamiento nativo de Whisper
 
 Codex · La prueba física de la versión 48 confirmó descarga, reinicio y Small sin conexión, navegación, bloqueo y conservación de notas. Con 65 s de grabación la espera fue de 119,29 s en WASM con un hilo. No se midió una regresión con el mismo modelo.

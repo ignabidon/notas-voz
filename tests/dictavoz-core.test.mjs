@@ -1256,20 +1256,99 @@ test('Aprendizaje: se activa solo al editar, se puede apagar y se puede deshacer
   assert.match(html, /if \(\$\('learnAuto'\)\.checked\) learnFromEdits\(\);\s+else \{ showSuggestions\(/);
   assert.match(html, /learnAuto:\$\('learnAuto'\)\.checked/);
   assert.match(html, /typeof c\.learnAuto === 'boolean'/);
-  assert.match(html, /function forgetRule\(a, b\)/);
-  assert.match(html, /u\.textContent = 'Deshacer'/);
-  assert.match(html, /'# Aprendido de tus correcciones'/);
+  assert.match(html, /function offerRules\(list\)/);
+  assert.match(html, /const LEARN_HEADER = '# Aprendido de tus correcciones';/);   // el bloque anterior se sigue reconociendo
+  // nada se guarda al detectar un cambio: addRule solo se llama desde botones de la persona
+  assert.doesNotMatch(html.match(/function learnFromEdits\(\)\{[\s\S]*?\n\}/)[0], /addRule|dictConfirm|setItem/);
   // se reutiliza la clave de diccionario existente: no hay datos nuevos en el navegador
   // (la lista de claves protegidas de la protección cifrada la nombra a propósito y se excluye)
   const sinBoveda = html.replace(/\/\*VAULT-CORE-START\*\/[\s\S]*?\/\*VAULT-CORE-END\*\//, '');
   assert.equal((sinBoveda.match(/notasvoz\.gamma\.dict\.v1/g) || []).length, 1);
 });
 
-test('Aprendizaje: el aviso usa textContent y la corrección del diálogo también aprende', () => {
-  const body = html.match(/function showLearned\([\s\S]*?\n\}/)[0];
-  assert.doesNotMatch(body, /innerHTML/);
-  assert.match(body, /t\.textContent = 'Aprendí tu corrección/);
+test('Aprendizaje: la propuesta y la lista usan textContent, y la corrección del diálogo también propone', () => {
+  const body = html.match(/function dictEl\([\s\S]*?\/\* Con las propuestas apagadas/)[0];
+  assert.doesNotMatch(body, /innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.match(body, /'¿Recordar este cambio\? '/);
   assert.match(html, /else \{ flash\('Corrección aplicada\.'\); learnFromEdits\(\); \}/);
+});
+
+/* ---- Diccionario seguro (auditoría del 14/12/2026). Frases inventadas. ---- */
+const dictPure = (() => {
+  const m = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//);
+  return new Function(m[1] + ';return {autoLearn, parseDict, applyDict, dictDoubts, dictEntries, dictConfirm, dictDisable, dictRemove, ruleKind};')();
+})();
+const DEFAULTS = (() => {
+  const v = new Function('return [' + html.match(/const VOSEO = \[([\s\S]*?)\];/)[1] + ']')();
+  return new Function('VOSEO', 'return [' + html.match(/const DEFAULT_DICT = \[([\s\S]*?)\]\.join/)[1] + ']')(v).join('\n');
+})();
+const LEGACY = '# Aprendido de tus correcciones\n';
+
+test('Diccionario seguro: lo aprendido antes sin preguntar no cambia las palabras y no se borra', () => {
+  const {parseDict, applyDict, dictEntries} = dictPure;
+  for (const [a, b, frase] of [
+    ['refiere afecto', 'refiere efecto', 'Hoy refiere afecto aplanado.'],
+    ['de muerte', 'de suerte', 'Menciona ideas de muerte.'],
+    ['la elusión', 'la alusión', 'Se nota la elusión del tema.'],
+    ['ideas de', 'ideales de', 'Trae ideas de fuga.'],
+    ['médico', 'medicó', 'El médico vino.'],
+  ]) {
+    const src = LEGACY + a + ' => ' + b + '\n';
+    assert.equal(applyDict(frase, parseDict(src)), frase, a);
+    const [e] = dictEntries(src);
+    assert.equal(e.state, 'revisar'); assert.equal(e.a, a); assert.equal(e.b, b);
+  }
+  // juntar una palabra partida no cambia letras: sigue activa
+  const ok = LEGACY + 'contra transferencia => contratransferencia\n';
+  assert.equal(applyDict('La contra transferencia.', parseDict(ok)), 'La contratransferencia.');
+  // una regla escrita a mano, fuera del bloque, sigue igual que antes
+  assert.equal(applyDict('El pasiente.', parseDict(LEGACY + 'de muerte => de suerte\n\npasiente => paciente')), 'El paciente.');
+});
+
+test('Diccionario seguro: palabras parecidas a un término propio no se cambian solas', () => {
+  const {parseDict, applyDict, dictDoubts} = dictPure;
+  const D = parseDict('Winnicott\nKlein\nFreud\nsesión\nholding\ntransferencia\nelusión');
+  for (const frase of ['Cesión del alquiler.', 'Tiene una lesión.', 'La cesión se firmó.', 'Mencionó el folding.', 'Una ilusión.',
+    'La contratransferencia.', 'Llamó Fred.', 'Dijo que se siente Klain.', 'Refiere tensión.'])
+    assert.equal(applyDict(frase, D), frase, frase);
+  assert.equal(applyDict('Según Winicot y Clein, la SESION.', D), 'Según Winnicott y Klein, la SESION.'.replace('SESION', 'SESION'));
+  assert.deepEqual(dictDoubts('Tiene una lesión y habló de Klain.', D), [{from: 'lesión', to: 'sesión'}, {from: 'Klain', to: 'Klein'}]);
+});
+
+test('Diccionario seguro: el diccionario de fábrica ya no convierte «por vos» en «por voz»', () => {
+  const {parseDict, applyDict} = dictPure;
+  assert.equal(applyDict('Lo hago por vos.', parseDict(DEFAULTS)), 'Lo hago por vos.');
+  assert.equal(applyDict('Tú tienes razón.', parseDict(DEFAULTS)), 'Vos tenés razón.');
+});
+
+test('Diccionario seguro: distingue ortografía de cambios de contenido (la ñ es una letra)', () => {
+  const {ruleKind} = dictPure;
+  assert.equal(ruleKind('contra transferencia', 'contratransferencia'), 'forma');
+  assert.equal(ruleKind('tenes ganas', 'tenés ganas'), 'tilde');
+  assert.equal(ruleKind('el año', 'el ano'), 'contenido');
+  assert.equal(ruleKind('refiere afecto', 'refiere efecto'), 'contenido');
+  assert.equal(ruleKind('no sé', ''), 'contenido');
+});
+
+test('Diccionario seguro: confirmar, desactivar y eliminar sin perder las demás reglas', () => {
+  const {parseDict, applyDict, dictEntries, dictConfirm, dictDisable, dictRemove, autoLearn} = dictPure;
+  const before = '# Mis reglas\npasiente => paciente\n\n' + LEGACY + 'de muerte => de suerte\ntenes ganas => tenés ganas\n\nWinnicott';
+  let src = dictConfirm(before, 'tenes ganas', 'tenés ganas');
+  assert.equal(applyDict('Hoy tenes ganas.', parseDict(src)), 'Hoy tenés ganas.');
+  assert.equal(dictEntries(src).filter(e => e.a === 'tenes ganas').length, 1);
+  assert.equal(dictEntries(src).find(e => e.a === 'de muerte').state, 'revisar');
+  const id = () => dictEntries(src).find(e => e.a === 'tenes ganas').index;
+  src = dictDisable(src, id());
+  assert.equal(applyDict('Hoy tenes ganas.', parseDict(src)), 'Hoy tenes ganas.');
+  assert.equal(dictEntries(src).find(e => e.a === 'tenes ganas').state, 'desactivada');
+  assert.match(src, /^#off tenes ganas => tenés ganas$/m);   // una versión anterior la lee como comentario
+  src = dictConfirm(src, 'tenes ganas', 'tenés ganas');
+  assert.doesNotMatch(src, /#off/);
+  src = dictRemove(src, id());
+  assert.equal(dictEntries(src).length, 2);
+  assert.match(src, /pasiente => paciente/); assert.match(src, /de muerte => de suerte/); assert.match(src, /Winnicott/);
+  // lo desactivado o por revisar no se vuelve a proponer
+  assert.deepEqual(autoLearn('Sentía tenes ganas.', 'Sentía tenés ganas.', ['tenes ganas']), []);
 });
 
 test('Audio: pestaña Dictar, subida directa y puntos de novedad', () => {
