@@ -38,7 +38,7 @@ final class WhisperCpu implements AutoCloseable {
                 past.put(input, present);
                 outputs.add(present);
             }
-        } catch (OrtException | RuntimeException | Error e) {
+        } catch (RuntimeException | Error e) {
             try { decoder.close(); } catch (Exception ignored) {}
             try { encoder.close(); } catch (Exception ignored) {}
             throw e;
