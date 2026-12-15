@@ -5,7 +5,23 @@
 - **Exportación SAF (`FileExporter.java`):** sincronizadas las operaciones de escritura/cierre/borrado sobre `synchronized (s)`, limpieza de `byte[]` exportados en `finally` (`Arrays.fill`) y tope máximo de 8 sesiones concurrentes.
 - **Biometría, modelos, almacenamiento y navegación (`BiometricVault.java`, `ModelManager.java`, `PrivateStore.java`, `Navigation.java`):** liberación condicional de `promptActive`/`downloading` solo si fueron adquiridos (`acquired`), limpieza garantizada de archivos `.tmp` huérfanos en descargas canceladas/fallidas, captura de `OutOfMemoryError` y cierre de `SQLiteOpenHelper` en `PrivateStore.handleOnDestroy()`, y validación de nulidad/`isFinishing()`/`isDestroyed()` con `try/catch` en `Navigation`.
 - **Pruebas (`tests/dictavoz-android-storage.test.mjs`):** agregadas aserciones de contrato de seguridad y concurrencia para los 7 archivos Java.
-- **Tres niveles:** (a) código y pruebas en rama `fix/android-seguridad-concurrencia`; (b) 246/246 pruebas Node en verde + compilación APK y emulador API 35 en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+- **Tres niveles:** (a) código y pruebas en rama `fix/android-seguridad-concurrencia`; (b) 247/247 pruebas Node en verde + compilación APK y emulador API 35 en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
+## 15/12/2026 · Antigravity · Mejoras de anonimización: fugas y falsos positivos (`fix/anonimizacion-fugas-y-fp`)
+
+- **Fugas corregidas (`js/pure.js`, `js/app.js`):**
+  - Fechas habladas (`15 de marzo de 1994`, `3 de abril del 98`) mediante `anonMaskDates` / `anonFindDates` (tanto en `anonymize()` como en `scanLeft()`).
+  - DNI hablado con «millón / millones» (`treinta y dos millones …`) en `ANON_NUM_WORDS` sin falsos positivos en frases cortas.
+  - Correos dictados por voz (`usuario arroba dominio punto com`) mediante `anonMaskEmails` / `anonFindEmails`.
+  - Apellidos compuestos con partículas (`de`, `del`, `de la`, `de los`, `di`, `da`, `van`, `von`, `san`, `santa`) absorbidos como una sola persona en `anonNames`.
+  - Emparejamiento fonético activado en `buildAnon` (`js/app.js`) para nombres de una palabra ≥ 4 letras en la tabla de personas (tolerancia ante variantes de Whisper como `Sesilia` → `Cecilia`).
+  - Apodos rioplatenses frecuentes en minúscula agregados a `NAMES_OK` (`nico`, `cami`, `agus`, `juampi`, `luli`, `mili`, `valen`, etc.).
+- **Falsos positivos corregidos (`js/app.js`):**
+  - `CAP` y `scanLeft` ya no cortan palabras CamelCase (`WhatsApp` dejaba `[Persona 1]App`).
+  - `startsSentence` reconoce apertura tras `(`, `"`, `«`, `“`, `—`, `-` y `anonymize()` respeta `COMMON_START` (evita reemplazar `(Después…)`, `"Bueno…"`, `— Cuando…`).
+  - `KEEP` ampliado con abreviaturas (`Av.`, `Dr.`, `Dra.`, `Lic.`, `Sr.`, `Sra.`, `Prof.`, `WhatsApp`) y psicofármacos frecuentes (`Sertralina`, `Clonazepam`, etc.).
+- **Pruebas (`tests/dictavoz-core.test.mjs`):** agregada batería de regresión para todos los casos anteriores.
+- **Tres niveles:** (a) código y pruebas en rama `fix/anonimizacion-fugas-y-fp`; (b) 246/246 pruebas Node en verde + 25 suites Chrome en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
 
 ## 15/12/2026 · Antigravity · Cierre de incidencia #63 y sincronización documental
 
