@@ -20,22 +20,42 @@ public class Navigation extends Plugin {
 
 
     @PluginMethod public void appearance(PluginCall call) {
-        assertOrigin();
-        getActivity().runOnUiThread(() -> {
-            android.view.Window window = getActivity().getWindow();
-            boolean light = call.getBoolean("light", true);
-            WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(light);
-            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-            window.getDecorView().setBackgroundColor(light ? 0xfffffaf6 : 0xff171622);
-            call.resolve();
-        });
+        try {
+            assertOrigin();
+            android.app.Activity act = getActivity();
+            if (act == null || act.isFinishing() || act.isDestroyed()) {
+                call.reject("Pantalla no disponible.");
+                return;
+            }
+            act.runOnUiThread(() -> {
+                if (act.isFinishing() || act.isDestroyed()) { call.reject("Pantalla no disponible."); return; }
+                android.view.Window window = act.getWindow();
+                if (window == null) { call.reject("Ventana no disponible."); return; }
+                boolean light = call.getBoolean("light", true);
+                WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(light);
+                window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+                window.getDecorView().setBackgroundColor(light ? 0xfffffaf6 : 0xff171622);
+                call.resolve();
+            });
+        } catch (Exception e) {
+            call.reject("No se pudo actualizar la apariencia.");
+        }
     }
 
     @PluginMethod public void exit(PluginCall call) {
-        assertOrigin();
-        getActivity().runOnUiThread(() -> {
-            getActivity().finishAndRemoveTask();
-            call.resolve();
-        });
+        try {
+            assertOrigin();
+            android.app.Activity act = getActivity();
+            if (act == null || act.isFinishing() || act.isDestroyed()) {
+                call.resolve();
+                return;
+            }
+            act.runOnUiThread(() -> {
+                if (!act.isFinishing() && !act.isDestroyed()) act.finishAndRemoveTask();
+                call.resolve();
+            });
+        } catch (Exception e) {
+            call.reject("No se pudo cerrar la aplicación.");
+        }
     }
 }

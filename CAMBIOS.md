@@ -1,3 +1,12 @@
+## 15/12/2026 · Antigravity · Hardening de seguridad y concurrencia Android (`fix/android-seguridad-concurrencia`)
+
+- **Privacidad de pantalla (`MainActivity.java`):** activado `WindowManager.LayoutParams.FLAG_SECURE` en `onCreate` para impedir capturas de pantalla y miniaturas sin cifrar en el selector de apps recientes.
+- **Inferencia nativa (`NativeWhisper.java`, `WhisperCpu.java`):** corregida condición de carrera donde una llamada tardía cancelada (`CancellationException`) o inválida (`IllegalArgumentException`) llamaba `release()` sobre la sesión activa; agregada validación de nulidad/rango `[0, 51865)` en `suppress`, borrado de `features` e `ids` en memoria (`Arrays.fill`), guarda ante `RejectedExecutionException` y cierre seguro de sesiones ORT si falla `getInputNames()`.
+- **Exportación SAF (`FileExporter.java`):** sincronizadas las operaciones de escritura/cierre/borrado sobre `synchronized (s)`, limpieza de `byte[]` exportados en `finally` (`Arrays.fill`) y tope máximo de 8 sesiones concurrentes.
+- **Biometría, modelos, almacenamiento y navegación (`BiometricVault.java`, `ModelManager.java`, `PrivateStore.java`, `Navigation.java`):** liberación condicional de `promptActive`/`downloading` solo si fueron adquiridos (`acquired`), limpieza garantizada de archivos `.tmp` huérfanos en descargas canceladas/fallidas, captura de `OutOfMemoryError` y cierre de `SQLiteOpenHelper` en `PrivateStore.handleOnDestroy()`, y validación de nulidad/`isFinishing()`/`isDestroyed()` con `try/catch` en `Navigation`.
+- **Pruebas (`tests/dictavoz-android-storage.test.mjs`):** agregadas aserciones de contrato de seguridad y concurrencia para los 7 archivos Java.
+- **Tres niveles:** (a) código y pruebas en rama `fix/android-seguridad-concurrencia`; (b) 246/246 pruebas Node en verde + compilación APK y emulador API 35 en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Cierre de incidencia #63 y sincronización documental
 
 - **Inventario de copia formato 2 (`js/backup.js`):** `copia2CheckInventory` restringe la compatibilidad sin campo `biblioteca` exclusivamente a inventarios sin exclusiones (preservando el archivo fijo `tests/copia-formato-2.dictanota.base64`); `copia2Writer.finish(biblioteca)` exige siempre el total independiente y verificable de la biblioteca (entero seguro ≥ 0 coincidente con `audios + exclusiones`).

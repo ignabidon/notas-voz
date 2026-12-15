@@ -403,3 +403,29 @@ test('Android: inferencia nativa sin red, recuperación de la misma parte y modo
     assert.deepEqual(calls,({native:['prepare','infer'],infer:['prepare','infer','cancel'],prepare:['prepare'],cpu:[]})[scenario]);
   }
 });
+
+test('Android hardening: FLAG_SECURE, borrado de buffers, sincronización y límites de tokens', async () => {
+  const {readFileSync} = await import('node:fs');
+  const readJava = f => readFileSync(new URL('../android/app/src/main/java/ar/dictavoz/app/' + f, import.meta.url), 'utf8');
+  const mainAct = readJava('MainActivity.java');
+  const whisper = readJava('NativeWhisper.java');
+  const exporter = readJava('FileExporter.java');
+  const bio = readJava('BiometricVault.java');
+  const models = readJava('ModelManager.java');
+  const store = readJava('PrivateStore.java');
+  const nav = readJava('Navigation.java');
+
+  assert.match(mainAct, /FLAG_SECURE/, 'MainActivity activa FLAG_SECURE contra capturas y Recientes');
+  assert.match(whisper, /Arrays\.fill\(features, \(byte\) 0\)/, 'NativeWhisper limpia features en memoria');
+  assert.match(whisper, /Arrays\.fill\(ids, 0L\)/, 'NativeWhisper limpia ids en memoria');
+  assert.match(whisper, /if \(tok < 0 \|\| tok >= 51865\) throw new IllegalArgumentException\(\);/, 'NativeWhisper valida rango de suppress');
+  assert.match(whisper, /activeSession && !\(e instanceof CancellationException\)/, 'NativeWhisper no destruye sesión nueva ante cancelación tardía');
+  assert.match(exporter, /synchronized \(s\)/, 'FileExporter sincroniza operaciones sobre la sesión');
+  assert.match(exporter, /Arrays\.fill\(bytes, \(byte\) 0\)/, 'FileExporter limpia cada bloque exportado en memoria');
+  assert.match(bio, /if \(acquired\) promptActive\.set\(false\);/, 'BiometricVault solo libera promptActive si lo adquirió');
+  assert.match(models, /if \(acquired\) downloading\.set\(false\);/, 'ModelManager solo libera downloading si lo adquirió');
+  assert.match(models, /if \(!renamed && tmp\.exists\(\)\) tmp\.delete\(\);/, 'ModelManager limpia .tmp ante cancelación o fallo');
+  assert.match(store, /OutOfMemoryError/, 'PrivateStore captura OutOfMemoryError');
+  assert.match(store, /protected void handleOnDestroy\(\)/, 'PrivateStore cierra SQLiteOpenHelper en handleOnDestroy');
+  assert.match(nav, /act\.isFinishing\(\) \|\| act\.isDestroyed\(\)/, 'Navigation valida estado de Activity');
+});

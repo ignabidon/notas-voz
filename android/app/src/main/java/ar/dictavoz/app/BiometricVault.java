@@ -163,6 +163,7 @@ public final class BiometricVault extends Plugin {
         byte[] dek = null;
         byte[] aad = null;
         String alias = null;
+        boolean acquired = false;
         try {
             assertOrigin();
             int status = BiometricManager.from(getContext()).canAuthenticate(AUTHENTICATORS);
@@ -196,6 +197,7 @@ public final class BiometricVault extends Plugin {
                 call.reject("Ya hay una verificación biométrica en curso.", "DV_BIO_BUSY");
                 return;
             }
+            acquired = true;
 
             alias = newAlias();
             SecretKey key = generateHardwareKey(alias);
@@ -215,6 +217,7 @@ public final class BiometricVault extends Plugin {
                     .setConfirmationRequired(false)
                     .build();
 
+            acquired = false; // la liberación pasa al callback de UI
             activity.runOnUiThread(() -> {
                 try {
                     BiometricPrompt prompt = new BiometricPrompt(
@@ -266,13 +269,14 @@ public final class BiometricVault extends Plugin {
         } catch (Exception e) {
             if (dek != null) Arrays.fill(dek, (byte) 0);
             if (alias != null) deleteAliasQuietly(alias);
-            promptActive.set(false);
+            if (acquired) promptActive.set(false);
             call.reject("No se pudo preparar la huella.", "DV_BIO_ERROR");
         }
     }
 
     @PluginMethod
     public void unwrapKey(PluginCall call) {
+        boolean acquired = false;
         try {
             assertOrigin();
             int status = BiometricManager.from(getContext()).canAuthenticate(AUTHENTICATORS);
@@ -328,6 +332,7 @@ public final class BiometricVault extends Plugin {
                 call.reject("Ya hay una verificación biométrica en curso.", "DV_BIO_BUSY");
                 return;
             }
+            acquired = true;
 
             BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
                     .setTitle("Desbloquear DictaVoz")
@@ -337,6 +342,7 @@ public final class BiometricVault extends Plugin {
                     .setConfirmationRequired(false)
                     .build();
 
+            acquired = false; // la liberación pasa al callback de UI
             activity.runOnUiThread(() -> {
                 try {
                     BiometricPrompt prompt = new BiometricPrompt(
@@ -377,9 +383,10 @@ public final class BiometricVault extends Plugin {
                 }
             });
         } catch (IllegalArgumentException e) {
+            if (acquired) promptActive.set(false);
             call.reject("Parámetros inválidos.", "DV_BIO_INVALID");
         } catch (Exception e) {
-            promptActive.set(false);
+            if (acquired) promptActive.set(false);
             call.reject("No se pudo comprobar la huella.", "DV_BIO_ERROR");
         }
     }
