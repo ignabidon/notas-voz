@@ -7,6 +7,12 @@
 
 ---
 
+## Pendiente de unir
+
+Rama `feat/seis-mejoras-moto` (seis mejoras tras la compilación 79, ver [CAMBIOS.md](CAMBIOS.md)). Falta probar en el Motorola antes de unirla.
+
+---
+
 ## Mapa rápido de documentación
 
 - Índice y tabla de identificadores heredados: [docs/INDICE.md](docs/INDICE.md)

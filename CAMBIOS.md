@@ -1,3 +1,13 @@
+## 15/12/2026 · Claude · Seis mejoras tras probar la compilación 79 (`feat/seis-mejoras-moto`, sin unir)
+
+- **Grabar con pantalla apagada:** `RecordingService` (tipo micrófono) y plugin `DictaVozRecording`, con notificación y «Detener». El audio se guarda cada 3 s (antes 10 s). La captura sigue en el WebView: si Android la corta, habrá que pasarla a código nativo.
+- **Bloqueo (`A15`):** selector en Ajustes, al salir por defecto; con audio sonando tapa la pantalla y cierra la bóveda al detenerse. La miniatura oculta ya venía de `FLAG_SECURE`.
+- **Huella:** activación en dos pasos, con aviso visible si falta marcar el código.
+- **Hojas inferiores:** se cierran tocando el fondo (la de corrección, solo si no hubo cambios). Menú `⋯` y herramientas del editor como hojas inferiores.
+- **Colores de Ajustes:** uno por categoría, en claro y nocturno; rojo solo para lo delicado.
+- **Pruebas:** nueva `tests/dictavoz-ui-seis-mejoras.mjs` (en el CI); ajustadas las de cifrado, editor, ajustes, core y borradores por los cambios de estructura.
+- **Tres niveles:** (a) código en la rama, sin unir a `main`; (b) pruebas Node y Chrome en laboratorio, APK a verificar en el CI; (c) **sin probar en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Limpieza de documentación/ramas históricas y blindaje del diseño vigente (`chore/limpieza-docs-ramas-diseno`)
 
 - **Retiro de archivos superados:** eliminadas las 40 capturas previas a *Hilos y Fichas* (`docs/capturas/`) y los 2 prompts puntuales de noviembre (`docs/PROMPT-*.txt`).

@@ -64,7 +64,7 @@ try {
   assert.ok(!stored.includes(MARCA), 'quedó texto ficticio sin cifrar al activar');
   assert.equal(await run('vault.state'), 'open');
   assert.equal(await run('notes.length'), 1, 'la sesión sigue abierta con las notas');
-  await run('document.getElementById("vaultRecoverySaved").click(); document.getElementById("vaultRecoveryBio").click(); true');
+  await run('document.getElementById("vaultRecoverySaved").click(); document.getElementById("vaultRecoveryDone").click(); document.getElementById("vaultRecoveryBio").click(); true');
   await waitFor('/huella/.test(document.getElementById("vaultMsg").textContent) && !!vault.header.bio', 'huella registrada');
   assert.match(await run('document.getElementById("vaultMsg").textContent'), /Listo/);
   assert.equal(await run('document.getElementById("vaultRecoveryCode").textContent'), '', 'el código no queda en pantalla');
@@ -139,7 +139,7 @@ try {
   await waitFor('!document.getElementById("vaultRecoveryBox").hidden && document.getElementById("vaultRecoveryCode").textContent.length === 29', 'código nuevo visible');
   const nuevo = await run('document.getElementById("vaultRecoveryCode").textContent');
   assert.notEqual(nuevo, recovery);
-  assert.equal(await run('document.getElementById("vaultRecoveryBio").hidden'), true);
+  assert.equal(await run('document.getElementById("vaultBioOffer").hidden'), true);
   await run('document.getElementById("vaultRecoveryCopy").click(); true');
   await waitFor('/[Cc]opi/.test(document.getElementById("vaultMsg").textContent)', 'aviso de copia');
   await run('document.getElementById("vaultRecoverySaved").click(); document.getElementById("vaultRecoveryDone").click(); true');

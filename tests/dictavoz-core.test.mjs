@@ -437,7 +437,7 @@ test('Delta 08: editor protagonista y herramientas secundarias accesibles', () =
   assert.match(html,/class="screen-title text-screen-title"/);
   assert.match(html,/textarea#text\{background:var\(--surface-soft\)/);
   assert.match(html,/min-height:48svh;font-size:18px/);
-  assert.match(html,/<details class="text-tools">/);
+  assert.match(html,/<dialog id="noteTools" class="dv-sheet"/);
   for(const id of ['correctSelection','copyAll','selAll','clear','undoClear','quickCorrect','text','anon','undo','title','doc','txt'])
     assert.ok(ids.includes(id),'falta #'+id);
   assert.match(html,/body\[data-view="transcripcion"\] #studioDockStart\{display:none\}/);
@@ -647,7 +647,7 @@ test('Delta 11: al faltar Web Share copia el texto y muestra alternativa', async
 });
 
 test('Delta 11: Seleccionar, Copiar y Compartir están visibles fuera de anonimización', () => {
-  const area=html.match(/<div class="editor-quick-actions">([\s\S]*?)<\/div>/);
+  const area=html.match(/<div class="sheet-grid editor-quick-actions">([\s\S]*?)<\/div>/);
   assert.ok(area);
   for(const id of ['correctSelection','copyAll','selAll','share'])
     assert.match(area[1],new RegExp('id="'+id+'"'));

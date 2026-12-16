@@ -182,7 +182,12 @@ function convToggleMenu(menu, btn){
   menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); convMenuOpen = {menu, btn};
   const first = menu.querySelector('button'); if (first) first.focus();
 }
-document.addEventListener('click', ev => { const o = convMenuOpen; if (o && !o.menu.contains(ev.target) && !o.btn.contains(ev.target)) convCloseMenu(false); });
+document.addEventListener('click', ev => {
+  const o = convMenuOpen; if (!o || o.menu.contains(ev.target) || o.btn.contains(ev.target)) return;
+  // En celular el menú es una hoja con fondo oscurecido: ese toque solo cierra.
+  if (matchMedia('(max-width:760px)').matches && ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); }
+  convCloseMenu(false);
+}, true);
 document.addEventListener('keydown', ev => {
   if (!convMenuOpen) return;
   if (ev.key === 'Escape') { ev.stopPropagation(); convCloseMenu(true); return; }
@@ -360,6 +365,8 @@ function renderConv(){
       d.append(e3Player(e));
       menu.append(item('Quitar audio de esta nota', () => void e3Remove(e.id, e.audioId), 'ghost danger'));
     }
+    const del = [...menu.children].find(b => b.textContent.startsWith('Borrar'));
+    if (del) menu.append(del);
     d.prepend(m, t); d.append(menu); box.append(d);
   });
   refreshConvTarget();
@@ -601,8 +608,16 @@ function convBeginNew(){
 $('convNewNote').onclick = convBeginNew;
 $('convNewFromSheet').onclick = convBeginNew;
 $('convToolsToggle').onclick = () => {
-  const tools = $('noteTools'); tools.open = !tools.open;
-  if (tools.open) { tools.scrollIntoView({block:'start',behavior:'smooth'}); tools.querySelector('summary').focus(); }
+  $('sheetExportBody').hidden = true; $('sheetExport').setAttribute('aria-expanded', 'false');
+  $('noteTools').showModal();
+};
+$('noteToolsClose').onclick = () => $('noteTools').close();
+// En captura: la hoja se cierra antes de que actúe el botón, así los avisos quedan a la vista.
+$('noteTools').addEventListener('click', ev => { if (ev.target.closest('[data-sheet-close]')) $('noteTools').close(); }, true);
+$('sheetTemplates').onclick = () => $('convTemplatesBtn').click();
+$('sheetExport').onclick = () => {
+  const body = $('sheetExportBody'); body.hidden = !body.hidden;
+  $('sheetExport').setAttribute('aria-expanded', String(!body.hidden));
 };
 $('convRename').onclick = async () => {
   if (!convStore.data || !convOpenId) return;
@@ -701,7 +716,7 @@ $('convDeleteEmpty').onclick = async () => {
 /* Limpia el editor después de guardar: no deja copia para deshacer (ya está guardado) ni borra los avisos de lo aprendido. */
 function convClearComposer(){
   convComposeNew = false;
-  convEditorCollapsed = false; $('noteTools').open = false;
+  convEditorCollapsed = false; if ($('noteTools').open) $('noteTools').close();
   cur = null; $('title').value = ''; $('text').value = ''; baseline = ''; tags = []; renderChips();
   anonBackup = null; ackTxt = null; $('undo').disabled = true; $('anon').disabled = false; if ($('anonCopy')) $('anonCopy').hidden = true; $('anonRes').textContent = ''; $('susBox').innerHTML = '';
   convAudioId = null; convAudioMs = null; convAudioBase = null; convCtx++;
@@ -1232,6 +1247,7 @@ function androidFileExporter(){
 }
 async function saveFileNative(file, exporter){
   const CHUNK = 512 * 1024;
+  if (typeof vaultExternal === 'function') vaultExternal();
   const {token} = await exporter.beginSave({name: file.name || 'DictaVoz.bin', mime: file.type || 'application/octet-stream'});
   try {
     for (let offset = 0; offset < file.size; offset += CHUNK) {
@@ -1272,7 +1288,7 @@ async function shareNote() {
   if (!pendingOk() || !anonOk()) return;
   const payload = {title: $('title').value.trim() || 'Nota', text};
   if (typeof navigator.share === 'function') {
-    try { await navigator.share(payload); flash('Se cerró la ventana de compartir.'); }
+    try { if (typeof vaultExternal === 'function') vaultExternal(); await navigator.share(payload); flash('Se cerró la ventana de compartir.'); }
     catch (e) {
       if (e && e.name === 'AbortError') return;
       try {
@@ -2487,6 +2503,17 @@ function onSegment(blocks, rate, info){
     return a;
   }).then(a => { if (!dead && epoch === processingEpoch) { jobs.push({a, sec: secs, pos, info}); pump(); } }).catch(e => { if (epoch !== processingEpoch || dead) return; failedParts++; outstanding--; doneSec += secs; appendMachine('[⚠ falta una parte del audio: no se pudo preparar]'); logDiag('Parte sin preparar: ' + (e.message || e)); pump(); });
 }
+/* App Android: servicio en primer plano mientras se graba (pantalla apagada o segundo plano). */
+let recordingServiceOn = false;
+function recordingService(on, isPaused = false){
+  const cap = globalThis.Capacitor, plugin = cap?.isNativePlatform?.() && cap.Plugins?.DictaVozRecording;
+  if (!plugin || (!on && !recordingServiceOn)) return;
+  recordingServiceOn = on;
+  Promise.resolve(on ? plugin.start({paused: isPaused}) : plugin.stop()).catch(() => {
+    logDiag('No se pudo ' + (on ? 'activar' : 'detener') + ' el servicio de grabación en segundo plano.');
+    if (on) flash('⚠ La grabación en segundo plano no se activó: dejá DictaVoz a la vista.');
+  });
+}
 async function startWhisper(){
   clearRetryAudio(); refreshRetry();
   resetPipeline();
@@ -2496,6 +2523,7 @@ async function startWhisper(){
   logDiag('Modelo ' + $('model').value.replace('Xenova/', '') + ' · aceleración ' + $('accel').value + ' · micrófono ' + $('mic').value + ' · ' + rate + ' Hz');
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
   seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
+  recordingService(true);
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
   // En Android nativo no competir con el arranque del micrófono: pump()
   // prepara el modelo al recibir el primer fragmento, también al detener.
@@ -2600,6 +2628,7 @@ function setPaused(p){
     if (p) { if (seg) seg.flush(); $('lvI').style.width = '0'; $('lvTxt').textContent = ''; } // lo grabado hasta acá se transcribe mientras estás en pausa
     if (p) checkpointRecordedAudio('pausa');
     if (mr && mr.state !== 'inactive') { try { p ? mr.pause() : mr.resume(); } catch (e) {} }
+    recordingService(true, p);
   }
   $('pause').textContent = p ? 'Reanudar' : 'Pausar'; $('pause').classList.toggle('p', p); $('rec').classList.toggle('paused', p);
   updClock(); if (recEng === 'whisper') { refreshStatus(); updProgress(); }

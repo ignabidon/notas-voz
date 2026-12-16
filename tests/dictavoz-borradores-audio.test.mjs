@@ -157,7 +157,7 @@ test('P1/seguridad: autobloqueo sin espacio oculta la pantalla y conserva la ses
   assert.equal(vault.state, 'open', 'la sesión queda en memoria para no perder el borrador no persistido');
   assert.equal(reloaded, 0);
   assert.equal(flushed, 0);
-  assert.match(html, /VAULT_IDLE_MS\) void vaultLockNow\(true\)/);
+  assert.match(html, /VAULT_IDLE_MS\) \{\s*if \(vaultIsNative\(\)\) vaultRequireLock\(\); else void vaultLockNow\(true\);/);
   assert.match(html, /vault\.checkPassword\(vaultEl\('vaultLockPass'\)\.value\)/);
 });
 

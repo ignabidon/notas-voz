@@ -74,11 +74,11 @@ try {
   await run('busy=false;outstanding=0;engine=null;updProgress()');
  }
 
- await viewport(412,892);await run('applyTextSize("normal");document.getElementById("convToolsToggle").click()');await waitLayout();
+ await viewport(412,892);await run(`applyTextSize("normal");const t=document.getElementById('text');t.focus();t.setSelectionRange(0,5);t.dispatchEvent(new Event('select'));document.getElementById('convToolsToggle').click();`);await waitLayout();
  assert.equal(await run('document.getElementById("noteTools").open'),true,'herramientas dentro del editor');
- await run(`(()=>{const t=document.getElementById('text');t.focus();t.setSelectionRange(0,5);t.dispatchEvent(new Event('select'));document.getElementById('correctSelection').click();})()`);
+ await run(`document.getElementById('correctSelection').click()`);
  assert.equal(await run('document.getElementById("correctionDialog").open'),true,'diálogo de corrección sigue disponible');
- await run('document.getElementById("correctionCancel").click();document.getElementById("convToolsToggle").click();document.getElementById("save").click();document.activeElement.blur();document.getElementById("flash").textContent="";');await waitLayout();
+ await run('document.getElementById("correctionCancel").click();document.getElementById("save").click();document.activeElement.blur();document.getElementById("flash").textContent="";');await waitLayout();
  assert.equal(await run(`convEntry(${JSON.stringify(entry)}).savedAt`),savedAt,'editar conserva sello');assert.equal(await run(`convEntry(${JSON.stringify(entry)}).text`),revised);
  await run(`convEdit(${JSON.stringify(entry)})`);await type('Cambio ficticio que se cancelará.');await run('document.getElementById("convCancelEdit").click();document.activeElement.blur();document.getElementById("flash").textContent="";');await waitLayout();assert.equal(await run(`convEntry(${JSON.stringify(entry)}).text`),revised,'cancelar conserva la nota guardada');assert.ok((await geometry()).dock.height<892*.3,'cancelar vuelve a la lectura');
  await run('convBeginNew()');await type('Borrador ficticio recuperable.');await run('saveDraft()');await call('Page.reload');await new Promise(r=>setTimeout(r,300));await view('transcripcion');assert.equal(await run('document.getElementById("text").value'),'Borrador ficticio recuperable.');assert.ok((await geometry()).text.height>400,'borrador recuperado en editor amplio');

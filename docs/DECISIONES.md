@@ -37,6 +37,7 @@ Una fila con ID nuevo, fecha, la decisión de Ignacio lo más fiel posible y la 
 | D9 | Exportar «anonimizada» con notas sin anonimizar: avisar cuántas son | Pendiente (AO) |
 | D10 | El código de recuperación es único; cambia solo a pedido, con contraseña | Hecho |
 | D11 | La app se bloquea a los 15 minutos aunque suene un audio | Hecho (E3) |
+| D11-bis | En la app Android, D11 queda reemplazada por A15 (la web no cambia) | Vigente (15/12) |
 | D12 | La copia cifrada va antes del reproductor | Hecho |
 | D13 | El texto se muda al depósito grande antes de los originales. Actualizada el 17/11 (en la misma base que los audios, A9) y **reorientada el 8/12 (M1): se resuelve directamente en la app móvil personal** | **Reorientada a app móvil (M1)** |
 
@@ -103,6 +104,8 @@ Una fila con ID nuevo, fecha, la decisión de Ignacio lo más fiel posible y la 
 | A12 | Respaldo previo del reemplazo K2 cubre audios claros en formato 2 verificado, sin relajar exclusiones | 18/11 | chat | Hecho (#71) |
 | A13 | **Regla funcional definitiva:** «Conservar audio» adjunta la grabación a la nota y permite reproducirla en Cuadernos con o sin protección (cifrada con bóveda abierta; sin cifrar y con aviso breve si está apagada) | 19/11 | chat | Hecho (#71); probado en Motorola (21/11 y 8/12) |
 | A14 | **Los audios sueltos antiguos son borradores descartables.** No abarca audios nuevos asociados a notas | 20/11 | chat | Aplicada en K2 y P6 (#86) |
+| A15 | **Bloqueo en Android:** al salir de la app por defecto (opciones: 1, 5, 15 min). Con audio sonando se tapa la pantalla y se bloquea al detenerse; las pantallas que abre la propia app (archivos, compartir, exportar, huella) no cuentan como salir | 15/12 | chat | En rama `feat/seis-mejoras-moto`; falta probar en Motorola |
+| A16 | **Grabación con pantalla apagada:** servicio en primer plano de micrófono con notificación fija y botón «Detener» | 15/12 | chat | En rama `feat/seis-mejoras-moto`; falta probar en Motorola |
 
 ---
 

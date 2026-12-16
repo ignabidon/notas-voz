@@ -629,10 +629,6 @@ body[data-view="transcripcion"]:not(.conv-composing) #studioDockNotes{display:no
 #convComposer .meta{font-size:12px;margin:0;align-items:center}
 #convComposer #nativeInterim{max-height:50px;overflow:auto;margin:4px 0}
 #convComposer #transcriptionHelp{font-size:12px;line-height:1.4;margin:4px 0;max-height:40px;overflow:auto}
-#noteTools{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:16px}
-body:not(.conv-composing) #noteTools{display:none}
-#noteTools .editor-quick-actions{position:static;background:var(--card)}
-#noteTools .where-audio{margin-bottom:0}
 body.keyboard-open #convComposer textarea#text{min-height:64px;height:76px;max-height:22vh}
 body.keyboard-open #convComposer #transcriptionHelp,body.keyboard-open #convComposer .meta{display:none}
 body.keyboard-open #convComposer .conv-target{max-height:36px;font-size:12px}
@@ -717,8 +713,6 @@ body[data-view="transcripcion"].conv-editor-expanded #convComposer textarea#text
 #convComposer .conv-compose-actions{flex-shrink:0;display:flex;margin:0;gap:8px}
 #convComposer .conv-compose-actions button{min-height:48px;min-width:0;flex:1;white-space:normal;font-size:max(14px,calc(14px * var(--text-scale)))}
 #convComposer .meta{flex-shrink:0}
-#convComposer #noteTools{flex-shrink:0;max-height:40%;overflow:auto;margin:0;padding:10px}
-#convComposer #noteTools:not([open]){display:none}
 #convComposer #transcriptionHelp{flex-shrink:0}
 body.conv-editor-expanded #flash{flex-shrink:0;max-height:42px;margin:0}
 body.conv-editor-expanded #nativeInterim{max-height:32px;overflow:auto;flex-shrink:0}
@@ -770,8 +764,8 @@ body.delta-recording #transcriptionDockBar{height:3px;margin-top:3px}
 /* U5 · Pulido «Clínica serena» (las dos apariencias). Solo presentación: nada cambia de lugar ni de función; ids y textos iguales. */
 .card{border-radius:var(--r-card)}
 .aj-status,.settings-module,.privacy-group,.vault-lock-card,#convMoveDialog,#correctionDialog{border-radius:var(--r-card)}
-.conv-item,.anon-explain,.note-audio,#noteTools,.transcription-dock,.dict-dest{border-radius:var(--r-row)}
-.card,.aj-status,.settings-module,.conv-item,.dict-dest,.transcription-dock,.anon-explain,.note-audio,#noteTools{border-width:1px}
+.conv-item,.anon-explain,.note-audio,.transcription-dock,.dict-dest{border-radius:var(--r-row)}
+.card,.aj-status,.settings-module,.conv-item,.dict-dest,.transcription-dock,.anon-explain,.note-audio{border-width:1px}
 .settings-module,.aj-status,.privacy-group{margin-top:var(--gap-block)}
 .aj-group{margin:calc(var(--gap-block) + 8px) 4px 8px}
 .settings-module.aj-list{margin-top:0}
@@ -982,9 +976,10 @@ body[data-view="transcripcion"] .conv-actions button{min-height:48px}
 .sr-copy{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
 .aj-group,.aj-status,.vault-lock form{box-shadow:none}
 @media(max-width:760px){
-  body[data-view="transcripcion"] .conv-menu:not([hidden]){position:fixed;z-index:9;left:8px;right:8px;bottom:var(--dock-space);max-height:calc(100dvh - var(--dock-space) - 12px);overflow:auto;display:grid;grid-template-columns:1fr;background:var(--card);padding:10px;border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 -6px 24px var(--shadow-ring)}
-  body[data-view="transcripcion"] .conv-menu:not([hidden])::before{content:attr(aria-label);font-family:var(--reading-font);color:var(--ink);padding:4px 6px}
-  body[data-view="transcripcion"] .conv-menu button{min-height:48px;text-align:left}
+  body[data-view="transcripcion"] .conv-menu:not([hidden]){position:fixed;z-index:60;left:0;right:0;bottom:0;margin:0;max-height:85dvh;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--card);padding:12px 18px calc(22px + env(safe-area-inset-bottom));border:0;border-radius:26px 26px 0 0;box-shadow:0 0 0 100vmax var(--scrim)}
+  body[data-view="transcripcion"] .conv-menu:not([hidden])::before{content:attr(aria-label);grid-column:1/-1;font-family:var(--reading-font);font-weight:700;color:var(--ink);padding:4px 2px}
+  body[data-view="transcripcion"] .conv-menu button{min-height:56px;margin:0}
+  body[data-view="transcripcion"] .conv-menu button.danger{grid-column:1/-1}
 }
 .note-audio {padding:0; border:0; background:transparent; margin-bottom:4px; gap:4px 8px}
 .note-audio:not(.playing) .note-audio-privacy,.note-audio:not(.playing) input,.note-audio:not(.playing) .note-audio-time,.note-audio-status:empty{display:none}
@@ -1239,3 +1234,30 @@ body[data-view="grabacion"] .recrow .record-caption-label{line-height:1.35;font-
    (antes: 42 px de alto fijo con el editor ampliado). Solo tamaños; sin colores nuevos. */
 .studio-dock #flash{font-size:max(14px,calc(14px * var(--text-scale)));max-height:min(40vh,14em)}
 body.conv-editor-expanded .studio-dock #flash{max-height:min(30vh,12em)}
+
+/* Hoja inferior de herramientas del editor */
+.aj-row[hidden]{display:none!important}
+.dv-sheet{margin:auto auto 0;width:min(100%,520px);max-width:100%;max-height:85dvh;overflow:auto;border:0;border-radius:26px 26px 0 0;padding:12px 18px calc(22px + env(safe-area-inset-bottom));background:var(--card);color:var(--ink)}
+.dv-sheet::backdrop,#hfSheet::backdrop{background:var(--scrim)}
+.dv-sheet .hf-head button{min-width:48px;min-height:48px;width:auto;margin:0;font-size:20px}
+.sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.sheet-grid[hidden]{display:none}
+.sheet-grid button{width:100%;min-height:56px;margin:0;white-space:normal}
+.sheet-danger{border-top:1px solid var(--line);padding-top:12px}
+.sheet-danger button{grid-column:1/-1}
+.sheet-danger button[hidden]{display:none}
+#noteTools .editor-quick-actions{position:static;border:0;padding:0;margin:10px 0 0;background:transparent}
+#convTemplatesBtn{display:none}
+/* Íconos de Ajustes: un color por categoría, igual en claro y en nocturno. Rojo solo para lo delicado. */
+:root{--scrim:rgba(20,24,28,.55);
+ --cat-pers-bg:#EBDEFD;--cat-pers-fg:#5B3A9E;--cat-grab-bg:#CDECE1;--cat-grab-fg:#14664C;--cat-priv-bg:#D6E6FB;--cat-priv-fg:#1F5399;
+ --cat-alm-bg:#FFE1AF;--cat-alm-fg:#7A4A00;--cat-avz-bg:#E4E7E9;--cat-avz-fg:#44525A;--cat-del-bg:#FDDADA;--cat-del-fg:#A12622}
+:root[data-theme="dark"]{--scrim:rgba(0,0,0,.65);
+ --cat-pers-bg:#3F2F66;--cat-pers-fg:#CDB8FF;--cat-grab-bg:#1F4A40;--cat-grab-fg:#8FE3C2;--cat-priv-bg:#1F3A63;--cat-priv-fg:#A8CBFF;
+ --cat-alm-bg:#4D3A16;--cat-alm-fg:#FFD27D;--cat-avz-bg:#343B46;--cat-avz-fg:#C9D1DC;--cat-del-bg:#542529;--cat-del-fg:#FFB0AB}
+#ajustes #settingsReading .hf-icon{background:var(--cat-pers-bg);color:var(--cat-pers-fg)}
+#ajustes #settingsAudio .hf-icon,#ajustes #settingsQuality .hf-icon{background:var(--cat-grab-bg);color:var(--cat-grab-fg)}
+#ajustes #settingsPrivacy .hf-icon,#ajustes #vaultOn .hf-icon,#ajustes #ajStatus .aj-lock{background:var(--cat-priv-bg);color:var(--cat-priv-fg)}
+#ajustes #hfStorage .hf-icon{background:var(--cat-alm-bg);color:var(--cat-alm-fg)}
+#ajustes #settingsAdvanced .hf-icon{background:var(--cat-avz-bg);color:var(--cat-avz-fg)}
+#ajustes #ajRow-borrar .hf-icon{background:var(--cat-del-bg);color:var(--cat-del-fg)}

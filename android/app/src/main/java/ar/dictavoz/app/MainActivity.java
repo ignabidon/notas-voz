@@ -189,6 +189,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ModelManager.class);
         registerPlugin(NativeWhisper.class);
         registerPlugin(Navigation.class);
+        registerPlugin(Recording.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {

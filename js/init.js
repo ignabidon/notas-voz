@@ -168,6 +168,7 @@ function updateDockRecording(){
 $('studioDockPause').addEventListener('click',()=>$('pause').click());
 $('studioDockStop').addEventListener('click',()=>$('rec').click());
 function stopUI(){
+  recordingService(false);
   recording = false; endClock(); paused = false; clearInterval(clockT); clockT = null;
   $('captureWarning').hidden = true; $('captureWarning').textContent = '';
   $('lv').style.display = 'none'; $('lvTxt').textContent = ''; $('rec').classList.remove('on'); $('rec').textContent = 'Grabar';
@@ -189,6 +190,13 @@ function micErrorMessage(e){
   }
   return 'No se pudo usar el micrófono: ' + (e && e.message ? e.message : e);
 }
+// «Detener» de la notificación: la decisión ya está tomada, no vuelve a preguntar (la pantalla puede estar apagada).
+let stopFromNotification = false;
+window.addEventListener('dictavozStopRecording', () => {
+  if (!recording) return recordingService(false);
+  stopFromNotification = true;
+  try { void $('rec').onclick(); } finally { stopFromNotification = false; }
+});
 $('rec').onclick = async () => {
   if (!recording) {
     if (k2ReplaceMark()) {setStatus('Terminá la restauración antes de comenzar una grabación.');return;}
@@ -203,6 +211,7 @@ $('rec').onclick = async () => {
       if (recEng === 'native') { startNative(); return; }
       recording = true;
       setStatus('Esperando permiso del micrófono…');
+      vaultExternal();
       await startWhisper();
       $('rec').classList.add('on'); $('rec').textContent = 'Detener'; beginClock(); setCtl(true); updateDockRecording();
     } catch (e) {
@@ -214,7 +223,7 @@ $('rec').onclick = async () => {
     $('rec').disabled = false;
     updateDockRecording();
   } else {
-    if (elapsedMs() > 60000 && !confirm('¿Detener la grabación? Lleva ' + fmtClock(elapsedMs()) + '.')) return;
+    if (!stopFromNotification && elapsedMs() > 60000 && !confirm('¿Detener la grabación? Lleva ' + fmtClock(elapsedMs()) + '.')) return;
     if (recEng === 'native') { stopNative(); return; }
     recording = false; stopUI();
     stopWhisper();
@@ -329,6 +338,7 @@ function loadCfg(){
     else if (!c.model && matchMedia('(pointer:coarse)').matches) $('model').value = 'Xenova/whisper-base'; // en celulares, la opción rápida por defecto
     if (c.accel && hasOpt($('accel'), c.accel)) $('accel').value = c.accel;
     if (c.mic && hasOpt($('mic'), c.mic)) $('mic').value = c.mic;
+    if (c.lockAfter && hasOpt($('lockAfter'), c.lockAfter)) $('lockAfter').value = c.lockAfter;
     if (c.eng) { const r = document.querySelector('input[name=eng][value=' + c.eng + ']'); if (r && !r.disabled) r.checked = true; }
     if (typeof c.replace === 'boolean') $('replace').checked = c.replace;
     if (typeof c.saveAudio === 'boolean') $('saveAudio').checked = c.saveAudio;
@@ -336,10 +346,10 @@ function loadCfg(){
   } catch (e) {}
   ajRefresh();
 }
-const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
+const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, lockAfter:$('lockAfter').value, eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
 $('textSize').addEventListener('change', () => { applyTextSize($('textSize').value); if (!saveCfg()) flash('El tamaño se aplicó, pero este navegador no permitió guardar el ajuste.'); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(themePref()); if (!saveCfg()) flash('La apariencia se aplicó, pero este navegador no permitió guardar el ajuste.'); }));
-['model', 'accel', 'mic', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
+['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
 $('listPreview').addEventListener('change', () => { saveCfg(); renderConv(); });   // B3: campo opcional de la configuración existente; solo cambia lo que se muestra
 document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { setStatus(''); saveCfg(); updateModelHint(); }));
 
@@ -609,7 +619,7 @@ function correctionCanRemember(text,start,end){
   button.addEventListener('click',()=>openCorrection(lastChoice&&lastChoice.text===editor.value?lastChoice:choiceFromEditor()));
   remember.addEventListener('change',updateNotice);
   $('correctionCancel').addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{selection=null;lastChoice=null;quick.hidden=true;button.focus();});
+  dialog.addEventListener('close',()=>{selection=null;lastChoice=null;quick.hidden=true;($('noteTools').open?button:$('convToolsToggle')).focus();});
   $('correctionForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!selection)return;
@@ -643,7 +653,8 @@ function correctionCanRemember(text,start,end){
   const descriptions = {
     theme:['Fondo claro y tonos verdes.','Fondo oscuro y acentos turquesa.','Sigue la apariencia del sistema.'],
     mic:['Reduce ruido y eco.','Regula el nivel de la voz.','Graba sin filtros.'],
-    accel:['Elige el motor disponible.','Si la transcripción falla.']
+    accel:['Elige el motor disponible.','Si la transcripción falla.'],
+    lockAfter:['Al cambiar de app o apagar la pantalla.','Si volvés antes, sigue abierta.','Si volvés antes, sigue abierta.','Si volvés antes, sigue abierta.']
   };
   function refresh(){
     for (const btn of triggers){
@@ -654,11 +665,13 @@ function correctionCanRemember(text,start,end){
   }
   $('ajAppearance').hidden = true;
   $('textSize').closest('.aj-field').hidden = true;
-  for (const id of ['mic','accel']){
+  for (const id of ['mic','accel','lockAfter']){
     $(id).hidden = true;
     document.querySelector('label[for="'+id+'"]').hidden = true;
     new MutationObserver(refresh).observe($(id),{attributes:true,attributeFilter:['disabled']});
   }
+  // El bloqueo al salir solo existe en la app Android.
+  $('pick-lockAfter').hidden = !globalThis.Capacitor?.isNativePlatform?.();
   $('hfClose').onclick = () => sheet.close();
   for (const btn of triggers){
     btn.setAttribute('aria-haspopup','dialog');
@@ -741,5 +754,32 @@ function correctionCanRemember(text,start,end){
     $('anon').addEventListener('click',commit,true);
     source.oninput = draw;
     draw();
+  }
+})();
+
+/* Hojas y diálogos comunes: tocar el fondo oscurecido equivale a cerrar o cancelar. Las preguntas donde se puede
+   perder algo (contraseñas, borrar, salir) no entran acá. La de corregir solo se cierra si no se escribió nada. */
+(function initBackdropClose(){
+  const closers = {hfSheet:'hfClose', noteTools:'noteToolsClose', convMoveDialog:'convMoveCancel', convOrigDialog:'convOrigClose',
+    convExportDialog:'convExportCancel', correctionDialog:'correctionCancel'};
+  let start = '';
+  const typed = () => [...$('correctionDialog').querySelectorAll('input,textarea')]
+    .map(el => el.type === 'checkbox' ? String(el.checked) : el.value).join('\u0000');
+  new MutationObserver(() => { if ($('correctionDialog').open) start = typed(); })
+    .observe($('correctionDialog'), {attributes:true, attributeFilter:['open']});
+  for (const [id, closer] of Object.entries(closers)){
+    const dlg = $(id);
+    const outside = ev => {
+      if (ev.target !== dlg) return false;
+      const r = dlg.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    let down = false;
+    dlg.addEventListener('pointerdown', ev => { down = outside(ev); });
+    dlg.addEventListener('click', ev => {
+      const close = down && outside(ev); down = false;
+      if (!close || (id === 'correctionDialog' && typed() !== start)) return;
+      $(closer).click();
+    });
   }
 })();

@@ -454,6 +454,7 @@ async function anRepairPlainOnOpen(){
 /* ---------- E3: reproducción a pedido y espacio ---------- */
 let e3Current = null, e3Epoch = 0, e3PanelEpoch = 0, e3PersistAsked = false;
 const E3_PAUSE_MS = 60000;
+const e3Playing = () => !!e3Current && (e3Current.loading || !e3Current.audio.paused);
 function e3Stop(){
   e3Epoch++;
   const s = e3Current; e3Current = null;
@@ -976,7 +977,7 @@ function startAudioClaro(recorder){
       logDiag('Audio sin cifrar: parte cerrada · '+r.saved+' fragmentos · '+r.bytes+' bytes');
     }).catch(fail).finally(()=>{anBusyN=Math.max(0,anBusyN-1);});
   };
-  try{recorder.start(10000);logDiag('Audio sin cifrar: se guarda unido a la nota ('+recorder.mimeType+')');}
+  try{recorder.start(3000);logDiag('Audio sin cifrar: se guarda unido a la nota ('+recorder.mimeType+')');}
   catch(e){mr=null;fail(e);r.q.finally(()=>{anBusyN=Math.max(0,anBusyN-1);});}
 }
 function startAudioNota(recorder){
@@ -993,7 +994,7 @@ function startAudioNota(recorder){
     if (!expected) { audioStoppedEarly = true; logDiag('Audio: el grabador del navegador terminó inesperadamente; se conserva lo recibido.'); refreshCaptureWarning(); }
     anRecFinish(r, elapsedMs(), expected);
   };
-  try { recorder.start(10000); logDiag('Audio: se guarda cifrado, unido a la nota (' + (recorder.mimeType || audioMime) + ')'); }
+  try { recorder.start(3000); logDiag('Audio: se guarda cifrado, unido a la nota (' + (recorder.mimeType || audioMime) + ')'); }
   catch (e) { mr = null; anRecFinish(r, 0, false); flash('Este navegador no puede guardar el audio.'); logDiag('Audio: ' + (e.message || e)); }
 }
 

@@ -330,9 +330,17 @@
             <button type="button" id="vaultRecoveryCopy">Copiar código</button>
             <p class="hint">Si lo copiás, pegalo enseguida en un lugar seguro (por ejemplo, una nota de papel o tu gestor de contraseñas) y no lo dejes en el portapapeles ni en WhatsApp.</p>
             <label class="chk"><input type="checkbox" id="vaultRecoverySaved"><span>Ya lo anoté en un lugar seguro</span></label>
-            <div class="row"><button type="button" id="vaultRecoveryBio" class="p">Activar huella</button><button type="button" id="vaultRecoveryDone">Ahora no</button></div>
+            <p class="warn" id="vaultRecoveryNeed" role="alert" hidden>Para continuar, marcá «Ya lo anoté en un lugar seguro».</p>
+            <div class="row"><button type="button" id="vaultRecoveryDone" class="p">Continuar</button></div>
+          </div>
+          <div id="vaultBioOffer" class="vault-box" hidden>
+            <p class="hint"><b>¿Activar la huella?</b> Sirve para desbloquear más rápido. La contraseña y el código siguen funcionando.</p>
+            <div class="row"><button type="button" id="vaultRecoveryBio" class="p">Activar huella</button><button type="button" id="vaultBioLater">Ahora no</button></div>
           </div>
           <div id="vaultOn" hidden>
+            <button type="button" class="aj-row hf-choice" id="pick-lockAfter" data-pick="lockAfter"><span class="hf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><span class="aj-row-t"><b>Bloqueo automático</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+            <label for="lockAfter" hidden>Bloqueo automático</label>
+            <select id="lockAfter" hidden><option value="exit">Al salir de la app</option><option value="1">1 minuto</option><option value="5">5 minutos</option><option value="15">15 minutos</option></select>
             <div class="row"><button type="button" id="vaultLockBtn">Bloquear ahora</button><button type="button" id="vaultBioAdd">Activar huella</button><button type="button" id="vaultBioRemove" hidden>Dejar de usar la huella</button></div>
             <div class="row"><button type="button" id="vaultChangePw" class="ghost">Cambiar contraseña</button><button type="button" id="vaultNewCode" class="ghost">Nuevo código de recuperación</button><button type="button" id="vaultDisable" class="ghost danger">Quitar la protección</button></div>
           </div>
@@ -727,26 +735,27 @@
     </div>
     <div id="nativeInterim" role="status" aria-live="polite" class="hint"></div>
     <div class="meta"><span id="wc">0 palabras</span><span id="cc"></span></div>
-    <details id="noteTools"><summary>Herramientas de la nota</summary>
-      <div class="editor-quick-actions">
-        <button type="button" id="correctSelection" aria-haspopup="dialog">Corregir selección</button>
-        <button type="button" class="ghost" id="copyAll">Copiar</button>
-        <button type="button" class="ghost" id="selAll">Seleccionar todo</button>
-        <button type="button" class="ghost" id="share">Compartir</button>
-      </div>
-    <div class="lbl-row">
-      <details class="text-tools"><summary>Otras herramientas</summary>
-        <div class="tools">
-          <button class="ghost danger" id="clear" title="Podés deshacer el borrado">Borrar texto</button>
-          <button class="ghost" id="undoClear" hidden>Deshacer borrado</button>
-        </div>
-      </details>
-    </div>
     <div id="busy" role="status"></div>
-    <p class="hint selection-help" id="selectionHelp">Tocá una palabra o seleccioná una frase para corregirla.</p>
-    <p class="hint where-audio">¿Buscás el audio? Está en <b>Ajustes → Espacio y audios guardados</b>. <button type="button" class="ghost" data-go-view="ajustes" data-go-target="e3Space">Ver audios guardados</button></p>
-
-    <details class="studio-workflow"><summary>Exportar este mensaje</summary><div class="studio-workflow-body"><p class="hint">Exporta solo el texto en edición. Para todo un cuaderno, usá «Copiar todo» o «Descargar .txt» en el cuaderno.</p><div id="legacyNoteFields" hidden><div class="note-details">
+    <dialog id="noteTools" class="dv-sheet" aria-labelledby="noteToolsTitle">
+      <div class="hf-head"><h3 id="noteToolsTitle">Herramientas de la nota</h3><button type="button" id="noteToolsClose" aria-label="Cerrar herramientas">×</button></div>
+      <div class="sheet-grid editor-quick-actions">
+        <button type="button" class="ghost" id="copyAll" data-sheet-close>Copiar</button>
+        <button type="button" class="ghost" id="share" data-sheet-close>Compartir</button>
+        <button type="button" id="correctSelection" aria-haspopup="dialog" data-sheet-close>Corregir selección</button>
+        <button type="button" class="ghost" id="selAll" data-sheet-close>Seleccionar todo</button>
+        <button type="button" class="ghost" id="sheetTemplates" data-sheet-close>Plantillas</button>
+        <button type="button" class="ghost" id="sheetExport" aria-expanded="false" aria-controls="sheetExportBody">Exportar ›</button>
+      </div>
+      <div id="sheetExportBody" class="sheet-grid export-group" hidden>
+        <button type="button" id="doc" data-sheet-close>Exportar a Word</button>
+        <button type="button" id="txt" data-sheet-close>Descargar .txt</button>
+      </div>
+      <div class="sheet-grid sheet-danger">
+        <button type="button" class="ghost danger" id="clear" title="Podés deshacer el borrado" data-sheet-close>Borrar texto</button>
+        <button type="button" class="ghost" id="undoClear" data-sheet-close hidden>Deshacer borrado</button>
+      </div>
+      <p class="hint where-audio">¿Buscás el audio? Está en <b>Ajustes → Espacio y audios guardados</b>. <button type="button" class="ghost" data-sheet-close data-go-view="ajustes" data-go-target="e3Space">Ver audios guardados</button></p>
+    <div id="legacyNoteFields" hidden><div class="note-details">
       <label for="title">Título de la nota <span class="opt">(opcional)</span></label>
       <input type="text" id="title" placeholder="Ej.: Nota de sesión · 15/11">
     </div>
@@ -764,17 +773,7 @@
       <button id="newn">Nota nueva</button>
     </div>
     </div>
-
-    <div class="group export-group">
-      <div class="gl">Exportar</div>
-      <div class="row mt-6">
-        <button id="doc">Exportar a Word</button>
-        <button id="txt">Descargar .txt</button>
-
-      </div>
-    </div>
-</div></details>
-    </details>
+    </dialog>
 </div>
   <div class="dock-actions" id="studioDockNotes">
     <button type="button" id="convExpandEditor" aria-controls="convComposer" aria-expanded="false">Escribí una nota…</button>

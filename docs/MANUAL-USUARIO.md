@@ -96,7 +96,7 @@ La barra inferior te permite moverte en un toque entre cuatro pantallas sin inte
 2. Elegí una contraseña de al menos **8 caracteres** (mejor una frase larga que recuerdes).
 3. DictaVoz genera un **código de recuperación único**. **Anotalo en papel** y guardalo fuera del dispositivo: si olvidás la contraseña y perdés ese código, **nadie puede recuperar tus notas**.
 4. Opcionalmente, activá el desbloqueo con **huella**.
-5. Con la protección activa, la app se bloquea automáticamente tras **15 minutos de inactividad** (nunca mientras grabás o transcribís). También podés tocar **Bloquear** en la barra superior en cualquier momento.
+5. Con la protección activa, la app se bloquea tras **15 minutos de inactividad** (nunca mientras grabás o transcribís). En la app Android también se bloquea **al salir**; en **Ajustes → Bloqueo automático** podés cambiarlo a 1, 5 o 15 minutos. Si estás escuchando un audio con la pantalla apagada, sigue sonando con la pantalla tapada y se bloquea al terminar. También podés tocar **Bloquear** en la barra superior en cualquier momento.
 
 ### Copias de seguridad cifradas (`.dictanota`)
 1. Entrá a **Ajustes › Copias de seguridad**.

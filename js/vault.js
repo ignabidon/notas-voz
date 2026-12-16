@@ -417,6 +417,46 @@ function vaultWhenReady(fn){
   else vaultReadyFns.push(fn);
 }
 function vaultSetHooks(busy, beforeLock){ vaultBusy = busy; vaultBeforeLock = beforeLock; }
+/* Bloqueo al salir de la app (solo en la app Android). «Cubrir» tapa la pantalla y pide contraseña o huella sin cortar lo que
+   está en curso; el bloqueo real (se borran las claves de la memoria) se completa cuando ya no queda nada sonando ni trabajando. */
+let vaultCovered = false, vaultHiddenAt = 0, vaultHiddenLimit = 0, vaultExternalAt = 0;
+const VAULT_EXTERNAL_START_MS = 10000, VAULT_EXTERNAL_MAX_MS = 5 * 60 * 1000;
+const vaultIsNative = () => !!globalThis.Capacitor?.isNativePlatform?.();
+/* Avisa que la app misma está por abrir otra pantalla (elegir o guardar un archivo, compartir, huella): eso no es «salir». */
+function vaultExternal(){ vaultExternalAt = Date.now(); }
+function vaultLockDelay(){
+  const v = vaultEl('lockAfter')?.value || 'exit';
+  return v === 'exit' ? 0 : Number(v) * 60000;
+}
+function vaultMustWait(){
+  return vaultBusy() || (typeof e3Playing === 'function' && e3Playing()) ||
+    !vaultEl('vaultRecoveryBox').hidden || !vaultEl('vaultBioOffer').hidden;
+}
+function vaultTryLock(){
+  if (vaultCovered && vault.state === 'open' && !vaultPrivacyHold && !vaultMustWait()) void vaultLockNow(true);
+}
+function vaultRequireLock(){
+  if (vault.state !== 'open' || vaultPrivacyHold) return;
+  if (!vaultCovered) { vaultCovered = true; vaultShowLock(); }
+  vaultTryLock();
+}
+function vaultUncover(){
+  vaultCovered = false; vaultEl('vaultLock').hidden = true; vaultSetInert(false);
+  vaultEl('vaultLockPass').value = ''; vaultLastActivity = Date.now();
+}
+function vaultOnVisibility(){
+  if (!vaultIsNative()) return;
+  if (document.visibilityState === 'hidden') {
+    vaultHiddenAt = Date.now();
+    const external = Date.now() - vaultExternalAt < VAULT_EXTERNAL_START_MS;
+    vaultHiddenLimit = external ? VAULT_EXTERNAL_MAX_MS : vaultLockDelay();
+    if (vaultHiddenLimit === 0) vaultRequireLock();
+  } else {
+    vaultExternalAt = 0;
+    if (vaultHiddenAt && Date.now() - vaultHiddenAt >= vaultHiddenLimit) vaultRequireLock();
+    vaultHiddenAt = 0;
+  }
+}
 const vaultEl = id => document.getElementById(id);
 function vaultAndroidBioPlugin(){
   const cap = globalThis.Capacitor;
@@ -441,8 +481,9 @@ function vaultShowLock(){
   document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
   const box = vaultEl('vaultLock'); box.hidden = false; box.inert = false; vaultSetInert(true);
   vaultEl('vaultLockTitle').textContent = vaultPrivacyHold ? 'DictaVoz está oculta' : 'DictaVoz está bloqueada';
+  vaultEl('vaultRecoverForm').hidden = true;
   const broken = vault.state === 'broken';
-  vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold;
+  vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold || vaultCovered;
   vaultEl('vaultLockMsg').textContent = broken ? 'Los datos de la protección están dañados. No se modificó nada: no borres los datos del sitio y pedí ayuda revisando SEGURIDAD.md.' : '';
   const canBio = !!(vault.header && ((vault.header.android && vaultAndroidBioPlugin()) || vault.header.bio));
   vaultEl('vaultBioUnlock').hidden = broken || vaultPrivacyHold || !canBio;
@@ -484,7 +525,7 @@ async function vaultAfterUnlock(){
    Sin cuota libre el usuario debe recuperar espacio y confirmar el borrador antes de salir. */
 function vaultHoldPrivate(){
   if (vaultPrivacyHold) return;
-  vaultPrivacyHold = true;
+  vaultPrivacyHold = true; vaultCovered = false;
   vaultShowLock();
   vaultEl('vaultLockMsg').textContent = 'No se pudo guardar el borrador. Se ocultó la pantalla por privacidad, pero la bóveda sigue abierta en memoria para no perderlo. Ingresá la contraseña para recuperarlo, liberá espacio y guardá antes de cerrar.';
 }
@@ -538,6 +579,7 @@ async function vaultBioRegister(dek){
       throw err;
     }
     const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
+    vaultExternal();
     const wrapped = await nativeBio.wrapKey({dek: vb64(dek), aad: vb64(vaultAad(vault.header.id, 'clave-android'))});
     try { await vault.addAndroidBio(wrapped); }
     catch (e) { await nativeBio.deleteKey({alias: wrapped.alias}).catch(() => {}); throw e; }
@@ -566,7 +608,7 @@ function vaultRefreshPanel(){
   { const c = vaultEl('copiaContenido'), o = vaultEl('copiaOffHint'); if (c) c.hidden = vault.state !== 'off' && vault.state !== 'open'; if (o) o.hidden = vault.state !== 'off'; }   // copia completa de audio sin protección (beta)
   vaultEl('vaultStatus').textContent = vault.state === 'off'
     ? 'Desactivada: las notas, borradores, personas y diccionario se guardan sin cifrar en este navegador.'
-    : 'Activada: notas, borrador, deshacer, personas y diccionario se guardan cifrados (AES-256). Se bloquea tras 15 minutos sin uso. Los audios nuevos se cifran; los audios que ya estaban SIN CIFRAR no se convierten automáticamente, aunque estén en Cuadernos.';
+    : 'Activada: notas, borrador, deshacer, personas y diccionario se guardan cifrados (AES-256). ' + (vaultIsNative() ? 'Se bloquea al salir (según «Bloqueo automático») o tras 15 minutos sin uso.' : 'Se bloquea tras 15 minutos sin uso.') + ' Los audios nuevos se cifran; los audios que ya estaban SIN CIFRAR no se convierten automáticamente, aunque estén en Cuadernos.';
   if (on) {
     const hasBio = !!(vault.header.bio || vault.header.android);
     vaultEl('vaultBioAdd').hidden = hasBio; vaultEl('vaultBioRemove').hidden = !hasBio;
@@ -606,8 +648,15 @@ async function vaultOfferBio(dek){
 }
 function vaultShowRecovery(code, offerBio){
   vaultEl('vaultRecoveryCode').textContent = code; vaultEl('vaultRecoveryBox').hidden = false; vaultEl('vaultRecoverySaved').checked = false;
-  vaultEl('vaultRecoveryBio').hidden = !offerBio;
-  vaultEl('vaultRecoveryDone').textContent = offerBio ? 'Ahora no' : 'Listo';
+  vaultEl('vaultRecoveryNeed').hidden = true; vaultEl('vaultBioOffer').hidden = true;
+  vaultEl('vaultRecoveryDone').textContent = offerBio ? 'Continuar' : 'Listo';
+}
+/* Sin la casilla marcada no se avanza, y el aviso queda pegado al control. */
+function vaultRecoveryConfirmed(){
+  const ok = vaultEl('vaultRecoverySaved').checked;
+  vaultEl('vaultRecoveryNeed').hidden = ok;
+  if (!ok) vaultEl('vaultRecoverySaved').focus();
+  return ok;
 }
 async function vaultCopyRecovery(){
   const code = vaultEl('vaultRecoveryCode').textContent;
@@ -660,13 +709,14 @@ function vaultInitPasswordToggles(){
 function vaultInitUI(){
   vaultInitPasswordToggles();
   vaultEl('vaultRecoveryCopy').addEventListener('click', vaultCopyRecovery);
+  vaultEl('vaultRecoverySaved').addEventListener('change', () => { if (vaultEl('vaultRecoverySaved').checked) vaultEl('vaultRecoveryNeed').hidden = true; });
   vaultEl('vaultNewCode').addEventListener('click', async () => {
     const pw = await vaultAskPassword('Confirmá tu contraseña para crear un código nuevo (el anterior deja de servir)'); if (pw === null) return;
     try {
       const code = await vault.newRecovery(pw);
       vaultShowRecovery(code, false);
       vaultEl('vaultRecoveryDone').onclick = () => {
-        if (!vaultEl('vaultRecoverySaved').checked) { vaultPanelMsg('Marcá la casilla cuando hayas anotado el código.'); return; }
+        if (!vaultRecoveryConfirmed()) return;
         vaultEl('vaultRecoveryCode').textContent = ''; vaultEl('vaultRecoveryBox').hidden = true; vaultEl('vaultRecoveryDone').onclick = null;
         vaultPanelMsg('Código nuevo guardado. El anterior ya no sirve.');
       };
@@ -678,7 +728,10 @@ function vaultInitUI(){
     ev.preventDefault();
     const btn = vaultEl('vaultLockGo'); btn.disabled = true; vaultEl('vaultLockMsg').textContent = 'Comprobando…';
     try {
-      if (vaultPrivacyHold) {
+      if (vaultCovered) {
+        const dek = await vault.checkPassword(vaultEl('vaultLockPass').value); dek.fill(0);
+        vaultUncover();
+      } else if (vaultPrivacyHold) {
         // No recargar ni abrir de nuevo la bóveda: su caché contiene el borrador aún no confirmado.
         const dek = await vault.checkPassword(vaultEl('vaultLockPass').value); dek.fill(0);
         vaultPrivacyHold = false; vaultEl('vaultLock').hidden = true; vaultSetInert(false);
@@ -694,6 +747,12 @@ function vaultInitUI(){
     vaultEl('vaultLockMsg').textContent = 'Esperando la huella…';
     try {
       const h = vault.header, nativeBio = vaultAndroidBioPlugin();
+      vaultExternal();
+      if (vaultCovered && h && h.android && nativeBio) {
+        const r = await nativeBio.unwrapKey({alias: h.android.alias, iv: h.android.box.iv, ct: h.android.box.ct, aad: vb64(vaultAad(h.id, 'clave-android'))});
+        vunb64(r.dek, 128).fill(0);
+        vaultUncover(); return;
+      }
       if (h && h.android && nativeBio) {
         await vault.unlockAndroidBio(async (entry, aad) => {
           const r = await nativeBio.unwrapKey({alias: entry.alias, iv: entry.box.iv, ct: entry.box.ct, aad: vb64(aad)});
@@ -735,18 +794,18 @@ function vaultInitUI(){
       await vaultTakeTabLock();
       vaultEl('vaultNew').value = ''; vaultEl('vaultNew2').value = ''; vaultEl('vaultSetup').hidden = true;
       vaultShowRecovery(recovery, true);
+      // Paso 1: confirmar el código. Paso 2 (recién después): ofrecer la huella.
+      const finishSetup = () => {
+        vaultEl('vaultBioOffer').hidden = true;
+        vaultEl('vaultBioLater').onclick = null; vaultEl('vaultRecoveryBio').onclick = null;
+      };
       vaultEl('vaultRecoveryDone').onclick = () => {
-        if (!vaultEl('vaultRecoverySaved').checked) { vaultPanelMsg('Marcá la casilla cuando hayas anotado el código.'); return; }
-        vaultEl('vaultRecoveryCode').textContent = ''; vaultEl('vaultRecoveryBox').hidden = true;
-        vaultEl('vaultRecoveryDone').onclick = null; vaultEl('vaultRecoveryBio').onclick = null;
-        dek.fill(0); vaultRefreshPanel(); vaultPanelMsg('Protección activada.');
+        if (!vaultRecoveryConfirmed()) return;
+        vaultEl('vaultRecoveryCode').textContent = ''; vaultEl('vaultRecoveryBox').hidden = true; vaultEl('vaultRecoveryDone').onclick = null;
+        vaultEl('vaultBioOffer').hidden = false; vaultPanelMsg('Código confirmado.'); vaultEl('vaultRecoveryBio').focus();
       };
-      vaultEl('vaultRecoveryBio').onclick = () => {
-        if (!vaultEl('vaultRecoverySaved').checked) { vaultPanelMsg('Primero anotá el código de recuperación y marcá la casilla.'); return; }
-        vaultEl('vaultRecoveryCode').textContent = ''; vaultEl('vaultRecoveryBox').hidden = true;
-        vaultEl('vaultRecoveryDone').onclick = null; vaultEl('vaultRecoveryBio').onclick = null;
-        vaultOfferBio(dek);
-      };
+      vaultEl('vaultBioLater').onclick = () => { finishSetup(); dek.fill(0); vaultRefreshPanel(); vaultPanelMsg('Protección activada.'); };
+      vaultEl('vaultRecoveryBio').onclick = () => { finishSetup(); vaultOfferBio(dek); };
       vaultRefreshPanel(); vaultPanelMsg((audioKinds.claros ? 'Protección activada para las notas y los audios nuevos. Los '+audioKinds.claros+' audios anteriores siguen SIN CIFRAR. ' : 'Protección activada. ')+'Anotá el código de recuperación antes de seguir.');
     } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
     finally { vaultEl('vaultSetupGo').disabled = false; }
@@ -805,16 +864,20 @@ function vaultInitUI(){
       vaultRefreshPanel(); vaultPanelMsg(origN > 0 ? 'Protección quitada y originales eliminados. Los datos quedaron sin cifrar.' : 'Protección quitada. Los datos quedaron sin cifrar en este navegador.');
     } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
-  // Bloqueo automático tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.
+  // Bloqueo automático: al salir (app Android) y tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.
   const touch = () => { vaultLastActivity = Date.now(); };
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, touch, {capture: true, passive: true}));
   const check = () => {
     if (vault.state !== 'open' || vaultPrivacyHold) return;
     if (vaultBusy()) { touch(); return; }
-    if (Date.now() - vaultLastActivity >= VAULT_IDLE_MS) void vaultLockNow(true);
+    if (Date.now() - vaultLastActivity >= VAULT_IDLE_MS) {
+      if (vaultIsNative()) vaultRequireLock(); else void vaultLockNow(true);
+    }
   };
   setInterval(check, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  document.addEventListener('visibilitychange', () => { vaultOnVisibility(); if (document.visibilityState === 'visible') check(); });
+  document.addEventListener('click', ev => { if (ev.target?.matches?.('input[type=file]')) vaultExternal(); }, true);
+  setInterval(vaultTryLock, 2000);
   if (vault.state === 'locked' || vault.state === 'broken') vaultShowLock();
   vaultRefreshPanel();
 }

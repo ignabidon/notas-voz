@@ -43,6 +43,7 @@ function initDictaVozRouter(){
       if (leaving) return;
       const modal = document.querySelector('dialog[open]');
       if (modal) { modal.requestClose?.(); if (!modal.requestClose) modal.close(); return; }
+      if (typeof convMenuOpen !== 'undefined' && convMenuOpen) { convCloseMenu(true); return; }
       if (document.getElementById('vaultLock').hidden && document.body.dataset.view === 'ajustes' &&
           window.ajShow && document.getElementById('ajHome').hidden) {
         window.ajShow('home');

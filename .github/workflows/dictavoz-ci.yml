@@ -88,6 +88,9 @@ jobs:
       - name: DictaVoz UI · Subpantallas de Ajustes (Chrome)
         run: node tests/dictavoz-ui-ajustes.mjs
         timeout-minutes: 8
+      - name: DictaVoz UI · Seis mejoras Moto (bloqueo, hojas, colores, grabación) (Chrome)
+        run: node tests/dictavoz-ui-seis-mejoras.mjs
+        timeout-minutes: 6
       - name: DictaVoz UI · Apariencia clara/nocturna y contrastes (Chrome)
         run: node tests/dictavoz-ui-apariencia.mjs
         timeout-minutes: 8
