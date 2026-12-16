@@ -42,7 +42,7 @@ DictaVoz permite dictar notas de voz, transcribirlas localmente en el dispositiv
 | `js/` | Módulos locales en orden: `theme.js`, `router.js`, `vault.js`, `pure.js`, `bundled-models.js`, `app.js`, `audio.js`, `backup.js`, `init.js` (y `android-storage.js` en Android). |
 | `vendor/transformers/` | Motor Whisper `@huggingface/transformers@3.8.1` + ONNX WASM empaquetados localmente con manifiesto `SHA256SUMS.json` (`U10`). |
 | `android/` + `scripts/` | Proyecto Capacitor Android (`ar.dictavoz.app`), privacidad sin backups automáticos y scripts de empaquetado + verificación SHA-256 de Whisper Base (`M4`). |
-| `tests/` | 6 suites unitarias en Node (**245 pruebas**) y 25 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
+| `tests/` | 6 suites unitarias en Node (**248 pruebas**) y 25 suites de navegador en Chrome, más `load-app.mjs` y `serve.mjs`. |
 | `.github/workflows/` | `dictavoz-ci.yml` (check obligatorio `prueba-estatica`) y `dictavoz-android-apk.yml` (compilación automática del APK). |
 
 ### Documentación esencial
@@ -51,7 +51,7 @@ Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados 
 - [CONTINUAR-AQUI.md](CONTINUAR-AQUI.md) — Estado vigente de hoy y próximos pasos.
 - [docs/DECISIONES.md](docs/DECISIONES.md) — Registro único de decisiones de Ignacio.
 - [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md) — Plan a mediano plazo hacia la app personal Android.
-- [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md) — Mapa para unificar los nombres de pruebas y CI bajo `dictavoz-*`.
+- [docs/diseno/HILOS-FICHAS.md](docs/diseno/HILOS-FICHAS.md) — Especificación del diseño visual vigente (**Hilos y Fichas `U22`**).
 - [AGENTS.md](AGENTS.md) · [SEGURIDAD.md](SEGURIDAD.md) — Reglas permanentes de desarrollo y seguridad.
 - [DISENO-CIFRADO.md](DISENO-CIFRADO.md) — Especificación de la bóveda cifrada.
 - [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md) — Tablero de hitos técnicos.
@@ -66,7 +66,7 @@ Ver el mapa completo, jerarquía y tabla de identificadores técnicos heredados 
 ## Cómo ejecutar las pruebas
 
 ```bash
-# Pruebas unitarias en Node (6 suites, 245 pruebas; Windows y Linux)
+# Pruebas unitarias en Node (6 suites, 248 pruebas; Windows y Linux)
 npm test
 
 # Ejemplos de pruebas de interfaz en Chrome (en Windows se puede definir CHROME_BIN)

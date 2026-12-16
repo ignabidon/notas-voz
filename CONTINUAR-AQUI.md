@@ -1,7 +1,7 @@
 # CONTINUAR AQUÍ — DictaVoz
 
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
-> **Actualizado:** 15/12/2026 (`main` con PRs #99–#113 + cierre de incidencia #63).
+> **Actualizado:** 15/12/2026 (`main` tras PRs #114–#118: cierre #63, hardening Android, anonimización, accesibilidad HTML/CSS/JS y verificación CSP en Firefox 162).
 
 > **Uso experimental:** **no usar con datos reales de pacientes** hasta completar la validación física en el Motorola G56 5G (ver [SEGURIDAD.md](SEGURIDAD.md)).
 
@@ -13,7 +13,7 @@
 - Decisiones de Ignacio: [docs/DECISIONES.md](docs/DECISIONES.md)
 - Reglas permanentes y seguridad: [AGENTS.md](AGENTS.md) · [SEGURIDAD.md](SEGURIDAD.md)
 - **Hoja de ruta a la app móvil personal (Android):** [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)
-- **Plan de renombrado unificado de pruebas y CI:** [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)
+- **Diseño visual vigente (no volver atrás):** [docs/diseno/HILOS-FICHAS.md](docs/diseno/HILOS-FICHAS.md) (**Hilos y Fichas `U22`** + **Monograma D + Onda**)
 - Tablero histórico/técnico de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
 - Guía corta para pruebas en el Motorola: [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md)
 - Rendimiento de transcripción y mediciones: [docs/RENDIMIENTO-TRANSCRIPCION.md](docs/RENDIMIENTO-TRANSCRIPCION.md)
@@ -41,7 +41,9 @@
 | Copias cifradas verificables (K1, formato 1 y 2) y restauración experimental (K2 vacía y reemplazo), capa única `vault.records` | K1 #51, K2 #61/#65, Capa #64, #73 |
 | Whisper local rioplatense sin jsDelivr (`U10`), menor espera PCM y reintento «Transcribir audio» | #74–#82, #90, #96, #97 |
 | Android Fases 2A/2B/3A/3B/3C: almacenamiento privado SQLite/`noBackupFilesDir`, biometría `BiometricPrompt` + Keystore, exportación directa SAF (512 KiB), original recuperable cifrado (`AO`) y modelos Tiny/Small offline | #91–#94, #98–#101 |
-| Android 15 + Motorola + motor nativo: fijación de `#vaultLock`, márgenes Android 15, botón «Ver contraseña», navegación Atrás con guardado, firma permanente con ensayo de actualización, ONNX Runtime Android multihilo e inicio de captura diferido | #102–#109 |
+| Android 15 + Motorola + motor nativo + hardening: fijación de `#vaultLock`, márgenes Android 15, botón «Ver contraseña», navegación Atrás, firma permanente, ONNX Runtime multihilo, inicio diferido, `FLAG_SECURE`, limpieza de buffers y concurrencia nativa | #102–#109, #115 |
+| Anonimización mejorada (fechas habladas, DNI millones, correo dictado, partículas en apellidos, emparejamiento fonético, apodos rioplatenses, fixes CamelCase/falsos positivos) | #116 |
+| Accesibilidad WCAG AA (0 violaciones axe-core en 49 combinaciones, menú `⋯` con teclado, WCAG 2.5.3 en «Ver contraseña»), mensajes de micrófono/audio en español y verificación CSP en Firefox 162 | #117, #118 |
 
 ---
 
@@ -56,8 +58,8 @@
 
 ## Estado de las pruebas (tres niveles, siempre separados)
 
-- **Código guardado:** `main` incluye todas las entregas hasta PR #113 + correcciones de incidencia #63.
-- **Pruebas técnicas:** **245/245 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **25 suites de Chrome** en `dictavoz-ci.yml`, compilación del APK firmado y pruebas automáticas en emulador Android 15 (arranque + actualización sobre el APK anterior + voz sintética offline con los tres modelos nativos).
+- **Código guardado:** `main` incluye todas las entregas hasta PR #118 (0 issues abiertas, 0 PRs abiertos).
+- **Pruebas técnicas:** **248/248 pruebas en Node** (6 suites `tests/dictavoz-*.test.mjs`), **25 suites de Chrome** en `dictavoz-ci.yml` (incluyendo sección completa de accesibilidad), verificación en Firefox 162 sin violaciones de CSP, compilación del APK firmado y pruebas automáticas en emulador Android 15.
 - **Probado físicamente en el Motorola G56 5G:**
   - **14/12/2026 (APK 57):** grabación de 23 s con Base automático (ONNX 4 hilos) presentó comienzo inaudible → derivó en PR #109 (preparación diferida, **pendiente de re-validar en el teléfono**).
   - **13/12/2026 (APK 48):** confirmados descarga y uso de Small sin conexión tras reiniciar, navegación, bloqueo y conservación de notas (65 s en WASM 1 hilo: espera 119,29 s).

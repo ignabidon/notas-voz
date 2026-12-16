@@ -7,7 +7,7 @@
 > - Decisiones de Ignacio: [docs/DECISIONES.md](docs/DECISIONES.md)
 > - Mapa documental e identificadores heredados: [docs/INDICE.md](docs/INDICE.md)
 > - Hoja de ruta a la app personal Android: [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)
-> - Plan de renombrado de pruebas y CI: [docs/PLAN-RENOMBRADO-PRUEBAS.md](docs/PLAN-RENOMBRADO-PRUEBAS.md)
+> - Plan de renombrado de pruebas y CI (archivado, ya aplicado): [docs/historial/PLAN-RENOMBRADO-PRUEBAS.md](docs/historial/PLAN-RENOMBRADO-PRUEBAS.md)
 > - Tablero de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
 > - Coordinación entre dos o más IA: [docs/COORDINACION-IA.md](docs/COORDINACION-IA.md)
 > - Pedidos tipo: [docs/PEDIDOS.md](docs/PEDIDOS.md)
@@ -31,6 +31,7 @@
 
 - **Producto:** **DictaVoz** (vocabulario vigente: **nota** = texto escrito o transcripto; **cuaderno** = conjunto de notas con nombre editable; pantallas: **Dictar · Cuadernos · Anonimizar · Ajustes**).
 - **Versión web oficial:** `index.html` + `css/app.css` + `js/*.js` (`theme.js`, `router.js`, `vault.js`, `pure.js`, `app.js`, `audio.js`, `backup.js`, `init.js`) en la rama protegida **`main`** de `ignabidon/notas-voz`, sin bundler ni dependencias externas y con CSP sin `'unsafe-inline'`.
+- **Diseño visual vigente (no volver atrás):** **Hilos y Fichas (`U22`, [docs/diseno/HILOS-FICHAS.md](docs/diseno/HILOS-FICHAS.md))** —*Fichas* en claro e *Hilos* en nocturno— y emblema **Monograma D + Onda**. Nunca reactivar propuestas visuales anteriores archivadas en `docs/historial/` (*Clínica editorial*, *Beta visual*, *Cuaderno de margen* previo a `U22` o variantes *Delta*).
 - **No crear copias paralelas** (`index2.html`, carpetas duplicadas, etc.).
 - **Ramas históricas intocables:** conservar `archivo-antes-de-delta-2026-11-15` y `respaldo-delta-07-antes-de-delta-08`. No renombrar el repositorio ni cambiar la URL de Pages sin pedido expreso.
 - **Identificadores heredados congelados (`M2`):** ver tabla completa en [docs/INDICE.md](docs/INDICE.md) §4. No renombrar claves internas de almacenamiento (`notasvoz.*`, `notasvoz-dictanota-audio`), el AAD (`dictanota|v1|…`) ni la extensión `.dictanota` en la versión web sin migración autorizada. (Nota: la base vieja `notasvoz-gamma-audio` y `lamejs` ya fueron retiradas en P6.)
@@ -47,7 +48,7 @@
 4. **Editor único (`#text`):** compositor compacto cuando está vacío y ampliado al escribir/editar/revisar. «Volver» minimiza sin descartar texto ni cambiar cuaderno. No duplicar el textarea ni guardar su estado visual en almacenamiento.
 5. **Burbujas y lista (`B3` + `U20`):** cada nota muestra texto, sello de guardado inmutable (`savedAt`), botón directo **Copiar** y menú único **«⋯»** (`.conv-menu`: Editar, Anonimizar, Mover, Borrar y acciones de audio; uno solo abierto a la vez, se cierra con Escape o al tocar afuera). Las notas con audio y sin texto muestran **Transcribir audio** (`U14`). La lista muestra cantidad, fecha corta y vista previa opcional (`listPreview`).
 6. **Ergonomía móvil:** `textSize` (`compacto`/`normal`/`grande`) en la configuración existente sin alterar notas ni exportaciones; `initErgonomics` usa `ResizeObserver` y eventos agrupados sin timers/polling nuevos; mínimos táctiles de 48 px.
-7. **Colores y apariencia (`U5` + `U20` — «Cuaderno de margen»):** paleta marfil/ciruela (claro) y ciruela oscuro (nocturno) controlada **exclusivamente mediante variables CSS** de `:root` y `:root[data-theme="dark"]` en `css/app.css` (nunca colores fijos a mano en reglas). Contraste mínimo 4,5:1 en texto y 3:1 en bordes. Campo `theme` aplicado antes de pintar (`js/theme.js`). Exportaciones (Word, TXT) siempre en claro sobre blanco.
+7. **Colores y apariencia (`U5` + `U22` — «Hilos y Fichas»):** *Fichas* en modo claro e *Hilos* en modo nocturno ([docs/diseno/HILOS-FICHAS.md](docs/diseno/HILOS-FICHAS.md)), controlados **exclusivamente mediante variables CSS** de `:root` y `:root[data-theme="dark"]` en `css/app.css` (nunca colores fijos a mano en reglas). Contraste mínimo 4,5:1 en texto y 3:1 en bordes. Campo `theme` aplicado antes de pintar (`js/theme.js`). Exportaciones (Word, TXT) siempre en claro sobre blanco. No retroceder a paletas o maquetas anteriores archivadas en `docs/historial/`.
 
 ### Whisper, dictado local y correcciones
 8. **Whisper local en Web Worker:** nunca restaurar inferencia síncrona en el hilo principal (rompe cancelación y temporizadores). Firefox fuerza CPU y configura WASM antes de crear sesiones; Android mantiene backend automático. Cada petición `load`/`run` tiene límite absoluto de 5 minutos (sin renovarse por progreso). Respuestas tardías se descartan con `processingEpoch`.

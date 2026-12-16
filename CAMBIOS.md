@@ -1,3 +1,11 @@
+## 15/12/2026 · Antigravity · Limpieza de documentación/ramas históricas y blindaje del diseño vigente (`chore/limpieza-docs-ramas-diseno`)
+
+- **Retiro de archivos superados:** eliminadas las 40 capturas previas a *Hilos y Fichas* (`docs/capturas/`) y los 2 prompts puntuales de noviembre (`docs/PROMPT-*.txt`).
+- **Archivo en `docs/historial/`:** movidos 11 documentos de etapas y propuestas visuales ya superadas de noviembre (`BETA-VISUAL`, `PROPUESTA-ESTETICA`, `TRASPASO-A-CHATGPT`, `INFORME-CONTINUIDAD`, `CORRECCIONES-PR48`, `PRUEBA-MOTOROLA-Y-PENDIENTES-USUARIO`, `ENTREGA2-*`, `K2-RESTAURACION-VACIA`, `REDISENO-CONVERSACIONAL`, `PLAN-RENOMBRADO-PRUEBAS`).
+- **Blindaje del diseño vigente (`AGENTS.md`, `docs/INDICE.md`, `CONTINUAR-AQUI.md`, `README.md`):** fijado explícitamente **Hilos y Fichas (`U22`, `docs/diseno/HILOS-FICHAS.md`) + Monograma D + Onda** como único diseño visual vigente, prohibiendo retroceder a maquetas archivadas en `docs/historial/`, y actualizado `CONTINUAR-AQUI.md` y `README.md` tras los PRs #114–#118.
+- **Higiene de ramas en GitHub:** podadas las 28 ramas históricas/superadas (conservando `main`, `archivo-antes-de-delta-2026-11-15`, `respaldo-delta-07-antes-de-delta-08` y `respaldo-delta-2026-11-15-pre-revision`).
+- **Tres niveles:** (a) limpieza documental en rama `chore/limpieza-docs-ramas-diseno`; (b) 248/248 pruebas Node + CI en verde (sin cambios de código runtime); (c) **sin impacto en Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Accesibilidad JS y mensajes de error de micrófono/audio (`fix/a11y-js-y-errores-audio`)
 
 - **WCAG 2.5.3 en contraseña (`js/vault.js`):** cambiado `aria-label` del botón «Ver» de «Mostrar contraseña» a «Ver contraseña» para coincidir con la etiqueta visible.
