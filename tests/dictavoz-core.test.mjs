@@ -2814,3 +2814,31 @@ test('Anonimización 15/12: fechas habladas, millones en DNI, correo dictado, pa
   assert.match(html, /!keep\.has\(k\) && !COMMON_START\.has\(k\)/);
   assert.match(html, /'whatsapp'[\s\S]*'sertralina'[\s\S]*'clonazepam'/);
 });
+
+test('Accesibilidad JS y errores de audio/micrófono (hallazgos de revisión Firefox/a11y)', () => {
+  // WCAG 2.5.3: botón «Ver» usa aria-label «Ver contraseña» (no «Mostrar contraseña»).
+  assert.match(html, /btn\.setAttribute\('aria-label', 'Ver contraseña'\)/);
+  assert.doesNotMatch(html, /Mostrar contraseña/);
+  // Menú ⋯: navega con ArrowDown/ArrowUp/Home/End y se cierra con Tab.
+  assert.match(html, /if \(ev\.key === 'Tab'\) \{ convCloseMenu\(false\); return; \}/);
+  assert.match(html, /\['ArrowDown', 'ArrowUp', 'Home', 'End'\]\.includes\(ev\.key\)/);
+  // validateImport: archivo vacío no dice «supera 30 MB».
+  const vi = new Function('const IMPORT_MAX_BYTES = 30 * 1024 * 1024, IMPORT_MAX_SEC = 900;\n' +
+    html.match(/function validateImport\(bytes, sec\)\{[\s\S]*?\n\}/)[0] + ';return validateImport;')();
+  assert.throws(() => vi(0, 1), /está vacío/);
+  assert.throws(() => vi(31 * 1024 * 1024, 1), /supera 30 MB/);
+  // micErrorMessage: traduce errores de micrófono de Firefox/Chrome al español.
+  const micMsg = new Function(html.match(/function micErrorMessage\(e\)\{[\s\S]*?\n\}/)[0] + ';return micErrorMessage;')();
+  assert.match(micMsg({name: 'NotAllowedError', message: 'The request is not allowed'}), /Permiso de micrófono denegado/);
+  assert.match(micMsg({name: 'NotFoundError', message: 'Requested device not found'}), /No se encontró ningún micrófono/);
+  assert.match(micMsg({name: 'NotReadableError', message: 'Could not start audio source'}), /Otro programa está usando el micrófono/);
+  // engineError: los timeouts locales de audio/micrófono no recomiendan cambiar modelo ni conexión.
+  const engErr = new Function(html.match(/function engineError\(stage, timeout = false\)\{[\s\S]*?\n\}/)[0] + ';return engineError;')();
+  const micTo = engErr('activación del audio', true).message;
+  assert.match(micTo, /Verificá el micrófono o el archivo/);
+  assert.doesNotMatch(micTo, /Base o Tiny/);
+  assert.match(engErr('carga del modelo', true).message, /Base o Tiny/);
+  // getUserMedia protegido con plazo y estado visible mientras espera permiso.
+  assert.match(html, /withDeadline\(navigator\.mediaDevices\.getUserMedia\(/);
+  assert.match(html, /Esperando permiso del micrófono/);
+});

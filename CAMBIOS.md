@@ -1,3 +1,11 @@
+## 15/12/2026 · Antigravity · Accesibilidad JS y mensajes de error de micrófono/audio (`fix/a11y-js-y-errores-audio`)
+
+- **WCAG 2.5.3 en contraseña (`js/vault.js`):** cambiado `aria-label` del botón «Ver» de «Mostrar contraseña» a «Ver contraseña» para coincidir con la etiqueta visible.
+- **Menú `⋯` accesible por teclado (`js/app.js`):** agregada navegación con `ArrowDown`, `ArrowUp`, `Home` y `End` sobre `[role="menuitem"]` y cierre limpio al presionar `Tab`.
+- **Errores de micrófono y audio en español (`js/init.js`, `js/app.js`):** mapeo de `NotAllowedError`, `NotFoundError`, `NotReadableError` y `OverconstrainedError` (`micErrorMessage`), mensaje diferenciado para archivos vacíos (`validateImport` y `loadAudioFile`), timeout de 30 s en `getUserMedia` con aviso «Esperando permiso del micrófono…» para que «Grabar» no quede bloqueado sin mensaje, y mensajes de timeout locales en `engineError` sin recomendar cambiar de modelo/conexión.
+- **Pruebas (`tests/dictavoz-core.test.mjs`):** agregada suite unitaria para los 6 puntos.
+- **Tres niveles:** (a) código y pruebas en rama `fix/a11y-js-y-errores-audio`; (b) 248/248 pruebas Node en verde + CI en GitHub Actions; (c) **pendiente de validación física en el Motorola G56 5G**.
+
 ## 15/12/2026 · Claude · Auditoría de accesibilidad (tras #113) y revisión de Firefox, micrófono y audios dañados
 
 - **Alcance:** solo `index.html`, `css/app.css` y `tests/dictavoz-ui-apariencia.mjs`. No se tocó `js/pure.js`, la anonimización de `js/app.js` ni `android/` (otras IA los auditan en paralelo). Los hallazgos que exigen cambiar `js/` quedan anotados abajo, sin aplicar.

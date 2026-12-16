@@ -634,19 +634,19 @@ function vaultInitPasswordToggles(){
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'pw-toggle ghost';
     btn.textContent = 'Ver';
-    btn.setAttribute('aria-label', 'Mostrar contraseña');
+    btn.setAttribute('aria-label', 'Ver contraseña');
     btn.setAttribute('aria-pressed', 'false');
     const reset = () => {
       inp.type = 'password';
       btn.textContent = 'Ver';
-      btn.setAttribute('aria-label', 'Mostrar contraseña');
+      btn.setAttribute('aria-label', 'Ver contraseña');
       btn.setAttribute('aria-pressed', 'false');
     };
     btn.addEventListener('click', () => {
       const show = inp.type === 'password';
       inp.type = show ? 'text' : 'password';
       btn.textContent = show ? 'Ocultar' : 'Ver';
-      btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Ver contraseña');
       btn.setAttribute('aria-pressed', String(show));
       inp.focus();
     });
