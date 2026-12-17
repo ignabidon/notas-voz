@@ -50,7 +50,10 @@ public final class RecordingService extends Service {
     static void hide(Context context) {
         wanted = false;
         // Si todavía no arrancó, se apaga solo en onStartCommand (detenerlo antes haría caer la app).
-        if (running != null) context.stopService(new Intent(context, RecordingService.class));
+        if (running != null) {
+            running = null;   // onDestroy llega después: un show() inmediato tiene que arrancar otro servicio
+            context.stopService(new Intent(context, RecordingService.class));
+        }
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }

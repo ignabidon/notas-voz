@@ -56,7 +56,10 @@ public final class PlaybackService extends Service {
 
     static void hide(Context context) {
         wanted = false;
-        if (running != null) context.stopService(new Intent(context, PlaybackService.class));
+        if (running != null) {
+            running = null;   // onDestroy llega después: un show() inmediato tiene que arrancar otro servicio
+            context.stopService(new Intent(context, PlaybackService.class));
+        }
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
