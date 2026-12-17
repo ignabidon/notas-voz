@@ -284,12 +284,7 @@ jobs:
           cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            bash scripts/test-android-storage.sh
-            bash scripts/test-android-startup.sh
-            adb uninstall ar.dictavoz.app.exp
-            python3 scripts/test-update.py dist-apk/DictaVoz-prueba-laboratorio.apk dist-apk/DictaVoz-prueba-laboratorio.apk ar.dictavoz.app.exp
-            bash scripts/test-android-release.sh
+          script: bash scripts/test-android-emulator.sh
 
   firmar:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
