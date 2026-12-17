@@ -18,6 +18,7 @@ fi
 
 # 2) El mismo código minificado, instrumentado: modelos, Whisper nativo y segundo plano.
 adb uninstall "$P"
+adb uninstall "$P.test" || true   # el paquete de pruebas del debug tiene otra firma
 adb install dist-release/r8-x86_64.apk
 adb install -t dist-release/r8-instrumentation.apk
 run_instrumented "R8 modelos" -e class ar.dictavoz.app.PrivateStorageTest -e phase models
