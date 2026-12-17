@@ -32,7 +32,10 @@ android {
             // El celular es arm64: no empaquetar ONNX Runtime para otras arquitecturas.
             // -PdvAbis y -PdvTestBuildType son solo para probar el release en el emulador x86_64 de CI.
             ndk { abiFilters.addAll((project.findProperty('dvAbis') ?: 'arm64-v8a').toString().split(',')) }
-            if (project.hasProperty('dvTestBuildType')) proguardFile 'proguard-test.pro'
+            if (project.hasProperty('dvTestBuildType')) {
+                proguardFile 'proguard-test.pro'
+                testProguardFile 'proguard-test.pro'   // el APK de instrumentación también pasa por R8
+            }
             // La firma se aplica fuera de Gradle, en un runner aislado.
             if (System.getenv("TIPO_APK") == "experimental") {
                 applicationIdSuffix ".exp"
