@@ -93,6 +93,11 @@ public class BackgroundTest {
         view = activity.getBridge().getWebView();
     }
 
+    /** El bloqueo completo termina recargando la página: esperar la página nueva, no solo el estado. */
+    private void waitReloadLocked(String message) throws Exception {
+        waitJs("!window.__viejo && vault.state==='locked' && !document.getElementById('vaultLock').hidden", message);
+    }
+
     private void toBackground() throws Exception {
         ins.runOnMainSync(() -> activity.moveTaskToBack(true));
         waitJs("document.visibilityState==='hidden'", "La app no pasó a segundo plano");
@@ -162,16 +167,18 @@ public class BackgroundTest {
             waitJs("!__s.audio.paused", "No reanudó en segundo plano");
 
             // «Detener» de la notificación: llega al servicio como orden real.
+            js("window.__viejo=true");
             ins.getTargetContext().startService(new Intent().setClassName(pack, "ar.dictavoz.app.PlaybackService")
                     .setAction("ar.dictavoz.app.CORTAR"));
-            waitJs("vault.state==='locked' && !document.getElementById('vaultLock').hidden", "No completó el bloqueo al terminar");
+            waitReloadLocked("No completó el bloqueo al terminar");
             waitShell("No abandonó el AudioFocus al detener", () -> { String f = focusStack(); return f.contains(pack) ? f : null; });
 
             // Sin nada en curso: salir bloquea enseguida.
             toFront();
             unlock(pass);
+            js("window.__viejo=true");
             toBackground();
-            waitJs("vault.state==='locked' && !document.getElementById('vaultLock').hidden", "No bloqueó al salir");
+            waitReloadLocked("No bloqueó al salir");
 
             // Servicio de grabación: sigue en primer plano y con la bóveda tapada, sin bloquear mientras graba.
             toFront();

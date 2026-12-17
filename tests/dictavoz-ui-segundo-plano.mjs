@@ -49,7 +49,7 @@ try {
     window.puente = [];
     const anota = n => async o => { puente.push(n + (o && o.paused ? ' pausa' : '')); };
     window.Capacitor = {isNativePlatform: () => true, Plugins: {
-      DictaVozNavigation: {appearance: async () => {}, exit: async () => {}, clearCache: async () => sessionStorage.setItem('cacheLimpia', '1')},
+      DictaVozNavigation: {appearance: async () => {}, exit: async () => {}, clearCache: async () => sessionStorage.setItem('cacheLimpia', String(document.getElementById('vaultLock').inert))},
       DictaVozRecording: {prepare: anota('preparar'), start: anota('graba'), stop: anota('graba-fin')},
       DictaVozPlayback: {start: anota('suena'), stop: anota('suena-fin')}
     }};
@@ -79,7 +79,7 @@ try {
 
   // Sin nada en curso: salir bloquea enseguida y limpia la caché.
   await marca(); await visibilidad('hidden'); await recargada();
-  assert.equal(await run(`sessionStorage.getItem('cacheLimpia')`), '1', 'limpia la caché al bloquear');
+  assert.equal(await run(`sessionStorage.getItem('cacheLimpia')`), 'true', 'limpia la caché al bloquear, con la pantalla ya inutilizable');
   await visibilidad('visible'); await entrar();
 
   // Con plazo de 1 minuto, volver enseguida no bloquea; pasado el plazo, sí.

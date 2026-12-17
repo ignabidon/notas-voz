@@ -464,6 +464,8 @@ function vaultOnVisibility(){
 async function vaultClearWebCache(){
   const nav = vaultIsNative() && globalThis.Capacitor.Plugins?.DictaVozNavigation;
   if (!nav?.clearCache) return;
+  // Ya no hay claves: mientras se limpia, no dejar usar ni «destapar» la pantalla que está por recargarse.
+  vaultShowLock(); vaultEl('vaultLock').inert = true;
   try { await Promise.race([nav.clearCache(), new Promise(res => setTimeout(res, 1500))]); } catch (e) {}
 }
 const vaultEl = id => document.getElementById(id);
