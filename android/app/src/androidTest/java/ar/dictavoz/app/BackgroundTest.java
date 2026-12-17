@@ -156,7 +156,8 @@ public class BackgroundTest {
             assertTrue("El audio se cortó al bloquear", ((Number) js("__s.audio.currentTime")).doubleValue() > before + 1);
 
             js("window.dispatchEvent(new Event('dictavozPlaybackToggle'));true");
-            waitShell("No abandonó el AudioFocus al pausar", () -> { String f = focusStack(); return f.contains(pack) ? f : null; });
+            // En pausa Chromium conserva el foco; lo abandona al detener (se comprueba más abajo).
+            waitJs("__s.audio.paused && __s.button.textContent==='Reanudar'", "No pausó en segundo plano");
             js("window.dispatchEvent(new Event('dictavozPlaybackToggle'));true");
             waitJs("!__s.audio.paused", "No reanudó en segundo plano");
 

@@ -41,6 +41,11 @@ android {
                 applicationIdSuffix ".exp"
                 versionNameSuffix "-exp"
             }
+            // App aparte para probar una rama en el celular sin tocar la instalada ni sus notas.
+            if (project.hasProperty('dvSufijo')) {
+                applicationIdSuffix project.property('dvSufijo').toString()
+                versionNameSuffix "-prueba"
+            }
         }
     }
 }

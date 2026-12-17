@@ -220,6 +220,27 @@ jobs:
           path: dist-release/*.apk
           retention-days: 1
 
+      - name: Preparar «DictaVoz Prueba» (app aparte para el celular, datos inventados)
+        env:
+          DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir dist-prueba
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          sed -i 's#>DictaVoz<#>DictaVoz Prueba<#g' android/app/src/main/res/values/strings.xml
+          (cd android && ./gradlew assembleRelease -PdvSufijo=.prueba --no-daemon)
+          apk=dist-prueba/DictaVoz-Prueba-${{ github.run_number }}.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/lab.p12" --ks-pass pass:ephemeral --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/aapt" dump badging "$apk" | grep -q "^package: name='ar.dictavoz.app[a-z.]*.prueba'"
+          python3 scripts/apk-size.py "$apk"
+
+      - name: Subir «DictaVoz Prueba»
+        uses: actions/upload-artifact@v4
+        with:
+          name: probar-en-el-celular
+          path: dist-prueba/*.apk
+          retention-days: 14
+
   probar-arranque-emulador:
     needs: compilar-apk
     runs-on: ubuntu-latest
