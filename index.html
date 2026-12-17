@@ -333,6 +333,9 @@
             <div class="row"><button type="button" id="vaultRecoveryBio" class="p">Activar huella</button><button type="button" id="vaultRecoveryDone">Ahora no</button></div>
           </div>
           <div id="vaultOn" hidden>
+            <button type="button" class="aj-row hf-choice" id="pick-lockAfter" data-pick="lockAfter"><span class="hf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><span class="aj-row-t"><b>Bloqueo automático</b><small></small></span><span class="aj-chev" aria-hidden="true">›</span></button>
+            <label for="lockAfter" hidden>Bloqueo automático</label>
+            <select id="lockAfter" hidden><option value="exit">Al salir de la app</option><option value="1">1 minuto</option><option value="5">5 minutos</option><option value="15">15 minutos</option></select>
             <div class="row"><button type="button" id="vaultLockBtn">Bloquear ahora</button><button type="button" id="vaultBioAdd">Activar huella</button><button type="button" id="vaultBioRemove" hidden>Dejar de usar la huella</button></div>
             <div class="row"><button type="button" id="vaultChangePw" class="ghost">Cambiar contraseña</button><button type="button" id="vaultNewCode" class="ghost">Nuevo código de recuperación</button><button type="button" id="vaultDisable" class="ghost danger">Quitar la protección</button></div>
           </div>

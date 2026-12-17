@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor descubre plugins y métodos por reflexión y anotaciones.
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keep class org.apache.cordova.** { *; }
+
+# Plugins Java propios.
+-keep class ar.dictavoz.app.** { *; }
+
+# ONNX Runtime: el código nativo (JNI) busca clases y miembros por su nombre.
+-keep class ai.onnxruntime.** { *; }
