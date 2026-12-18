@@ -67,7 +67,7 @@ test('funciones esenciales sin quitar', () => {
 /* ---- Pruebas de diagnóstico (Delta 01, diagnósticos v1) ---- */
 const pure = (() => {
   const m = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//);
-  return new Function(m[1] + ';return {makeSegmenter, analyzeText};')();
+  return new Function(m[1] + ';return {makeSegmenter, analyzeText, boostQuiet, makeLeveler};')();
 })();
 const RATE = 48000;
 const block = amp => new Float32Array(4096).fill(amp);          // bloque de ~85 ms con volumen constante
@@ -2841,4 +2841,66 @@ test('Accesibilidad JS y errores de audio/micrófono (hallazgos de revisión Fir
   // getUserMedia protegido con plazo y estado visible mientras espera permiso.
   assert.match(html, /withDeadline\(navigator\.mediaDevices\.getUserMedia\(/);
   assert.match(html, /Esperando permiso del micrófono/);
+});
+
+test('boostQuiet sube el audio flojo, no toca el silencio ni el audio fuerte y no satura', () => {
+  const tono = (amp, n = 16000) => Float32Array.from({length: n}, (_, i) => amp * Math.sin(i / 7));
+  const flojo = tono(0.1), g = pure.boostQuiet(flojo);
+  assert.ok(g > 2 && g <= 8, 'ganancia ' + g);
+  assert.ok(flojo.every(v => Math.abs(v) <= 0.99));
+  const pico = Math.max(...flojo.map(Math.abs));
+  assert.ok(pico > 0.25 && pico < 0.45, 'pico ' + pico);
+  const silencio = tono(0.004); assert.equal(pure.boostQuiet(silencio), 1); assert.ok(Math.abs(silencio[100]) <= 0.004);
+  const fuerte = tono(0.5), antes = fuerte[123]; assert.equal(pure.boostQuiet(fuerte), 1); assert.equal(fuerte[123], antes);
+  const casiMudo = tono(0.0105); assert.ok(pure.boostQuiet(casiMudo) <= 8);
+  const golpe = tono(0.06); golpe[500] = 1; assert.ok(pure.boostQuiet(golpe) > 3, 'un golpe no impide subir la voz');
+  assert.equal(pure.boostQuiet(new Float32Array(100)), 1);
+  assert.equal(pure.boostQuiet(null), 1);
+});
+
+test('un bucle del motor nativo no se reintenta con el motor lento', () => {
+  const rd = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const cpu = rd('android/app/src/main/java/ar/dictavoz/app/WhisperCpu.java');
+  assert.match(cpu, /static final class LoopException extends IllegalStateException/);
+  assert.match(cpu, /throw new LoopException\(\)/);
+  assert.match(rd('android/app/src/main/java/ar/dictavoz/app/NativeWhisper.java'), /!\(e instanceof WhisperCpu\.LoopException\)/);
+  const app = rd('js/app.js');
+  assert.match(app, /loop:\/\^DV_NATIVE_RUN_LoopException\//);
+  assert.match(app, /if \(nativeSession && e && e\.loop\) \{[\s\S]{0,260}loopHit = true; r = \{text:''\}/);
+  assert.match(app, /gain = boostQuiet\(copy\)/);
+});
+
+test('makeLeveler sube la voz floja, no toca el ruido ni la voz normal y no satura', () => {
+  const blk = amp => Float32Array.from({length: 4096}, (_, i) => amp * Math.sin(i / 5));
+  const rmsDe = b => Math.sqrt(b.reduce((s, v) => s + v * v, 0) / b.length);
+  const correr = (amp, bloques = 60) => { const lv = pure.makeLeveler(RATE); let ult; for (let i = 0; i < bloques; i++) { ult = blk(amp); lv.apply(ult); } return {lv, ult}; };
+  const floja = correr(0.05 * Math.SQRT2);   // RMS ≈ 0,05
+  assert.ok(rmsDe(floja.ult) > 0.08, 'RMS ' + rmsDe(floja.ult));
+  assert.ok(floja.lv.stats().max > 1.5 && floja.lv.stats().max <= 6);
+  const ruido = correr(0.004), antes = blk(0.004)[77];
+  assert.ok(Math.abs(ruido.ult[77] - antes) < 1e-6, 'el ruido de fondo no se toca');
+  assert.equal(ruido.lv.stats().max, 1);
+  const normal = correr(0.2); assert.ok(normal.lv.stats().max < 1.02);
+  const muyFloja = correr(0.015 * Math.SQRT2); assert.ok(muyFloja.lv.stats().max <= 6);
+  assert.ok(floja.ult.every(v => Math.abs(v) <= 0.99));
+  const lv = pure.makeLeveler(RATE); for (let i = 0; i < 5; i++) { const b = blk(0.05); lv.apply(b); assert.ok(Math.abs(b[10] - blk(0.05)[10]) < 1e-6, 'sin ganancia con pocos bloques'); }
+});
+
+test('el segmentador informa lo descartado como silencio y el umbral usado', () => {
+  const parts = [], skipped = [];
+  const sg = pure.makeSegmenter(RATE, (blocks, info) => parts.push({blocks, info}), {onSkip: i => skipped.push(i)});
+  const blk = amp => Float32Array.from({length: 4096}, (_, i) => amp * Math.sin(i / 5));
+  for (let i = 0; i < 40; i++) sg.push(blk(0.001));
+  for (let i = 0; i < 30; i++) sg.push(blk(0.1));
+  sg.flush();
+  const info = (parts[0] || skipped[0]).info || (parts[0] || skipped[0]);
+  assert.ok(info.dropSec > 0, 'dropSec ' + info.dropSec);
+  assert.ok(info.thrMax >= info.thrMin && info.thrMin >= 0.004 && info.thrMax <= 0.015);
+});
+
+test('el nivelador corre antes de la detección de voz y se informa en el diagnóstico', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(leveler\) leveler\.apply\(b\); if \(seg\) seg\.push\(b\)/);
+  assert.match(app, /descartado como silencio/);
+  assert.match(app, /Voz baja: se subió el volumen/);
 });
