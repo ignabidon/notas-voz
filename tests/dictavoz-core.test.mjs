@@ -67,7 +67,7 @@ test('funciones esenciales sin quitar', () => {
 /* ---- Pruebas de diagnóstico (Delta 01, diagnósticos v1) ---- */
 const pure = (() => {
   const m = html.match(/\/\*PURE-START\*\/([\s\S]*?)\/\*PURE-END\*\//);
-  return new Function(m[1] + ';return {makeSegmenter, analyzeText};')();
+  return new Function(m[1] + ';return {makeSegmenter, analyzeText, boostQuiet};')();
 })();
 const RATE = 48000;
 const block = amp => new Float32Array(4096).fill(amp);          // bloque de ~85 ms con volumen constante
@@ -2841,4 +2841,31 @@ test('Accesibilidad JS y errores de audio/micrófono (hallazgos de revisión Fir
   // getUserMedia protegido con plazo y estado visible mientras espera permiso.
   assert.match(html, /withDeadline\(navigator\.mediaDevices\.getUserMedia\(/);
   assert.match(html, /Esperando permiso del micrófono/);
+});
+
+test('boostQuiet sube el audio flojo, no toca el silencio ni el audio fuerte y no satura', () => {
+  const tono = (amp, n = 16000) => Float32Array.from({length: n}, (_, i) => amp * Math.sin(i / 7));
+  const flojo = tono(0.1), g = pure.boostQuiet(flojo);
+  assert.ok(g > 2 && g <= 8, 'ganancia ' + g);
+  assert.ok(flojo.every(v => Math.abs(v) <= 0.99));
+  const pico = Math.max(...flojo.map(Math.abs));
+  assert.ok(pico > 0.25 && pico < 0.45, 'pico ' + pico);
+  const silencio = tono(0.004); assert.equal(pure.boostQuiet(silencio), 1); assert.ok(Math.abs(silencio[100]) <= 0.004);
+  const fuerte = tono(0.5), antes = fuerte[123]; assert.equal(pure.boostQuiet(fuerte), 1); assert.equal(fuerte[123], antes);
+  const casiMudo = tono(0.0105); assert.ok(pure.boostQuiet(casiMudo) <= 8);
+  const golpe = tono(0.06); golpe[500] = 1; assert.ok(pure.boostQuiet(golpe) > 3, 'un golpe no impide subir la voz');
+  assert.equal(pure.boostQuiet(new Float32Array(100)), 1);
+  assert.equal(pure.boostQuiet(null), 1);
+});
+
+test('un bucle del motor nativo no se reintenta con el motor lento', () => {
+  const rd = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const cpu = rd('android/app/src/main/java/ar/dictavoz/app/WhisperCpu.java');
+  assert.match(cpu, /static final class LoopException extends IllegalStateException/);
+  assert.match(cpu, /throw new LoopException\(\)/);
+  assert.match(rd('android/app/src/main/java/ar/dictavoz/app/NativeWhisper.java'), /!\(e instanceof WhisperCpu\.LoopException\)/);
+  const app = rd('js/app.js');
+  assert.match(app, /loop:\/\^DV_NATIVE_RUN_LoopException\//);
+  assert.match(app, /if \(nativeSession && e && e\.loop\) \{[\s\S]{0,260}loopHit = true; r = \{text:''\}/);
+  assert.match(app, /gain = boostQuiet\(copy\)/);
 });

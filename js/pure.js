@@ -285,6 +285,25 @@ function makeSegmenter(rate, emit, o) {
   };
 }
 
+/* Sube el volumen de un audio flojo antes de transcribirlo (Whisper rinde peor con voz muy baja).
+   Referencia: el valor por debajo del cual está el 99 % de las muestras (no el pico, que puede ser un golpe).
+   Solo sube: máximo ×8, y no toca el silencio (referencia < 0,01) ni el audio que ya tiene buen nivel.
+   Modifica el arreglo recibido y devuelve la ganancia aplicada (1 = sin cambios). */
+function boostQuiet(a) {
+  const n = a ? a.length : 0;
+  if (n < 1600) return 1;
+  const bins = new Uint32Array(1001);
+  for (let i = 0; i < n; i++) { const v = Math.abs(a[i]); bins[v >= 1 ? 1000 : Math.floor(v * 1000)]++; }
+  const want = Math.ceil(n * 0.99);
+  let acc = 0, ref = 0;
+  for (let b = 0; b <= 1000; b++) { acc += bins[b]; if (acc >= want) { ref = (b + 1) / 1000; break; } }
+  if (ref < 0.01) return 1;
+  const gain = Math.min(8, 0.3 / ref);
+  if (gain < 1.25) return 1;
+  for (let i = 0; i < n; i++) { const v = a[i] * gain; a[i] = v > 0.99 ? 0.99 : v < -0.99 ? -0.99 : v; }
+  return gain;
+}
+
 /* Describe un texto transcripto sin guardar su contenido: cantidad de palabras y cifras,
    la repetición más larga de una misma palabra y si parece un «bucle» de Whisper o casi solo números. */
 function analyzeText(t) {

@@ -118,6 +118,7 @@ public final class NativeWhisper extends Plugin {
                     }
                 } catch (Exception | LinkageError | OutOfMemoryError e) {
                     if (activeSession && !(e instanceof CancellationException) && !(e instanceof IllegalArgumentException)
+                            && !(e instanceof WhisperCpu.LoopException)
                             && Long.toString(generation.get()).equals(session)) {
                         release();
                     }

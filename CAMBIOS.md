@@ -1,3 +1,11 @@
+## 18/12/2026 · Claude · Audio flojo: realce de volumen y sin reintento lento tras un bucle (`fix/volumen-bajo-y-reintento`, sin unir a `main`)
+
+- **Origen:** pruebas de Ignacio en el Motorola G56 5G (dictado de 20–30 s contando números): 2 a 3 palabras transcriptas, volumen máximo entre 0,05 y 0,19, y en un caso «9» repetido 222 veces tras 107 s de espera. Pasó igual en su app instalada de siempre: no depende de las mejoras de `feat/apk-audio-seguridad`.
+- **Realce de volumen (`js/pure.js` `boostQuiet`, `js/app.js`):** antes de pasar cada parte al motor se sube el volumen si es flojo (referencia: el valor bajo el cual está el 99 % de las muestras; objetivo 0,3; máximo ×8; no toca silencio ni audio con buen nivel; sin saturar). Solo afecta lo que recibe Whisper, no el audio guardado ni la detección de voz. El diagnóstico lo muestra como «volumen realzado ×N».
+- **Sin reintento lento (`WhisperCpu.java`, `NativeWhisper.java`, `js/app.js`):** si el decodificador nativo entra en un bucle («Límite de tokens») ahora lanza `LoopException`, no cierra la sesión y la parte queda **sin texto** con el aviso «audio muy flojo o confuso». Antes se reintentaba el mismo audio con el motor de compatibilidad: ~107 s para el mismo resultado malo. Las demás fallas del motor nativo siguen cayendo al motor de compatibilidad.
+- **No incluido:** no se cambió la detección de voz ni los filtros del micrófono. El volumen que entrega el micrófono (sobre todo en «Audio natural») sigue siendo un tema abierto; «Volumen automático» no se probó en el teléfono.
+- **Tres niveles:** (a) código en la rama; (b) pruebas Node (`boostQuiet` y el contrato del bucle) y CI de la rama; (c) **no probado en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Limpieza de documentación/ramas históricas y blindaje del diseño vigente (`chore/limpieza-docs-ramas-diseno`)
 
 - **Retiro de archivos superados:** eliminadas las 40 capturas previas a *Hilos y Fichas* (`docs/capturas/`) y los 2 prompts puntuales de noviembre (`docs/PROMPT-*.txt`).
