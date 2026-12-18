@@ -15,6 +15,7 @@
 - **Hoja de ruta a la app móvil personal (Android):** [docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)
 - **Diseño visual vigente (no volver atrás):** [docs/diseno/HILOS-FICHAS.md](docs/diseno/HILOS-FICHAS.md) (**Hilos y Fichas `U22`** + **Monograma D + Onda**)
 - Tablero histórico/técnico de almacenamiento cifrado: [docs/PLAN-ALMACENAMIENTO-CIFRADO.md](docs/PLAN-ALMACENAMIENTO-CIFRADO.md)
+- **Mapa de ramas y pendientes (18/12/2026):** [docs/MAPA-DE-RAMAS-2026-12.md](docs/MAPA-DE-RAMAS-2026-12.md) · pedido para otra IA: [docs/PEDIDO-AJUSTES-AUDIO-2026-12-18.md](docs/PEDIDO-AJUSTES-AUDIO-2026-12-18.md)
 - Guía corta para pruebas en el Motorola: [docs/PRUEBA-CORTA-MOTOROLA.md](docs/PRUEBA-CORTA-MOTOROLA.md)
 - Rendimiento de transcripción y mediciones: [docs/RENDIMIENTO-TRANSCRIPCION.md](docs/RENDIMIENTO-TRANSCRIPCION.md)
 - Manual de usuario y tutorial rápido: [docs/MANUAL-USUARIO.md](docs/MANUAL-USUARIO.md) · [docs/TUTORIAL-RAPIDO.md](docs/TUTORIAL-RAPIDO.md)
