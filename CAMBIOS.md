@@ -1,3 +1,14 @@
+## 18/12/2026 · Claude · Audio flojo: realce de volumen y sin reintento lento tras un bucle (`fix/volumen-bajo-y-reintento`, sin unir a `main`)
+
+- **Origen:** pruebas de Ignacio en el Motorola G56 5G (dictado de 20–30 s contando números): 2 a 3 palabras transcriptas, volumen máximo entre 0,05 y 0,19, y en un caso «9» repetido 222 veces tras 107 s de espera. Pasó igual en su app instalada de siempre: no depende de las mejoras de `feat/apk-audio-seguridad`.
+- **Realce de volumen (`js/pure.js` `boostQuiet`, `js/app.js`):** antes de pasar cada parte al motor se sube el volumen si es flojo (referencia: el valor bajo el cual está el 99 % de las muestras; objetivo 0,3; máximo ×8; no toca silencio ni audio con buen nivel; sin saturar). Solo afecta lo que recibe Whisper, no el audio guardado ni la detección de voz. El diagnóstico lo muestra como «volumen realzado ×N».
+- **Sin reintento lento (`WhisperCpu.java`, `NativeWhisper.java`, `js/app.js`):** si el decodificador nativo entra en un bucle («Límite de tokens») ahora lanza `LoopException`, no cierra la sesión y la parte queda **sin texto** con el aviso «audio muy flojo o confuso». Antes se reintentaba el mismo audio con el motor de compatibilidad: ~107 s para el mismo resultado malo. Las demás fallas del motor nativo siguen cayendo al motor de compatibilidad.
+- **Causa hallada con una revisión externa (Gemini, solo lectura) y verificada en el código:** el umbral de voz de `makeSegmenter` (`2,5 × ruido mínimo`, tope fijo 0,015) descarta como «silencio» los tramos de voz baja de más de 0,8 s **antes** de llegar a Whisper. Eso explica que faltara audio (35 s grabados, ~23 s procesados) y que `boostQuiet`, que corre después, no alcanzara.
+- **Nivelador previo (`js/pure.js` `makeLeveler`, `js/app.js`):** sube la voz floja (hasta ×6, solo hacia arriba, sin tocar ruido de fondo con nivel < 0,012) **antes** de detectar voz. No cambia el audio guardado de la nota. Se informa «Voz baja: se subió el volumen ×N» al terminar. Es una corrección a ciegas (sin audio real del teléfono): hay que validarla con la voz de Ignacio.
+- **Medición:** cada parte informa cuánto audio se descartó como silencio y el rango del umbral usado («descartado como silencio X s · umbral a–b»), para confirmar la causa con números.
+- **No incluido:** filtros del micrófono sin cambios; «Volumen automático» no se probó en el teléfono.
+- **Tres niveles:** (a) código en la rama; (b) pruebas Node (`boostQuiet` y el contrato del bucle) y CI de la rama; (c) **no probado en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Limpieza de documentación/ramas históricas y blindaje del diseño vigente (`chore/limpieza-docs-ramas-diseno`)
 
 - **Retiro de archivos superados:** eliminadas las 40 capturas previas a *Hilos y Fichas* (`docs/capturas/`) y los 2 prompts puntuales de noviembre (`docs/PROMPT-*.txt`).
