@@ -57,7 +57,7 @@ env:
 jobs:
   compilar-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
@@ -154,6 +154,7 @@ jobs:
           fi
           mkdir ../dist-apk
           cp app/build/outputs/apk/debug/app-debug.apk ../dist-apk/DictaVoz-prueba-laboratorio.apk
+          python3 ../scripts/apk-size.py app/build/outputs/apk/release/app-release-unsigned.apk "$apk" app/build/outputs/apk/debug/app-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -194,10 +195,56 @@ jobs:
           path: dist-storage/*.apk
           retention-days: 2
 
+      - name: Preparar el release (R8) para probarlo en el emulador
+        env:
+          DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir dist-release
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          sign() { "$tools/apksigner" sign --ks "$RUNNER_TEMP/lab.p12" --ks-pass pass:ephemeral --out "$2" "$1"; }
+          cp "$RUNNER_TEMP/ensayo.apk" dist-release/entrega-arm64.apk
+          log="$RUNNER_TEMP/r8.log"
+          if ! (cd android && ./gradlew assembleRelease :app:assembleReleaseAndroidTest -PdvAbis=x86_64 -PdvTestBuildType=release --no-daemon > "$log" 2>&1); then
+            cat "$log"
+            echo "::error title=Falló el build R8 de prueba::$(grep -E -A6 'went wrong|^ERROR|^e:|error:|Missing class' "$log" | head -c 3000 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+          sign android/app/build/outputs/apk/release/app-release-unsigned.apk dist-release/r8-x86_64.apk
+          sign "$(find android/app/build/outputs/apk/androidTest/release -name '*.apk' -print -quit)" dist-release/r8-instrumentation.apk
+
+      - name: Subir release de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictavoz-emulador-release-${{ github.run_number }}
+          path: dist-release/*.apk
+          retention-days: 1
+
+      - name: Preparar «DictaVoz Prueba» (app aparte para el celular, datos inventados)
+        env:
+          DICTAVOZ_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir dist-prueba
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          sed -i 's#>DictaVoz<#>DictaVoz Prueba<#g' android/app/src/main/res/values/strings.xml
+          (cd android && ./gradlew assembleRelease -PdvSufijo=.prueba --no-daemon)
+          apk=dist-prueba/DictaVoz-Prueba-${{ github.run_number }}.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/lab.p12" --ks-pass pass:ephemeral --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/aapt" dump badging "$apk" | grep -q "^package: name='ar.dictavoz.app[a-z.]*.prueba'"
+          python3 scripts/apk-size.py "$apk"
+
+      - name: Subir «DictaVoz Prueba»
+        uses: actions/upload-artifact@v4
+        with:
+          name: probar-en-el-celular
+          path: dist-prueba/*.apk
+          retention-days: 14
+
   probar-arranque-emulador:
     needs: compilar-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Descargar repositorio (script de prueba)
         uses: actions/checkout@v4
@@ -213,6 +260,12 @@ jobs:
         with:
           name: dictavoz-emulador-almacenamiento-${{ github.run_number }}
           path: dist-storage
+
+      - name: Descargar release de prueba
+        uses: actions/download-artifact@v4
+        with:
+          name: dictavoz-emulador-release-${{ github.run_number }}
+          path: dist-release
 
       - name: Habilitar KVM en el runner
         run: |
@@ -231,11 +284,7 @@ jobs:
           cores: 4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            bash scripts/test-android-storage.sh
-            bash scripts/test-android-startup.sh
-            adb uninstall ar.dictavoz.app.exp
-            python3 scripts/test-update.py dist-apk/DictaVoz-prueba-laboratorio.apk dist-apk/DictaVoz-prueba-laboratorio.apk ar.dictavoz.app.exp
+          script: bash scripts/test-android-emulator.sh
 
   firmar:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

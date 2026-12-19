@@ -42,6 +42,21 @@ public class Navigation extends Plugin {
         }
     }
 
+    /** Al bloquear la bóveda: borra la caché de recursos de la WebView (no toca notas, audios ni modelos). */
+    @PluginMethod public void clearCache(PluginCall call) {
+        try {
+            assertOrigin();
+            android.app.Activity act = getActivity();
+            if (act == null || act.isDestroyed()) { call.resolve(); return; }
+            act.runOnUiThread(() -> {
+                getBridge().getWebView().clearCache(true);
+                call.resolve();
+            });
+        } catch (Exception e) {
+            call.reject("No se pudo limpiar la caché.");
+        }
+    }
+
     @PluginMethod public void exit(PluginCall call) {
         try {
             assertOrigin();

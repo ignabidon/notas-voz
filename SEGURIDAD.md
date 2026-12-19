@@ -11,6 +11,13 @@ Codex · main genera un APK release sin depuración con firma permanente. Se con
 - Además del laboratorio de migración, audio y modelos, se requiere una prueba de instalación firmada con una nota ficticia en Android 15. Cada canal usa su último borrador de GitHub DictaVoz-CI como referencia. No publicar ni borrar esa referencia. Solo la primera entrega admite reinstalación sin versión previa. Usar iniciar_canal exclusivamente para el alta de un canal nuevo. Consultar Actions y confirmar aparte en el Motorola.
 
 
+## 17/12/2026 · Android: segundo plano y superficie reducida (rama `feat/apk-audio-seguridad`)
+
+- **Bloqueo (D14):** con audio sonando en segundo plano la pantalla está tapada pero **las claves siguen en memoria** hasta que el audio termina (máx. 15 min), se detiene o pasa 60 s en pausa. Con un selector de archivos o la hoja de compartir abiertos, el bloqueo al salir espera hasta 5 min.
+- **Puentes nuevos:** `DictaVozRecording` y `DictaVozPlayback`, con el mismo control de origen `https://localhost`. No reciben ni guardan audio o texto. Servicios no exportados; las notificaciones no muestran contenido.
+- **Retirado:** `FileProvider` y `file_paths.xml`; los métodos de red de `CapacitorHttp` y su ruta `/_capacitor_http_interceptor_` (que esquivaba la CSP).
+- **Límite:** borrar la caché de la WebView no borra `localStorage`, IndexedDB ni garantiza borrado de la memoria o del flash.
+
 > **Leer antes de editar código.** Este archivo es el registro vigente de la revisión de seguridad iniciada el 15/11/2026. No reiniciar la revisión desde cero: continuar los pendientes y actualizar este archivo junto con [CAMBIOS.md](CAMBIOS.md).
 > - **Última actualización:** 8/12/2026 (Fase 2A móvil `M4`: proyecto Capacitor Android `ar.dictavoz.app` con `allowBackup="false"`, exclusión total en `data_extraction_rules.xml`, `usesCleartextTraffic="false"`, permisos mínimos y verificación SHA-256 de Whisper Base embebido offline).
 > - **Estado de la revisión:** EN CURSO. **No usar con datos reales de pacientes** hasta completar la validación física en el Motorola G56 5G (paso 5 y controles de bóveda/copias) y definir el pase a la app personal ([docs/HOJA-DE-RUTA-APP-MOVIL.md](docs/HOJA-DE-RUTA-APP-MOVIL.md)).

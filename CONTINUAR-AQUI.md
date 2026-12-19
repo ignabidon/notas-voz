@@ -47,6 +47,10 @@
 
 ---
 
+## Rama pendiente de prueba: `feat/apk-audio-seguridad` (17/12/2026, **sin unir a `main`**)
+
+APK de ~78,8 MB (antes 140,9 MB; R8 y solo `arm64-v8a`), bloqueo al salir, audio en segundo plano, aviso de micrófono silenciado y limpieza de seguridad (detalle en [CAMBIOS.md](CAMBIOS.md), D14 en [docs/DECISIONES.md](docs/DECISIONES.md)). Se prueba en el Motorola con **«DictaVoz Prueba»** (artefacto `probar-en-el-celular` de la compilación del APK), que se instala al lado de la app actual, **sin desinstalarla** y solo con datos inventados. **Falta la validación física de Ignacio y su OK para unir.**
+
 ## Próximos pasos
 
 1. **Fase 4 · Validación física integral en el Motorola G56 5G** (datos 100 % inventados, con el último APK firmado de `main`):

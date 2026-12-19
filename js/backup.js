@@ -1221,7 +1221,7 @@ function ajRefresh(){
   const on = typeof vault !== 'undefined' && vault.state === 'open';
   st.dataset.on = on ? '1' : '0';
   $('ajStatusTitle').textContent = on ? 'Protección activada' : 'Protección desactivada';
-  $('ajStatusLine').textContent = on ? 'Se bloquea sola tras 15 minutos sin uso.' : 'Sin protección no hay autobloqueo: tus notas se guardan sin cifrar.';
+  $('ajStatusLine').textContent = on ? (globalThis.Capacitor?.isNativePlatform?.() ? 'Se bloquea sola al salir o sin uso.' : 'Se bloquea sola tras 15 minutos sin uso.') : 'Sin protección no hay autobloqueo: tus notas se guardan sin cifrar.';
   $('ajLock').hidden = !on; $('ajProtect').hidden = on;
   const days = cfgLastBackup ? Math.max(0, Math.floor((Date.now() - cfgLastBackup) / 86400000)) : null;
   $('ajLastCopy').textContent = days === null ? 'Todavía no preparaste ninguna copia.'

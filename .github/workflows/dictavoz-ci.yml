@@ -31,6 +31,8 @@ jobs:
         run: node --test tests/dictavoz-registros.test.mjs
       - name: DictaVoz · Contrato del almacenamiento privado Android (Node)
         run: node --test tests/dictavoz-android-storage.test.mjs
+      - name: DictaVoz · APK y ajustes de seguridad Android (Node)
+        run: node --test tests/dictavoz-android-apk.test.mjs
       - name: DictaVoz UI · General (Chrome, estados simulados)
         run: node tests/dictavoz-ui-general.mjs
         timeout-minutes: 3
@@ -108,4 +110,7 @@ jobs:
         timeout-minutes: 4
       - name: DictaVoz UI · Ajustes de audio y menús en Android (Chrome)
         run: node tests/dictavoz-ui-ajustes-audio.mjs
+        timeout-minutes: 4
+      - name: DictaVoz UI · Bloqueo al salir y segundo plano (Chrome)
+        run: node tests/dictavoz-ui-segundo-plano.mjs
         timeout-minutes: 4

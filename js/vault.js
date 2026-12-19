@@ -417,6 +417,57 @@ function vaultWhenReady(fn){
   else vaultReadyFns.push(fn);
 }
 function vaultSetHooks(busy, beforeLock){ vaultBusy = busy; vaultBeforeLock = beforeLock; }
+/* Bloqueo al salir de la app (solo en la app Android). «Cubrir» tapa la pantalla y pide contraseña o huella sin cortar lo que
+   está en curso; el bloqueo real (se borran las claves de la memoria) se completa cuando ya no queda nada sonando ni trabajando. */
+let vaultCovered = false, vaultLocking = false, vaultHiddenAt = 0, vaultHiddenLimit = 0, vaultExternalAt = 0;
+const VAULT_EXTERNAL_START_MS = 10000, VAULT_EXTERNAL_MAX_MS = 5 * 60 * 1000;
+const vaultIsNative = () => !!globalThis.Capacitor?.isNativePlatform?.();
+/* La app misma está por abrir otra pantalla (elegir o guardar un archivo, compartir, huella): eso no es «salir». */
+function vaultExternal(){ vaultExternalAt = Date.now(); }
+function vaultExternalDone(){ vaultExternalAt = 0; }
+function vaultLockDelay(){
+  const v = vaultEl('lockAfter')?.value || 'exit';
+  return v === 'exit' ? 0 : Number(v) * 60000;
+}
+function vaultMustWait(){
+  return vaultBusy() || (typeof e3Active === 'function' && e3Active()) || !vaultEl('vaultRecoveryBox').hidden;
+}
+function vaultTryLock(){
+  if (!vaultCovered || vaultLocking || vault.state !== 'open' || vaultPrivacyHold || vaultMustWait()) return;
+  vaultLocking = true;   // el guardado puede tardar: no empezar un segundo bloqueo encima
+  void vaultLockNow(true).finally(() => { vaultLocking = false; });
+}
+function vaultRequireLock(){
+  if (vault.state !== 'open' || vaultPrivacyHold) return;
+  if (!vaultCovered) { vaultCovered = true; vaultShowLock(); }
+  // Después: al salir, otros manejadores también guardan el borrador y dejarían «superado» el guardado del bloqueo.
+  setTimeout(vaultTryLock, 0);
+}
+function vaultUncover(){
+  vaultCovered = false; vaultEl('vaultLock').hidden = true; vaultSetInert(false);
+  vaultEl('vaultLockPass').value = ''; vaultEl('vaultLockMsg').textContent = ''; vaultLastActivity = Date.now();
+}
+function vaultOnVisibility(){
+  if (!vaultIsNative()) return;
+  if (document.visibilityState === 'hidden') {
+    vaultHiddenAt = Date.now();
+    const external = Date.now() - vaultExternalAt < VAULT_EXTERNAL_START_MS;
+    vaultHiddenLimit = external ? VAULT_EXTERNAL_MAX_MS : vaultLockDelay();
+    if (vaultHiddenLimit === 0) vaultRequireLock();
+  } else {
+    vaultExternalAt = 0;
+    if (vaultHiddenAt && Date.now() - vaultHiddenAt >= vaultHiddenLimit) vaultRequireLock();
+    vaultHiddenAt = 0;
+  }
+}
+/* Borra la caché de recursos de la WebView antes de recargar. Si tarda o falla, el bloqueo sigue igual. */
+async function vaultClearWebCache(){
+  const nav = vaultIsNative() && globalThis.Capacitor.Plugins?.DictaVozNavigation;
+  if (!nav?.clearCache) return;
+  // Ya no hay claves: mientras se limpia, no dejar usar ni «destapar» la pantalla que está por recargarse.
+  vaultShowLock(); vaultEl('vaultLock').inert = true;
+  try { await Promise.race([nav.clearCache(), new Promise(res => setTimeout(res, 1500))]); } catch (e) {}
+}
 const vaultEl = id => document.getElementById(id);
 function vaultAndroidBioPlugin(){
   const cap = globalThis.Capacitor;
@@ -441,8 +492,9 @@ function vaultShowLock(){
   document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch (e) {} });
   const box = vaultEl('vaultLock'); box.hidden = false; box.inert = false; vaultSetInert(true);
   vaultEl('vaultLockTitle').textContent = vaultPrivacyHold ? 'DictaVoz está oculta' : 'DictaVoz está bloqueada';
+  vaultEl('vaultRecoverForm').hidden = true;
   const broken = vault.state === 'broken';
-  vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold;
+  vaultEl('vaultLockForm').hidden = broken; vaultEl('vaultRecoverOpen').hidden = broken || vaultPrivacyHold || vaultCovered;
   vaultEl('vaultLockMsg').textContent = broken ? 'Los datos de la protección están dañados. No se modificó nada: no borres los datos del sitio y pedí ayuda revisando SEGURIDAD.md.' : '';
   const canBio = !!(vault.header && ((vault.header.android && vaultAndroidBioPlugin()) || vault.header.bio));
   vaultEl('vaultBioUnlock').hidden = broken || vaultPrivacyHold || !canBio;
@@ -484,7 +536,7 @@ async function vaultAfterUnlock(){
    Sin cuota libre el usuario debe recuperar espacio y confirmar el borrador antes de salir. */
 function vaultHoldPrivate(){
   if (vaultPrivacyHold) return;
-  vaultPrivacyHold = true;
+  vaultPrivacyHold = true; vaultCovered = false;
   vaultShowLock();
   vaultEl('vaultLockMsg').textContent = 'No se pudo guardar el borrador. Se ocultó la pantalla por privacidad, pero la bóveda sigue abierta en memoria para no perderlo. Ingresá la contraseña para recuperarlo, liberá espacio y guardá antes de cerrar.';
 }
@@ -495,7 +547,7 @@ async function vaultLockNow(auto = false){
   e3Stop();
   // No descartar el texto visible si el borrador todavía no llegó a disco.
   let draftReady = false;
-  try { draftReady = await vaultBeforeLock(); } catch (e) {}
+  try { draftReady = await vaultBeforeLock() || await vaultBeforeLock(); } catch (e) {}   // un guardado simultáneo puede superar al primero
   if (!draftReady) {
     if (auto) vaultHoldPrivate();
     else notify('No se bloqueó: el borrador no pudo guardarse. Liberá espacio o cerrá la otra pestaña y volvé a intentar.');
@@ -513,6 +565,7 @@ async function vaultLockNow(auto = false){
     return false;
   }
   vault.state = 'locked'; vault.cache = new Map(); vault.key = null; vault.audioKey = null;
+  if (typeof vaultClearWebCache === 'function') await vaultClearWebCache();
   if (vault.exitAfterLock) {
     vaultSetInert(true);
     try { await globalThis.Capacitor.Plugins.DictaVozNavigation.exit(); } catch (_) {}
@@ -538,7 +591,8 @@ async function vaultBioRegister(dek){
       throw err;
     }
     const prevAlias = vault.header && vault.header.android && vault.header.android.alias;
-    const wrapped = await nativeBio.wrapKey({dek: vb64(dek), aad: vb64(vaultAad(vault.header.id, 'clave-android'))});
+    vaultExternal();
+    const wrapped = await nativeBio.wrapKey({dek: vb64(dek), aad: vb64(vaultAad(vault.header.id, 'clave-android'))}).finally(vaultExternalDone);
     try { await vault.addAndroidBio(wrapped); }
     catch (e) { await nativeBio.deleteKey({alias: wrapped.alias}).catch(() => {}); throw e; }
     if (prevAlias && prevAlias !== wrapped.alias) await nativeBio.deleteKey({alias: prevAlias}).catch(() => {});
@@ -566,7 +620,7 @@ function vaultRefreshPanel(){
   { const c = vaultEl('copiaContenido'), o = vaultEl('copiaOffHint'); if (c) c.hidden = vault.state !== 'off' && vault.state !== 'open'; if (o) o.hidden = vault.state !== 'off'; }   // copia completa de audio sin protección (beta)
   vaultEl('vaultStatus').textContent = vault.state === 'off'
     ? 'Desactivada: las notas, borradores, personas y diccionario se guardan sin cifrar en este navegador.'
-    : 'Activada: notas, borrador, deshacer, personas y diccionario se guardan cifrados (AES-256). Se bloquea tras 15 minutos sin uso. Los audios nuevos se cifran; los audios que ya estaban SIN CIFRAR no se convierten automáticamente, aunque estén en Cuadernos.';
+    : 'Activada: notas, borrador, deshacer, personas y diccionario se guardan cifrados (AES-256). ' + (vaultIsNative() ? 'Se bloquea al salir (según «Bloqueo automático») o tras 15 minutos sin uso.' : 'Se bloquea tras 15 minutos sin uso.') + ' Los audios nuevos se cifran; los audios que ya estaban SIN CIFRAR no se convierten automáticamente, aunque estén en Cuadernos.';
   if (on) {
     const hasBio = !!(vault.header.bio || vault.header.android);
     vaultEl('vaultBioAdd').hidden = hasBio; vaultEl('vaultBioRemove').hidden = !hasBio;
@@ -678,7 +732,10 @@ function vaultInitUI(){
     ev.preventDefault();
     const btn = vaultEl('vaultLockGo'); btn.disabled = true; vaultEl('vaultLockMsg').textContent = 'Comprobando…';
     try {
-      if (vaultPrivacyHold) {
+      if (vaultCovered) {
+        const dek = await vault.checkPassword(vaultEl('vaultLockPass').value); dek.fill(0);
+        vaultUncover();
+      } else if (vaultPrivacyHold) {
         // No recargar ni abrir de nuevo la bóveda: su caché contiene el borrador aún no confirmado.
         const dek = await vault.checkPassword(vaultEl('vaultLockPass').value); dek.fill(0);
         vaultPrivacyHold = false; vaultEl('vaultLock').hidden = true; vaultSetInert(false);
@@ -694,6 +751,12 @@ function vaultInitUI(){
     vaultEl('vaultLockMsg').textContent = 'Esperando la huella…';
     try {
       const h = vault.header, nativeBio = vaultAndroidBioPlugin();
+      if (vaultCovered && h && h.android && nativeBio) {
+        vaultExternal();
+        const r = await nativeBio.unwrapKey({alias: h.android.alias, iv: h.android.box.iv, ct: h.android.box.ct, aad: vb64(vaultAad(h.id, 'clave-android'))}).finally(vaultExternalDone);
+        vunb64(r.dek, 128).fill(0);
+        vaultUncover(); return;
+      }
       if (h && h.android && nativeBio) {
         await vault.unlockAndroidBio(async (entry, aad) => {
           const r = await nativeBio.unwrapKey({alias: entry.alias, iv: entry.box.iv, ct: entry.box.ct, aad: vb64(aad)});
@@ -805,16 +868,20 @@ function vaultInitUI(){
       vaultRefreshPanel(); vaultPanelMsg(origN > 0 ? 'Protección quitada y originales eliminados. Los datos quedaron sin cifrar.' : 'Protección quitada. Los datos quedaron sin cifrar en este navegador.');
     } catch (e) { vaultPanelMsg(vaultFriendly(e)); }
   });
-  // Bloqueo automático tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.
+  // Bloqueo automático: al salir (app Android) y tras 15 minutos sin uso. Grabar o transcribir cuenta como uso.
   const touch = () => { vaultLastActivity = Date.now(); };
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, touch, {capture: true, passive: true}));
   const check = () => {
     if (vault.state !== 'open' || vaultPrivacyHold) return;
     if (vaultBusy()) { touch(); return; }
-    if (Date.now() - vaultLastActivity >= VAULT_IDLE_MS) void vaultLockNow(true);
+    // En segundo plano (app Android) se espera a que termine el audio; a la vista rige D11: no se frena por reproducir.
+    if (vaultIsNative() && document.visibilityState === 'hidden') { if (Date.now() - vaultLastActivity >= VAULT_IDLE_MS) vaultRequireLock(); }
+    else if (Date.now() - vaultLastActivity >= VAULT_IDLE_MS) void vaultLockNow(true);
   };
   setInterval(check, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  document.addEventListener('visibilitychange', () => { vaultOnVisibility(); if (document.visibilityState === 'visible') check(); });
+  document.addEventListener('click', ev => { if (ev.target?.matches?.('input[type=file]')) vaultExternal(); }, true);
+  setInterval(vaultTryLock, 2000);
   if (vault.state === 'locked' || vault.state === 'broken') vaultShowLock();
   vaultRefreshPanel();
 }

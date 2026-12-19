@@ -168,6 +168,7 @@ function updateDockRecording(){
 $('studioDockPause').addEventListener('click',()=>$('pause').click());
 $('studioDockStop').addEventListener('click',()=>$('rec').click());
 function stopUI(){
+  recordingService(false);
   recording = false; endClock(); paused = false; clearInterval(clockT); clockT = null;
   $('captureWarning').hidden = true; $('captureWarning').textContent = '';
   $('lv').style.display = 'none'; $('lvTxt').textContent = ''; $('rec').classList.remove('on'); $('rec').textContent = 'Grabar';
@@ -189,6 +190,24 @@ function micErrorMessage(e){
   }
   return 'No se pudo usar el micrófono: ' + (e && e.message ? e.message : e);
 }
+// «Detener» de la notificación: la decisión ya está tomada, no vuelve a preguntar (la pantalla puede estar apagada).
+let stopFromNotification = false;
+window.addEventListener('dictavozStopRecording', () => {
+  if (!recording) return recordingService(false);
+  stopFromNotification = true;
+  try { void $('rec').onclick(); } finally { stopFromNotification = false; }
+});
+// Aviso nativo (AudioRecordingCallback): Android silenció o devolvió el micrófono.
+window.addEventListener('dictavozMicSilenced', () => {
+  if (!recording) return;
+  micSilenced = true; refreshCaptureWarning();
+  logDiag('Micrófono silenciado por Android o por otra app.'); flash('⚠ Micrófono silenciado: no se está grabando tu voz.');
+});
+window.addEventListener('dictavozMicRestored', () => {
+  if (!micSilenced) return;
+  micSilenced = false; refreshCaptureWarning();
+  logDiag('El micrófono volvió a estar disponible.'); flash('El micrófono volvió. Revisá si faltó algo.');
+});
 $('rec').onclick = async () => {
   if (!recording) {
     if (k2ReplaceMark()) {setStatus('Terminá la restauración antes de comenzar una grabación.');return;}
@@ -214,7 +233,7 @@ $('rec').onclick = async () => {
     $('rec').disabled = false;
     updateDockRecording();
   } else {
-    if (elapsedMs() > 60000 && !confirm('¿Detener la grabación? Lleva ' + fmtClock(elapsedMs()) + '.')) return;
+    if (!stopFromNotification && elapsedMs() > 60000 && !confirm('¿Detener la grabación? Lleva ' + fmtClock(elapsedMs()) + '.')) return;
     if (recEng === 'native') { stopNative(); return; }
     recording = false; stopUI();
     stopWhisper();
@@ -343,6 +362,7 @@ function loadCfg(){
       if (!cfgMicRaw && (!c.mic || c.mic === 'std')) $('mic').value = 'raw';
       cfgMicRaw = true;
     }
+    if (c.lockAfter && hasOpt($('lockAfter'), c.lockAfter)) $('lockAfter').value = c.lockAfter;
     if (c.eng) { const r = document.querySelector('input[name=eng][value=' + c.eng + ']'); if (r && !r.disabled) r.checked = true; }
     if (typeof c.replace === 'boolean') $('replace').checked = c.replace;
     if (typeof c.saveAudio === 'boolean') $('saveAudio').checked = c.saveAudio;
@@ -351,10 +371,10 @@ function loadCfg(){
   syncCompatOption();
   ajRefresh();
 }
-const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgMicRaw ? {micRaw:true} : {}), ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
+const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgMicRaw ? {micRaw:true} : {}), ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
 $('textSize').addEventListener('change', () => { applyTextSize($('textSize').value); if (!saveCfg()) flash('El tamaño se aplicó, pero este navegador no permitió guardar el ajuste.'); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(themePref()); if (!saveCfg()) flash('La apariencia se aplicó, pero este navegador no permitió guardar el ajuste.'); }));
-['model', 'accel', 'mic', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
+['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
 $('listPreview').addEventListener('change', () => { saveCfg(); renderConv(); });   // B3: campo opcional de la configuración existente; solo cambia lo que se muestra
 document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { setStatus(''); saveCfg(); updateModelHint(); }));
 
@@ -658,7 +678,8 @@ function correctionCanRemember(text,start,end){
   const descriptions = {
     theme:['Fondo claro y tonos verdes.','Fondo oscuro y acentos turquesa.','Sigue la apariencia del sistema.'],
     mic:['Reduce ruido y eco.','Regula el nivel de la voz.','Graba sin filtros.'],
-    accel:['Elige el motor disponible.','Si la transcripción falla.']
+    accel:['Elige el motor disponible.','Si la transcripción falla.'],
+    lockAfter:['Al cambiar de app o apagar la pantalla.','Si volvés antes, sigue abierta.','Si volvés antes, sigue abierta.','Si volvés antes, sigue abierta.']
   };
   function refresh(){
     for (const btn of triggers){
@@ -669,11 +690,13 @@ function correctionCanRemember(text,start,end){
   }
   $('ajAppearance').hidden = true;
   $('textSize').closest('.aj-field').hidden = true;
-  for (const id of ['mic','accel']){
+  for (const id of ['mic','accel','lockAfter']){
     $(id).hidden = true;
     document.querySelector('label[for="'+id+'"]').hidden = true;
     new MutationObserver(refresh).observe($(id),{attributes:true,attributeFilter:['disabled']});
   }
+  // El bloqueo al salir solo existe en la app Android.
+  $('pick-lockAfter').hidden = !globalThis.Capacitor?.isNativePlatform?.();
   $('hfClose').onclick = () => sheet.close();
   for (const btn of triggers){
     btn.setAttribute('aria-haspopup','dialog');
