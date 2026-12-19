@@ -1,3 +1,10 @@
+## 19/12/2026 · Claude · Pedido B: notificación de reproducción con estilo de reproductor (`claude/notificacion-medios`, sin unir a `main`)
+
+- **Base:** `main` tras unir `feat/apk-audio-seguridad` (PR #121, con OK de Ignacio).
+- **`PlaybackService.java`:** la notificación pasa de una común con `addAction(...)` a `Notification.MediaStyle` con `setShowActionsInCompactView(0, 1)`: «Pausar/Reanudar» y «Detener» se ven **sin expandirla**. Se usan las clases de Android (`Notification.Builder`, sin `NotificationCompat`), así que no se suma ninguna librería. Sin cambios en el texto (no muestra título ni contenido de las notas), el canal, `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, `ACTION_AUDIO_BECOMING_NOISY` ni las acciones. `RecordingService.java` no se tocó.
+- **Prueba (`BackgroundTest.java`):** nueva comprobación en el emulador: la notificación del servicio es de estilo `MediaStyle` (`dumpsys notification`). Se mantienen las demás.
+- **Tres niveles:** (a) código en la rama; (b) CI de la PR con el emulador Android 15 (aquí no se pudo compilar el APK); (c) **no probado en el Motorola G56 5G**.
+
 ## 18/12/2026 · Claude · Pedido A: micrófono por defecto, «Compatibilidad» escondida y cierre de hojas al tocar el fondo (`claude/friendly-ptolemy-ll9sea`, sin unir a `main`)
 
 - **Base:** `main` tras unir `fix/volumen-bajo-y-reintento` (PR #120, con OK de Ignacio).
