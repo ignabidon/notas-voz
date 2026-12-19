@@ -1,3 +1,10 @@
+## 19/12/2026 · Claude · Pedido B: notificación de reproducción con estilo de reproductor (`claude/notificacion-medios`, sin unir a `main`)
+
+- **Base:** `main` tras unir `feat/apk-audio-seguridad` (PR #121, con OK de Ignacio).
+- **`PlaybackService.java`:** la notificación pasa de una común con `addAction(...)` a `Notification.MediaStyle` con `setShowActionsInCompactView(0, 1)`: «Pausar/Reanudar» y «Detener» se ven **sin expandirla**. Se usan las clases de Android (`Notification.Builder`, sin `NotificationCompat`), así que no se suma ninguna librería. Sin cambios en el texto (no muestra título ni contenido de las notas), el canal, `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, `ACTION_AUDIO_BECOMING_NOISY` ni las acciones. `RecordingService.java` no se tocó.
+- **Prueba (`BackgroundTest.java`):** nueva comprobación en el emulador: la notificación del servicio es de estilo `MediaStyle` (`dumpsys notification`). Se mantienen las demás.
+- **Tres niveles:** (a) código en la rama; (b) CI de la PR con el emulador Android 15 (aquí no se pudo compilar el APK); (c) **no probado en el Motorola G56 5G**.
+
 ## 18/12/2026 · Claude · Audio flojo: realce de volumen y sin reintento lento tras un bucle (`fix/volumen-bajo-y-reintento`, sin unir a `main`)
 
 - **Origen:** pruebas de Ignacio en el Motorola G56 5G (dictado de 20–30 s contando números): 2 a 3 palabras transcriptas, volumen máximo entre 0,05 y 0,19, y en un caso «9» repetido 222 veces tras 107 s de espera. Pasó igual en su app instalada de siempre: no depende de las mejoras de `feat/apk-audio-seguridad`.

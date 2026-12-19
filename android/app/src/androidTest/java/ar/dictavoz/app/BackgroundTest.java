@@ -151,6 +151,13 @@ public class BackgroundTest {
             js(tone(25));
             waitJs("window.__s && !__s.audio.paused && __s.audio.currentTime>0.5", "No reproduce");
             waitService("PlaybackService", 0x2);
+            // La notificación es de estilo reproductor: los botones «Pausar» y «Detener» se ven sin expandirla.
+            waitShell("La notificación de reproducción no es de estilo reproductor", () -> {
+                for (String record : shell("dumpsys notification --noredact").split("NotificationRecord\\(")) {
+                    if (record.contains("pkg=" + pack) && record.contains("Notification$MediaStyle")) return null;
+                }
+                return "sin MediaStyle";
+            });
             waitShell("La WebView no pidió AudioFocus", () -> { String f = focusStack(); return f.contains(pack) ? null : f; });
 
             toBackground();
