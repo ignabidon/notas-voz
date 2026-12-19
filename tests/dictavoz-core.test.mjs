@@ -1010,7 +1010,7 @@ test('ergonomía: barra de Texto conserva acceso a Grabar y controles de grabaci
 test('ergonomía: guardar tamaño conserva configuración anterior y comunica fallo de persistencia',()=>{
   const line=html.match(/const saveCfg = \(\) => \{[^\n]+/)[0];let saved=null;
   const values={textSize:'large',model:'Xenova/whisper-small',accel:'cpu',mic:'raw'};
-  const make=storage=>new Function('localStorage','$','eng','CKEY','cfgLastBackup',line+';return saveCfg;')(storage,id=>({value:values[id],checked:true}),()=> 'whisper','notasvoz.gamma.cfg.v1',0);   // U16: saveCfg lee cfgLastBackup (fecha de la última copia)
+  const make=storage=>new Function('localStorage','$','eng','CKEY','cfgMicRaw','cfgLastBackup',line+';return saveCfg;')(storage,id=>({value:values[id],checked:true}),()=> 'whisper','notasvoz.gamma.cfg.v1',false,0);   // U16: saveCfg lee cfgLastBackup (fecha de la última copia)
   const save=make({setItem:(key,value)=>{saved={key,cfg:JSON.parse(value)};}});assert.equal(save(),true);
   assert.equal(saved.key,'notasvoz.gamma.cfg.v1');assert.equal(saved.cfg.textSize,'large');assert.equal(saved.cfg.model,values.model);assert.equal(saved.cfg.accel,'cpu');assert.equal(saved.cfg.saveAudio,true);
   assert.equal(make({setItem(){throw Error('storage blocked');}})(),false);
@@ -2485,7 +2485,7 @@ test('B3 (revisión 22/11): la burbuja permite copiar directamente; Copiar, Edit
   assert.match(html, /\.conv-actions \.conv-more\{flex:0 0 56px;min-width:56px/, 'el botón del menú mide al menos 48 px');
   // El ajuste es un campo opcional de la configuración existente: sin claves nuevas.
   assert.ok(ids.includes('listPreview'));
-  assert.match(html, /listPreview:\$\('listPreview'\)\.checked, \.\.\.\(cfgLastBackup \? \{lastBackupAt: cfgLastBackup\} : \{\}\)\}\)\);/);   // U16: lastBackupAt es el único campo nuevo
+  assert.match(html, /listPreview:\$\('listPreview'\)\.checked, \.\.\.\(cfgMicRaw \? \{micRaw:true\} : \{\}\), \.\.\.\(cfgLastBackup \? \{lastBackupAt: cfgLastBackup\} : \{\}\)\}\)\);/);   // U16: lastBackupAt es el único campo nuevo
   assert.match(html, /if \(typeof c\.listPreview === 'boolean'\) \$\('listPreview'\)\.checked = c\.listPreview;/);
   assert.match(html, /id="listPreview" class="aj-sw" checked>/, 'activada por defecto');   // U16: ahora es un interruptor
 });

@@ -1,3 +1,12 @@
+## 18/12/2026 · Claude · Pedido A: micrófono por defecto, «Compatibilidad» escondida y cierre de hojas al tocar el fondo (`claude/friendly-ptolemy-ll9sea`, sin unir a `main`)
+
+- **Base:** `main` tras unir `fix/volumen-bajo-y-reintento` (PR #120, con OK de Ignacio).
+- **A1 · Micrófono (`js/init.js`, `loadCfg`/`saveCfg`):** en la app Android (`Capacitor.isNativePlatform()`) el micrófono por defecto pasa a **«Audio natural» (`raw`)**. Instalación nueva: `raw`. Quien tenía `std` guardado: migración **única** con la marca `micRaw` dentro de la configuración existente (`notasvoz.gamma.cfg.v1`; sin claves nuevas); desde que existe la marca, cualquier elección posterior de la persona (incluida «Reducción de ruido») se respeta. Quien tenía `agc` o `raw` no se toca. «Reducción de ruido» sigue en la lista. **En la web no cambia nada** (ni valor ni marca).
+- **A2 · «Compatibilidad» (`js/init.js`, `syncCompatOption` y hoja de Ajustes):** en Android la opción `cpu` del motor se esconde salvo que sea la elegida. Sigue existiendo en el `<select>`, así que el plan B automático de `js/app.js` (que no se tocó) funciona igual; si el motor la deja elegida, se ve.
+- **A3 · Cierre al tocar el fondo (`js/init.js`, bloque «Hojas y diálogos comunes»):** portado **solo** ese bloque de `810de29` (`feat/seis-mejoras-moto`, sin tocar esa rama). Aplica a la hoja de Ajustes, mover, original, exportar y corregir; la de corregir solo se cierra si no se escribió nada. Quedan afuera las preguntas donde tocar afuera podría perder algo. No se portó `noteTools` porque en `main` es un `<details>`, no una hoja.
+- **Pruebas:** nuevo `tests/dictavoz-ui-ajustes-audio.mjs` (Chrome, Android simulado) agregado a `dictavoz-ci.yml`.
+- **Tres niveles:** (a) código en la rama; (b) pruebas Node y de Chrome del CI; (c) **no probado en el Motorola G56 5G**.
+
 ## 18/12/2026 · Claude · Audio flojo: realce de volumen y sin reintento lento tras un bucle (`fix/volumen-bajo-y-reintento`, sin unir a `main`)
 
 - **Origen:** pruebas de Ignacio en el Motorola G56 5G (dictado de 20–30 s contando números): 2 a 3 palabras transcriptas, volumen máximo entre 0,05 y 0,19, y en un caso «9» repetido 222 veces tras 107 s de espera. Pasó igual en su app instalada de siempre: no depende de las mejoras de `feat/apk-audio-seguridad`.

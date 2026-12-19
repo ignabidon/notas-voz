@@ -108,6 +108,9 @@ jobs:
       - name: DictaVoz UI · Whisper empaquetado local sin jsDelivr (Chrome)
         run: node tests/dictavoz-ui-whisper-local.mjs
         timeout-minutes: 4
+      - name: DictaVoz UI · Ajustes de audio y menús en Android (Chrome)
+        run: node tests/dictavoz-ui-ajustes-audio.mjs
+        timeout-minutes: 4
       - name: DictaVoz UI · Bloqueo al salir y segundo plano (Chrome)
         run: node tests/dictavoz-ui-segundo-plano.mjs
         timeout-minutes: 4
