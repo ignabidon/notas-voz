@@ -244,6 +244,33 @@ function autoLearn(base, edited, known) {
   return out;
 }
 
+/* Nivelador previo a la detección de voz: si la voz llega muy baja, la sube antes de decidir qué es silencio
+   (el umbral de voz tiene un tope fijo y con voz floja descartaba sílabas reales).
+   Referencia: nivel que superan el 15 % de los bloques de los últimos 8 s. Solo sube (hasta ×6) y no toca
+   lo que parece ruido de fondo (referencia < 0,012). Sube despacio y baja rápido para no saturar.
+   Modifica el bloque recibido; devuelve la ganancia aplicada. stats() informa la ganancia máxima usada. */
+function makeLeveler(rate) {
+  const keep = Math.max(10, Math.round(8 / (4096 / rate))), ring = [];
+  let gain = 1, top = 1;
+  return {
+    apply(b) {
+      let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i];
+      ring.push(Math.sqrt(s / b.length)); if (ring.length > keep) ring.shift();
+      let want = 1;
+      if (ring.length >= 10) {
+        const sorted = ring.slice().sort((x, y) => x - y);
+        const ref = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.85))];
+        if (ref >= 0.012) want = Math.min(6, Math.max(1, 0.1 / ref));
+      }
+      gain += (want - gain) * (want > gain ? 0.1 : 0.4);
+      if (gain > top) top = gain;
+      if (gain > 1.02) for (let i = 0; i < b.length; i++) { const v = b[i] * gain; b[i] = v > 0.99 ? 0.99 : v < -0.99 ? -0.99 : v; }
+      return gain;
+    },
+    stats() { return {max: top}; }
+  };
+}
+
 /* Corta la grabación en partes de hasta ~29 s, en las pausas, y comprime los silencios largos.
    Whisper procesa siempre una ventana de 30 s: cuanta más voz entra en cada ventana, menos tarda. */
 function makeSegmenter(rate, emit, o) {
@@ -252,7 +279,7 @@ function makeSegmenter(rate, emit, o) {
   const minEff = Math.round((o.minSec || 20) / d), maxEff = Math.round((o.maxSec || 29) / d);
   const earlyMin = Math.ceil(8 / d), longPause = Math.ceil(2 / d);
   const cap = Math.round((o.capSil || 0.8) / d), look = Math.round(2.5 / d), keepN = Math.ceil(0.25 / d), floorN = Math.round(8 / d);
-  let seg = [], silRun = 0; const ring = [];
+  let seg = [], silRun = 0, drop = 0, thrLo = Infinity, thrHi = 0; const ring = [];
   const rms = b => { let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); };
   /* Además de las partes de audio, entrega un resumen (info) para los diagnósticos:
      por qué se cortó, cuánta voz había, volumen máximo y ruido de fondo. No contiene audio ni texto. */
@@ -261,7 +288,9 @@ function makeSegmenter(rate, emit, o) {
     if (!a.length) return;
     const voiced = a.reduce((c, x) => c + (x.s ? 0 : 1), 0);
     const info = {why, blocks: a.length, sec: a.length * d, voiceSec: voiced * d,
-      maxRms: a.reduce((m, x) => Math.max(m, x.r), 0), noise: ring.length ? Math.min.apply(null, ring) : 0};
+      maxRms: a.reduce((m, x) => Math.max(m, x.r), 0), noise: ring.length ? Math.min.apply(null, ring) : 0,
+      dropSec: drop * d, thrMin: thrLo === Infinity ? 0 : thrLo, thrMax: thrHi};
+    drop = 0; thrLo = Infinity; thrHi = 0;
     if (voiced >= keepN) emit(a.map(x => x.d), info);
     else if (o.onSkip) o.onSkip(info);
   }
@@ -270,10 +299,12 @@ function makeSegmenter(rate, emit, o) {
       const r = rms(b); ring.push(r); if (ring.length > floorN) ring.shift();
       const thr = Math.min(0.015, Math.max(0.004, 2.5 * Math.min.apply(null, ring)));
       const s = r < thr;
+      if (thr < thrLo) thrLo = thr;
+      if (thr > thrHi) thrHi = thr;
       silRun = s ? silRun + 1 : 0;
       /* En vivo, un tramo de 8 s o más se adelanta tras 2 s de pausa solo si Whisper está libre
          (o.idle): así aprovecha tiempo ocioso sin sumar fragmentos a una cola atrasada. */
-      if (s && silRun > cap) { if (seg.length >= minEff || (o.live && seg.length >= earlyMin && silRun >= longPause && (!o.idle || o.idle()))) out(seg.length, 'silencio'); return; }
+      if (s && silRun > cap) { drop++; if (seg.length >= minEff || (o.live && seg.length >= earlyMin && silRun >= longPause && (!o.idle || o.idle()))) out(seg.length, 'silencio'); return; }
       seg.push({d: b, r, s});
       if (seg.length >= maxEff) {
         let k = seg.length - 1, best = Infinity;
@@ -283,6 +314,25 @@ function makeSegmenter(rate, emit, o) {
     },
     flush() { out(seg.length, 'manual'); }
   };
+}
+
+/* Sube el volumen de un audio flojo antes de transcribirlo (Whisper rinde peor con voz muy baja).
+   Referencia: el valor por debajo del cual está el 99 % de las muestras (no el pico, que puede ser un golpe).
+   Solo sube: máximo ×8, y no toca el silencio (referencia < 0,01) ni el audio que ya tiene buen nivel.
+   Modifica el arreglo recibido y devuelve la ganancia aplicada (1 = sin cambios). */
+function boostQuiet(a) {
+  const n = a ? a.length : 0;
+  if (n < 1600) return 1;
+  const bins = new Uint32Array(1001);
+  for (let i = 0; i < n; i++) { const v = Math.abs(a[i]); bins[v >= 1 ? 1000 : Math.floor(v * 1000)]++; }
+  const want = Math.ceil(n * 0.99);
+  let acc = 0, ref = 0;
+  for (let b = 0; b <= 1000; b++) { acc += bins[b]; if (acc >= want) { ref = (b + 1) / 1000; break; } }
+  if (ref < 0.01) return 1;
+  const gain = Math.min(8, 0.3 / ref);
+  if (gain < 1.25) return 1;
+  for (let i = 0; i < n; i++) { const v = a[i] * gain; a[i] = v > 0.99 ? 0.99 : v < -0.99 ? -0.99 : v; }
+  return gain;
 }
 
 /* Describe un texto transcripto sin guardar su contenido: cantidad de palabras y cifras,

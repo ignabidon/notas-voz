@@ -45,6 +45,11 @@ final class WhisperCpu implements AutoCloseable {
         }
     }
 
+    /** El decodificador repitió tokens sin terminar (audio muy flojo o confuso). No es una falla del motor. */
+    static final class LoopException extends IllegalStateException {
+        LoopException() { super("Límite de tokens"); }
+    }
+
     private int next(OrtSession.Result result, boolean[] excluded, boolean first) {
         FloatBuffer logits = ((OnnxTensor) result.get("logits").get()).getFloatBuffer();
         int start = logits.limit() - 51865;
@@ -80,7 +85,7 @@ final class WhisperCpu implements AutoCloseable {
                 tokens = decode(hidden, empty, no, yes,
                         Arrays.copyOfRange(prefix, prefix.length - 4, prefix.length), excluded, opts);
             }
-            if (tokens == null) throw new IllegalStateException("Límite de tokens");
+            if (tokens == null) throw new LoopException();
             return tokens;
         }
     }

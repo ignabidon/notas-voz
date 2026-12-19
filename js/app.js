@@ -1849,7 +1849,7 @@ function workerBody(){
       if (m.type === 'nativeReply') {
         const pending = pendingNative;
         pendingNative = null;
-        if (pending) m.ok ? pending.resolve(m.value) : pending.reject(new Error('Motor nativo interrumpido'));
+        if (pending) m.ok ? pending.resolve(m.value) : pending.reject(Object.assign(new Error('Motor nativo interrumpido'), {loop: m.loop === true}));
         return;
       }
       if (m.type === 'load') {
@@ -1882,10 +1882,16 @@ function workerBody(){
         const correr = async () => {
           if (optAR === opt) return asr(m.audio, opt);
           try { const x = await asr(m.audio, optAR); x.text = limpiarPrompt(x.text); return x; }
-          catch (e) { promptUnsupported = true; note('Texto de arranque rioplatense no admitido (' + String(e && e.message || e) + '): se transcribe sin él.'); return asr(m.audio, opt); }
+          catch (e) { if (e && e.loop) throw e; promptUnsupported = true; note('Texto de arranque rioplatense no admitido (' + String(e && e.message || e) + '): se transcribe sin él.'); return asr(m.audio, opt); }
         };
+        let loopHit = false;
         try { r = await correr(); }
         catch (e) {
+          if (nativeSession && e && e.loop) {
+            // Un bucle con este audio se repetiría igual con el motor lento (y tardaría minutos): no se reintenta.
+            loopHit = true; r = {text:''};
+            note('El motor entró en un bucle con este audio (suele ser muy flojo o con ruido). No se reintenta con el motor lento.');
+          } else {
           if (nativeSession) {
             nativeSession = null;
             await nativeCall('cancel', {}).catch(()=>{});
@@ -1897,8 +1903,9 @@ function workerBody(){
           catch (e2) { asr = null; key = ''; throw e2; }
           stage = 'transcripción';
           r = await correr();
+          }
         }
-        say({type:'result', id:m.id, text:r.text, backend:be, threads:nativeSession ? nativeThreads : 0});
+        say({type:'result', id:m.id, text:r.text, loop:loopHit, backend:be, threads:nativeSession ? nativeThreads : 0});
       }
     } catch (err) { say({type:'error', id:m.id, message:String(err && err.message || err), stage}); }
   };
@@ -1956,7 +1963,7 @@ function makeEngine(){
       if (active) w.postMessage({type:'nativeReply', ok:true, value});
     } catch (e) {
       if (active && /^DV_NATIVE_[A-Za-z_0-9]+$/.test(e?.code || '')) logDiag('Motor local: ' + e.code);
-      if (active) w.postMessage({type:'nativeReply', ok:false});
+      if (active) w.postMessage({type:'nativeReply', ok:false, loop:/^DV_NATIVE_RUN_LoopException/.test(e?.code || '')});
     }
   };
   w.onerror = e => { e.preventDefault?.(); if (active) resetEngine(engineError('motor')); };
@@ -2255,7 +2262,7 @@ function level(b){
   $('lvI').style.width = Math.min(100, Math.round(Math.sqrt(Math.sqrt(s / b.length)) * 160)) + '%';
   $('lvTxt').textContent = now < clipUntil ? 'El sonido se está saturando: alejá un poco el micrófono.' : '';
 }
-let cap = null, seg = null, jobs = [], busy = false, outstanding = 0, dead = false, gotText = false, lastMs = 0, t0 = 0, timer = null, chain = Promise.resolve(), wl = null;
+let cap = null, seg = null, leveler = null, jobs = [], busy = false, outstanding = 0, dead = false, gotText = false, lastMs = 0, t0 = 0, timer = null, chain = Promise.resolve(), wl = null;
 let processingStartedAt = 0, processingEpoch = 0;
 let stoppedAt = null;
 const lockWake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch (e) {} };
@@ -2445,16 +2452,17 @@ async function pump(){
   const n = ++segN, sec = job.a.length / 16000;
   try { await ensureModel(); } catch (e) { if (epoch !== processingEpoch || dead) return; return fail(e); }
   if (epoch !== processingEpoch || dead) return;
-  let c = '', err = '', ms = 0;
+  let c = '', err = '', ms = 0, loopHit = false, gain = 1;
   for (let k = 1; k <= 2; k++) { // un reintento por parte
     try {
       const t = Date.now(), copy = job.a.slice();
+      gain = boostQuiet(copy);
       const r = await call({type:'run', audio: copy}, [copy.buffer]);
       if (epoch !== processingEpoch || dead) return;
       if (r.threads && !diagLines.some(line => line.startsWith('Motor: Android ONNX Runtime'))) {
         logDiag('Motor: Android ONNX Runtime · hilos de cálculo configurados: ' + r.threads + ' · modelo en memoria.');
       }
-      ms = Date.now() - t; lastMs = ms; backend = r.backend || backend; c = cleanText(r.text); err = ''; break;
+      ms = Date.now() - t; lastMs = ms; backend = r.backend || backend; c = cleanText(r.text); loopHit = r.loop === true; err = ''; break;
     } catch (e) { if (epoch !== processingEpoch || dead) return; if (!ready) return fail(e); err = e.message || String(e); logDiag('#' + n + ' intento ' + k + ' falló' + (e.stage ? ' (etapa: ' + e.stage + ')' : '') + ': ' + err); }
   }
   if (epoch !== processingEpoch || dead) return;
@@ -2469,12 +2477,13 @@ async function pump(){
     if (c) { gotText = true; appendMachine(liveAnon(applyDict(c, D))); }
     if (low) warnParts++;
     if (odd) oddParts++;
-    const det = inf ? ' · voz ' + inf.voiceSec.toFixed(1) + ' s · volumen máx ' + inf.maxRms.toFixed(3) + ' · ruido ' + inf.noise.toFixed(3) + ' · corte: ' + (WHY[inf.why] || inf.why) : '';
-    logDiag('#' + n + ' · ' + sec.toFixed(1) + ' s de audio' + det + ' · ' + (ms / 1000).toFixed(1) + ' s procesando (' + where + ') · ' + words + ' palabras' + (an.digits ? ' · cifras: ' + an.digits : '') + (low ? ' ⚠ poco texto para la duración' : (!c ? ' (sin texto)' : '')) + (an.loop ? ' ⚠ texto repetitivo' : '') + (an.mostlyNumbers ? ' ⚠ casi solo números' : ''));
+    const det = inf ? ' · voz ' + inf.voiceSec.toFixed(1) + ' s · volumen máx ' + inf.maxRms.toFixed(3) + ' · ruido ' + inf.noise.toFixed(3) + ' · descartado como silencio ' + (inf.dropSec || 0).toFixed(1) + ' s · umbral ' + (inf.thrMin || 0).toFixed(3) + '–' + (inf.thrMax || 0).toFixed(3) + ' · corte: ' + (WHY[inf.why] || inf.why) : '';
+    logDiag('#' + n + ' · ' + sec.toFixed(1) + ' s de audio' + det + ' · ' + (ms / 1000).toFixed(1) + ' s procesando (' + where + ') · ' + words + ' palabras' + (an.digits ? ' · cifras: ' + an.digits : '') + (low ? ' ⚠ poco texto para la duración' : (!c ? ' (sin texto)' : '')) + (an.loop ? ' ⚠ texto repetitivo' : '') + (an.mostlyNumbers ? ' ⚠ casi solo números' : '') + (gain > 1 ? ' · volumen realzado ×' + gain.toFixed(1) : '') + (loopHit ? ' ⚠ audio muy flojo o confuso: el motor no pudo transcribirlo' : ''));
+    if (loopHit && !low) warnParts++;
   }
   busy = false; outstanding--; doneSec += job.sec || 0; if (job.pos) feed.done = job.pos; if (!err && ms) { procMs += ms; procSec += sec; } refreshStatus(); pump();
 }
-const skipDiag = info => logDiag('Parte descartada sin voz: ' + info.sec.toFixed(1) + ' s · volumen máx ' + info.maxRms.toFixed(3) + ' · ruido ' + info.noise.toFixed(3) + ' · corte: ' + (WHY[info.why] || info.why));
+const skipDiag = info => logDiag('Parte descartada sin voz: ' + info.sec.toFixed(1) + ' s · volumen máx ' + info.maxRms.toFixed(3) + ' · ruido ' + info.noise.toFixed(3) + ' · descartado como silencio ' + (info.dropSec || 0).toFixed(1) + ' s · umbral ' + (info.thrMin || 0).toFixed(3) + '–' + (info.thrMax || 0).toFixed(3) + ' · corte: ' + (WHY[info.why] || info.why));
 function onSegment(blocks, rate, info){
   armTextBadge = true;
   retainRetryAudio(blocks, rate, info);
@@ -2514,8 +2523,8 @@ async function startWhisper(){
   resetPipeline();
   capBlocks = 0; lastMicBlockAt = Date.now(); audioStoppedEarly = false;
   await recordingPrepare();
-  cap = await startCapture(b => { capBlocks++; lastMicBlockAt = Date.now(); if (paused) return; level(b); if (seg) seg.push(b); });
-  const rate = cap.rate; capRate = rate;
+  cap = await startCapture(b => { capBlocks++; lastMicBlockAt = Date.now(); if (paused) return; level(b); if (leveler) leveler.apply(b); if (seg) seg.push(b); });
+  const rate = cap.rate; capRate = rate; leveler = makeLeveler(rate);
   logDiag('Modelo ' + $('model').value.replace('Xenova/', '') + ' · aceleración ' + $('accel').value + ' · micrófono ' + $('mic').value + ' · ' + rate + ' Hz');
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
   seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
@@ -2536,6 +2545,7 @@ function stopWhisper(){
   if (mr && mr.state !== 'inactive') { try { mr._deltaStopRequested = true; mr.stop(); } catch (e) {} }
   if (cap) { stopCapture(cap); cap = null; }
   if (seg) { seg.flush(); seg = null; }
+  if (leveler) { const g = leveler.stats().max; if (g > 1.05) logDiag('Voz baja: se subió el volumen ×' + g.toFixed(1) + ' como máximo antes de detectar voz.'); leveler = null; }
   logDiag('Fin de la grabación a los ' + Math.floor(elapsedMs() / 1000) + ' s · partes pendientes: ' + outstanding + ' · audio recibido del micrófono: ' + Math.round(capBlocks * 4096 / capRate) + ' s');
   unlockWake();
   if (outstanding === 0 && !busy) maybeDone();
