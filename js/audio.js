@@ -454,13 +454,55 @@ async function anRepairPlainOnOpen(){
 /* ---------- E3: reproducción a pedido y espacio ---------- */
 let e3Current = null, e3Epoch = 0, e3PanelEpoch = 0, e3PersistAsked = false;
 const E3_PAUSE_MS = 60000;
+/* App Android: servicio en primer plano mientras hay un audio sonando o en pausa. */
+const e3Active = () => !!e3Current;
+let e3ServiceOn = false;
+function e3Service(on, isPaused = false){
+  const cap = globalThis.Capacitor, plugin = cap?.isNativePlatform?.() && cap.Plugins?.DictaVozPlayback;
+  if (!plugin || (!on && !e3ServiceOn)) return;
+  e3ServiceOn = on;
+  Promise.resolve(on ? plugin.start({paused: isPaused}) : plugin.stop())
+    .catch(() => logDiag('No se pudo ' + (on ? 'activar' : 'detener') + ' el servicio de reproducción en segundo plano.'));
+}
+/* Sigue el estado real del reproductor: también cubre las pausas que no salen de un botón (llamada, otra app, notificación). */
+function e3Watch(s){
+  s.audio.onplaying = () => {
+    if (!e3Alive(s)) return;
+    clearTimeout(s.timer);
+    s.button.textContent = 'Pausar'; s.button.setAttribute('aria-label', 'Pausar audio de esta nota');
+    e3Service(true);
+  };
+  s.audio.onpause = () => {
+    // Al cambiar de parte o al terminar también se emite «pause»: esas no son pausas.
+    if (!e3Alive(s) || s.loading || s.audio.ended || !s.audio.paused) return;
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => { if (e3Alive(s)) { e3Stop(); s.status.textContent = 'Audio liberado tras la pausa. Tocá Reproducir para volver a escucharlo.'; } }, E3_PAUSE_MS);
+    s.button.textContent = 'Reanudar'; s.button.setAttribute('aria-label', 'Reanudar audio de esta nota');
+    e3Service(true, true);
+  };
+}
+/* Órdenes de la notificación y aviso de auriculares desconectados. */
+function e3Remote(order){
+  const s = e3Current;
+  if (!s) return e3Service(false);
+  if (order === 'stop') return e3Stop();
+  if (s.loading) return;
+  if (!s.audio.paused) s.audio.pause();
+  else if (order === 'toggle') s.audio.play().catch(() => {});
+}
+window.addEventListener('dictavozPlaybackToggle', () => e3Remote('toggle'));
+window.addEventListener('dictavozPlaybackPause', () => e3Remote('pause'));
+window.addEventListener('dictavozPlaybackStop', () => e3Remote('stop'));
 function e3Stop(){
   e3Epoch++;
   const s = e3Current; e3Current = null;
   if (!s) return;
+  e3Service(false);
+  // Si la bóveda esperaba a que terminara el audio para bloquearse, ya puede hacerlo.
+  if (typeof vaultTryLock === 'function') setTimeout(vaultTryLock, 0);
   clearTimeout(s.timer);
   s.root.classList.remove('playing');
-  s.audio.onended = s.audio.onerror = s.audio.ontimeupdate = null;
+  s.audio.onended = s.audio.onerror = s.audio.ontimeupdate = s.audio.onplaying = s.audio.onpause = null;
   if (s.range) { s.range.onchange = null; s.range.disabled = true; s.range.value = '0'; }
   s.audio.pause(); s.audio.removeAttribute('src'); s.audio.load();
   if (s.url) URL.revokeObjectURL(s.url);
@@ -539,6 +581,7 @@ async function e3Play(root, entry, button, range, status, clock){
   if (convAudioWork() || copiaBusyN) { status.textContent = 'Esperá a que termine la grabación, el guardado o la copia.'; return; }
   const s = e3Current = {root, id: entry.audioId, button, range, status, clock, epoch: e3Epoch, audio: new Audio(), url: null,
     hid: vault.header && vault.header.id, plain:null, part: 0, request: 0, loading: true, timer: null};
+  e3Watch(s);
   root.classList.add('playing');
   button.disabled = true; status.textContent = 'Preparando audio…';
   try {

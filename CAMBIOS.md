@@ -9,6 +9,17 @@
 - **No incluido:** filtros del micrófono sin cambios; «Volumen automático» no se probó en el teléfono.
 - **Tres niveles:** (a) código en la rama; (b) pruebas Node (`boostQuiet` y el contrato del bucle) y CI de la rama; (c) **no probado en el Motorola G56 5G**.
 
+## 17/12/2026 · Claude · APK más chico, segundo plano y limpieza de seguridad Android (`feat/apk-audio-seguridad`, sin unir a `main`)
+
+- **Bloqueo al salir (desde `feat/seis-mejoras-moto`, D14):** la pantalla se tapa al instante; el bloqueo completo espera a que terminen grabación, transcripción, copia o audio. Ajuste «Bloqueo automático» (solo Android). Corregido un choque entre dos guardados del borrador al salir que dejaba la bóveda abierta con aviso de error (también presente en aquella rama). De esa rama **no** se trajeron: huella en dos pasos, cierre de hojas al tocar el fondo, colores de Ajustes, menú del editor ni el fragmento de audio de 3 s.
+- **Segundo plano:** servicio `microphone` para grabar y `mediaPlayback` para escuchar, con notificación sin contenido de notas; pausa al desconectar auriculares.
+- **AudioFocus:** no se pide desde Java. La WebView (Chromium) ya lo pide al reproducir (comprobado con `dumpsys audio`); un segundo pedido le quitaría el foco. Lo abandona al **detener**, no al pausar: en pausa lo conserva hasta que la app libera el audio (60 s).
+- **Micrófono silenciado:** `AudioRecordingCallback` + `isClientSilenced()` (Android 10+) con aviso en pantalla y en la notificación. La captura es de la WebView: se la reconoce por aparecer al iniciar la grabación (heurística).
+- **APK:** R8 en release, `arm64-v8a` solamente. De 140.896.950 a ~78,8 MB (sin firmar). Whisper Base sigue incluido. El motor WASM **no** se quitó: es el respaldo cuando falla el nativo y la opción «Compatibilidad».
+- **Seguridad:** sin `FileProvider` ni `file_paths.xml`; caché de la WebView borrada al bloquear; `CapacitorHttp` reemplazado por un plugin sin métodos y su ruta de proxy responde 403.
+- **Sin cambios:** formato de bóveda, cifrado, notas, copias y modelos. La versión web no cambia de comportamiento.
+- **Tres niveles:** (a) código en la rama; (b) ver CI de la rama (Node, Chrome, emulador Android 15 con APK debug y release R8); (c) **no probado en el Motorola G56 5G**.
+
 ## 15/12/2026 · Antigravity · Limpieza de documentación/ramas históricas y blindaje del diseño vigente (`chore/limpieza-docs-ramas-diseno`)
 
 - **Retiro de archivos superados:** eliminadas las 40 capturas previas a *Hilos y Fichas* (`docs/capturas/`) y los 2 prompts puntuales de noviembre (`docs/PROMPT-*.txt`).

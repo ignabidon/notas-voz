@@ -23,9 +23,11 @@ import android.widget.TextView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.WebViewListener;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -189,6 +191,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ModelManager.class);
         registerPlugin(NativeWhisper.class);
         registerPlugin(Navigation.class);
+        registerPlugin(Recording.class);
+        registerPlugin(Playback.class);
+        registerPlugin(DisabledHttp.class);
         try {
             super.onCreate(savedInstanceState);
         } catch (Throwable t) {
@@ -229,6 +234,12 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                     WebResourceResponse res = null;
+                    // Capacitor atiende esta ruta como proxy HTTP aunque su plugin esté apagado.
+                    if (request != null && request.getUrl() != null && request.getUrl().getPath() != null
+                            && request.getUrl().getPath().startsWith(Bridge.CAPACITOR_HTTP_INTERCEPTOR_START)) {
+                        return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden",
+                                new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+                    }
                     if (request != null) {
                         res = ModelManager.serveLocalModelFile(MainActivity.this, request.getUrl());
                     }

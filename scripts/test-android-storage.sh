@@ -14,7 +14,10 @@ run_case() {
   if [[ -n "$copy" ]]; then fixture_args=(-e copy "$copy"); fi
   output=$(adb shell am instrument -w -r -e class "$TEST" -e phase "$phase" "${fixture_args[@]}" "$RUN")
   printf '%s\n' "$output"
-  grep -q 'OK (1 test)' <<<"$output"
+  if ! grep -q 'OK (1 test)' <<<"$output"; then
+    echo "::error title=Falló la fase $phase::$(grep -v '^INSTRUMENTATION_STATUS' <<<"$output" | head -c 2500 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+    return 1
+  fi
 }
 adb install -r dist-storage/previous.apk
 adb install -r -t dist-storage/instrumentation.apk
@@ -35,3 +38,7 @@ trap 'adb shell cmd connectivity airplane-mode disable' EXIT
 run_case offline
 adb shell am force-stop "$P"
 run_case native
+# Segundo plano (bloqueo, reproducción, grabación, proxy cerrado): parte de una app sin datos.
+adb shell pm clear "$P" | grep -q '^Success'
+source scripts/android-case.sh
+run_instrumented "segundo plano (debug)" -e class ar.dictavoz.app.BackgroundTest

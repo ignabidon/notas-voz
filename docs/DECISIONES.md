@@ -39,6 +39,7 @@ Una fila con ID nuevo, fecha, la decisión de Ignacio lo más fiel posible y la 
 | D11 | La app se bloquea a los 15 minutos aunque suene un audio | Hecho (E3) |
 | D12 | La copia cifrada va antes del reproductor | Hecho |
 | D13 | El texto se muda al depósito grande antes de los originales. Actualizada el 17/11 (en la misma base que los audios, A9) y **reorientada el 8/12 (M1): se resuelve directamente en la app móvil personal** | **Reorientada a app móvil (M1)** |
+| D14 | **App Android (17/12):** al pasar a segundo plano la pantalla se bloquea enseguida (ajustable: 1, 5 o 15 min). El bloqueo no corta un audio que suena: las claves siguen en memoria hasta que termina, se detiene o pasa 60 s en pausa. Con la app a la vista, D11 sigue igual | En rama `feat/apk-audio-seguridad`; falta Motorola |
 
 **Descartado (16/11):** entrar con una cuenta (Gmail u otra), ligar la huella a Google, copia en Google Drive y botón directo a Google Docs. **Distribución de la app Android:** personal (y eventualmente entre conocidos, como experimental, pasando el instalador APK; sin Google Play).
 

@@ -1232,6 +1232,7 @@ function androidFileExporter(){
 }
 async function saveFileNative(file, exporter){
   const CHUNK = 512 * 1024;
+  if (typeof vaultExternal === 'function') vaultExternal();   // el selector de Android no cuenta como «salir»
   const {token} = await exporter.beginSave({name: file.name || 'DictaVoz.bin', mime: file.type || 'application/octet-stream'});
   try {
     for (let offset = 0; offset < file.size; offset += CHUNK) {
@@ -1272,7 +1273,7 @@ async function shareNote() {
   if (!pendingOk() || !anonOk()) return;
   const payload = {title: $('title').value.trim() || 'Nota', text};
   if (typeof navigator.share === 'function') {
-    try { await navigator.share(payload); flash('Se cerró la ventana de compartir.'); }
+    try { if (typeof vaultExternal === 'function') vaultExternal(); await navigator.share(payload); flash('Se cerró la ventana de compartir.'); }
     catch (e) {
       if (e && e.name === 'AbortError') return;
       try {
@@ -2233,15 +2234,16 @@ let paused = false, tAcc = 0, tRun = 0, clockT = null, markT = null, feeding = f
 let mr = null, audioOk = false, audioMime = '';
 function logDiag(x){ diagLines.push(x); $('diag').textContent = diagLines.join('\n'); }
 /* Avisos sin transcripciones ni sonido; no detienen ni descartan grabaciones. */
-function captureHealthWarning(isRecording, isPaused, now, lastBlock, queued, audioFailed, audioExpected) {
+function captureHealthWarning(isRecording, isPaused, now, lastBlock, queued, audioFailed, audioExpected, silenced = false) {
   if (!isRecording || isPaused) return '';
+  if (silenced) return '⚠ Android silenció el micrófono: lo está usando otra app o el sistema lo bloqueó. Lo que digas ahora no se graba. Cerrá la otra app; si no vuelve, detené y grabá de nuevo.';
   if (audioFailed && audioExpected) return '⚠ El navegador dejó de guardar el audio. Detené la grabación y descargá lo que se haya conservado.';
   if (lastBlock && now - lastBlock >= 7000) return '⚠ No llegan muestras del micrófono desde hace más de 7 segundos. Revisá el teléfono; detené si no se recupera.';
   if (queued >= 6) return '⚠ Whisper tiene ' + queued + ' fragmentos pendientes. Pausá para que alcance a transcribir; la grabación sigue, pero puede consumir mucha memoria.';
   return '';
 }
 function refreshCaptureWarning() {
-  const t = captureHealthWarning(recording && recEng === 'whisper', paused, Date.now(), lastMicBlockAt, outstanding, audioStoppedEarly, $('saveAudio').checked);
+  const t = captureHealthWarning(recording && recEng === 'whisper', paused, Date.now(), lastMicBlockAt, outstanding, audioStoppedEarly, $('saveAudio').checked, micSilenced);
   $('captureWarning').hidden = !t;
   $('captureWarning').textContent = t;
 }
@@ -2496,15 +2498,37 @@ function onSegment(blocks, rate, info){
     return a;
   }).then(a => { if (!dead && epoch === processingEpoch) { jobs.push({a, sec: secs, pos, info}); pump(); } }).catch(e => { if (epoch !== processingEpoch || dead) return; failedParts++; outstanding--; doneSec += secs; appendMachine('[⚠ falta una parte del audio: no se pudo preparar]'); logDiag('Parte sin preparar: ' + (e.message || e)); pump(); });
 }
+/* App Android: servicio en primer plano mientras se graba (pantalla apagada o segundo plano) y aviso de micrófono silenciado. */
+let recordingServiceOn = false, micSilenced = false;
+const recordingPlugin = () => {
+  const cap = globalThis.Capacitor;
+  return cap?.isNativePlatform?.() && cap.Plugins?.DictaVozRecording || null;
+};
+async function recordingPrepare(){
+  micSilenced = false;
+  try { await recordingPlugin()?.prepare(); } catch (e) {}
+}
+function recordingService(on, isPaused = false){
+  const plugin = recordingPlugin();
+  if (!on) micSilenced = false;
+  if (!plugin || (!on && !recordingServiceOn)) return;
+  recordingServiceOn = on;
+  Promise.resolve(on ? plugin.start({paused: isPaused}) : plugin.stop()).catch(() => {
+    logDiag('No se pudo ' + (on ? 'activar' : 'detener') + ' el servicio de grabación en segundo plano.');
+    if (on) flash('⚠ La grabación en segundo plano no se activó: dejá DictaVoz a la vista.');
+  });
+}
 async function startWhisper(){
   clearRetryAudio(); refreshRetry();
   resetPipeline();
   capBlocks = 0; lastMicBlockAt = Date.now(); audioStoppedEarly = false;
+  await recordingPrepare();
   cap = await startCapture(b => { capBlocks++; lastMicBlockAt = Date.now(); if (paused) return; level(b); if (leveler) leveler.apply(b); if (seg) seg.push(b); });
   const rate = cap.rate; capRate = rate; leveler = makeLeveler(rate);
   logDiag('Modelo ' + $('model').value.replace('Xenova/', '') + ' · aceleración ' + $('accel').value + ' · micrófono ' + $('mic').value + ' · ' + rate + ' Hz');
   logDiag(BUILD + ' · ' + ((navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[\d.]+/) || ['navegador ?'])[0]) + ' · núcleos ' + (navigator.hardwareConcurrency || '?') + ' · memoria ' + (navigator.deviceMemory ? '≥' + navigator.deviceMemory + ' GB' : '?') + ' · WebGPU ' + (navigator.gpu ? 'sí' : 'no') + ' · captura ' + (window.AudioWorkletNode ? 'AudioWorklet' : 'ScriptProcessor') + (noWorker ? ' · sin Worker' : ''));
   seg = makeSegmenter(rate, (blocks, info) => onSegment(blocks, rate, info), {live: true, idle: () => !busy && outstanding === 0 && !dead, onSkip: skipDiag});
+  recordingService(true);
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
   // En Android nativo no competir con el arranque del micrófono: pump()
   // prepara el modelo al recibir el primer fragmento, también al detener.
@@ -2610,6 +2634,7 @@ function setPaused(p){
     if (p) { if (seg) seg.flush(); $('lvI').style.width = '0'; $('lvTxt').textContent = ''; } // lo grabado hasta acá se transcribe mientras estás en pausa
     if (p) checkpointRecordedAudio('pausa');
     if (mr && mr.state !== 'inactive') { try { p ? mr.pause() : mr.resume(); } catch (e) {} }
+    recordingService(true, p);
   }
   $('pause').textContent = p ? 'Reanudar' : 'Pausar'; $('pause').classList.toggle('p', p); $('rec').classList.toggle('paused', p);
   updClock(); if (recEng === 'whisper') { refreshStatus(); updProgress(); }
