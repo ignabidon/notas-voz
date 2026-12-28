@@ -51,6 +51,10 @@
 
 APK de ~78,8 MB (antes 140,9 MB; R8 y solo `arm64-v8a`), bloqueo al salir, audio en segundo plano, aviso de micrófono silenciado y limpieza de seguridad (detalle en [CAMBIOS.md](CAMBIOS.md), D14 en [docs/DECISIONES.md](docs/DECISIONES.md)). Se prueba en el Motorola con **«DictaVoz Prueba»** (artefacto `probar-en-el-celular` de la compilación del APK), que se instala al lado de la app actual, **sin desinstalarla** y solo con datos inventados. **Falta la validación física de Ignacio y su OK para unir.**
 
+## Rama pendiente de prueba: `feat/motor-al-toque` (28/12/2026, **sin unir a `main`**)
+
+Motor **«Al toque»** (tinyasr de Telegram, el del prototipo B) y corrector de voseo dentro de la app Android, elegido de entrada; Whisper sigue disponible en Ajustes › Transcripción. APK **«DictaVoz Prueba» 110** (artefacto `DictaVoz-Prueba-110.apk`, sin .zip). En el emulador, la voz de prueba tardó 1,2 s con Al toque contra 4,1 s con Whisper Base. No incluye los Pedidos A y B (#122, #123). Licencia GPL-3.0 (ver SEGURIDAD.md). **Falta la prueba de Ignacio en el Motorola y su OK para unir.**
+
 ## Próximos pasos
 
 1. **Fase 4 · Validación física integral en el Motorola G56 5G** (datos 100 % inventados, con el último APK firmado de `main`):
