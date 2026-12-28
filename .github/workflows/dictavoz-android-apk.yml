@@ -101,12 +101,21 @@ jobs:
         if: env.CON_BASE == 'true'
         run: node scripts/fetch-whisper-base.mjs
 
+      - name: Caché del motor «Al toque» (tinyasr) verificado
+        uses: actions/cache@v4
+        with:
+          path: .cache/models/tinyasr
+          key: tinyasr-${{ hashFiles('scripts/tinyasr-manifest.json') }}
+
+      - name: Descargar y verificar SHA-256 del motor «Al toque» (tinyasr, commit fijo)
+        run: node scripts/fetch-tinyasr.mjs
+
       - name: Preparar activos web en www/ (sin docs ni tests)
         run: |
           if [ "$CON_BASE" = "true" ]; then
-            node scripts/prepare-android-web.mjs --with-whisper-base
+            node scripts/prepare-android-web.mjs --with-whisper-base --with-tinyasr
           else
-            node scripts/prepare-android-web.mjs
+            node scripts/prepare-android-web.mjs --with-tinyasr
           fi
 
       - name: Sincronizar activos con Capacitor Android

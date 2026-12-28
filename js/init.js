@@ -304,9 +304,16 @@ document.querySelectorAll('.info-toggle').forEach(button => {
 const MODEL_HELP = {
   'Xenova/whisper-tiny': 'Tiny: más liviano y generalmente más rápido; puede omitir o confundir más palabras. Ideal para pruebas.',
   'Xenova/whisper-base': 'Base: equilibrio entre precisión y velocidad. Recomendado para uso cotidiano en el celular.',
-  'Xenova/whisper-small': 'Small: prioriza la precisión, pero puede tardar bastante y usar más memoria.'
+  'Xenova/whisper-small': 'Small: prioriza la precisión, pero puede tardar bastante y usar más memoria.',
+  [ALTOQUE]: 'Al toque: el motor de Telegram. Es el más rápido y el que mejor escribe el español argentino.'
 };
 const isBundledModel = id => Array.isArray(window.DICTAVOZ_BUNDLED_MODELS) && window.DICTAVOZ_BUNDLED_MODELS.includes(id);
+// Al toque (tinyasr) solo aparece donde viene incluido: la app Android. Va primero en la lista.
+if (isBundledModel(ALTOQUE) && !hasOptEarly($('model'), ALTOQUE)) {
+  const o = document.createElement('option'); o.value = ALTOQUE; o.textContent = 'Al toque · rápida y en español argentino';
+  $('model').prepend(o);
+}
+function hasOptEarly(sel, v){ return [...sel.options].some(o => o.value === v); }
 function updateModelHint(){
   const curModel = $('model').value;
   $('modelHint').textContent = (MODEL_HELP[curModel] || '') + (isBundledModel(curModel) ? ' Incluido en la app: funciona sin internet.' : '');
@@ -319,7 +326,7 @@ function updateModelHint(){
   if (quick) {
     const motor = document.querySelector('input[name="eng"]:checked');
     const modelo = $('model').selectedOptions[0]?.textContent.split(' · ')[0] || 'Small';
-    quick.textContent = motor?.value === 'native' ? 'Dictado local' : 'Whisper · ' + modelo;
+    quick.textContent = motor?.value === 'native' ? 'Dictado local' : $('model').value === ALTOQUE ? 'Al toque' : 'Whisper · ' + modelo;
   }
 }
 if (globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper')) {
@@ -331,6 +338,7 @@ const hasOpt = (sel, v) => [...sel.options].some(o => o.value === v);
 // Preferencia visual de este navegador. No forma parte de la biblioteca ni de sus copias.
 const WELCOME_SEEN = 'dictavoz.ui.bienvenida.v1';
 let firstVisit = false;
+let altoqueStart = false;   // primera vez con Al toque incluido: queda elegido y se guarda
 let cfgLastBackup = 0;   // U16: fecha de la última copia creada (milisegundos); único dato nuevo de Ajustes, sin datos de pacientes
 function loadCfg(){
   applyTextSize('normal'); applyTheme('light');
@@ -343,7 +351,10 @@ function loadCfg(){
     if (typeof c.pVolatile === 'boolean') $('pVolatile').checked = c.pVolatile;
     if (typeof c.learnAuto === 'boolean') $('learnAuto').checked = c.learnAuto;
     if (typeof c.listPreview === 'boolean') $('listPreview').checked = c.listPreview;
-    if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
+    if (typeof c.voseo === 'boolean') $('altoqueVoseo').checked = c.voseo;
+    // Al toque pasa a ser el motor de entrada una sola vez (también al actualizar); después se respeta lo que se elija.
+    if (isBundledModel(ALTOQUE) && !c.altoque) { $('model').value = ALTOQUE; altoqueStart = true; }
+    else if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
     else if (!c.model && isBundledModel('Xenova/whisper-base')) $('model').value = 'Xenova/whisper-base';
     else if (!c.model && matchMedia('(pointer:coarse)').matches) $('model').value = 'Xenova/whisper-base'; // en celulares, la opción rápida por defecto
     if (c.accel && hasOpt($('accel'), c.accel)) $('accel').value = c.accel;
@@ -355,11 +366,12 @@ function loadCfg(){
     if (Number.isFinite(c.lastBackupAt) && c.lastBackupAt > 0) cfgLastBackup = c.lastBackupAt;
   } catch (e) {}
   ajRefresh();
+  if (altoqueStart) saveCfg();
 }
-const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
+const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, voseo:$('altoqueVoseo').checked, ...(isBundledModel(ALTOQUE) ? {altoque: 1} : {}), listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
 $('textSize').addEventListener('change', () => { applyTextSize($('textSize').value); if (!saveCfg()) flash('El tamaño se aplicó, pero este navegador no permitió guardar el ajuste.'); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(themePref()); if (!saveCfg()) flash('La apariencia se aplicó, pero este navegador no permitió guardar el ajuste.'); }));
-['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
+['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto', 'altoqueVoseo'].forEach(id => $(id).addEventListener('change', saveCfg));
 $('listPreview').addEventListener('change', () => { saveCfg(); renderConv(); });   // B3: campo opcional de la configuración existente; solo cambia lo que se muestra
 document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { setStatus(''); saveCfg(); updateModelHint(); }));
 
@@ -532,6 +544,8 @@ $('text').addEventListener('input', updWC);
 setInterval(updWC, 300);
 initErgonomics(); loadCfg(); updateModelHint();
 if (androidModelPlugin()) androidCatalogReady = initAndroidModels();
+// Al toque: se prepara apenas abre la app (unos segundos), para que la primera grabación no espere al motor.
+if (isAlToque()) setTimeout(() => { if (!recording && !busy && isAlToque()) ensureModel().catch(() => {}); }, 2500);
 function finishWelcome(){
   if ($('firstWelcome').hidden) return;
   $('firstWelcome').hidden = true;

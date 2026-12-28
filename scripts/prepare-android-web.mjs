@@ -10,6 +10,7 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const WWW = join(ROOT, 'www');
 const CACHE_DIR = resolve(process.env.DICTAVOZ_MODEL_CACHE || join(ROOT, '.cache', 'models'));
 const WITH_BASE = process.argv.includes('--with-whisper-base');
+const WITH_TINYASR = process.argv.includes('--with-tinyasr');
 
 const ALLOWED_RUNTIME = ['index.html', 'css', 'js', 'vendor'];
 const FORBIDDEN_TOP = ['docs', 'tests', 'scripts', 'android', '.git', '.github', 'node_modules', 'README.md', 'CAMBIOS.md', 'AGENTS.md', 'SEGURIDAD.md'];
@@ -37,6 +38,23 @@ function verifyAndCopyWhisperBase() {
   return manifest.model;
 }
 
+// Motor «Al toque» (tinyasr, GPL-3.0): se copia a www/models/tinyasr/ solo si cada archivo coincide con el manifiesto.
+function verifyAndCopyTinyasr() {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'scripts', 'tinyasr-manifest.json'), 'utf8'));
+  const src = join(CACHE_DIR, manifest.model), dst = join(WWW, 'models', 'tinyasr');
+  mkdirSync(dst, { recursive: true });
+  for (const [name, expected] of Object.entries(manifest.files)) {
+    const file = join(src, name);
+    if (!existsSync(file)) throw new Error(`Falta ${name} de tinyasr en caché. Ejecutá primero node scripts/fetch-tinyasr.mjs`);
+    const buf = readFileSync(file);
+    if (buf.length !== expected.bytes || createHash('sha256').update(buf).digest('hex') !== expected.sha256) {
+      throw new Error(`SHA-256 inválido al empaquetar ${name}`);
+    }
+    writeFileSync(join(dst, name), buf);
+  }
+  return manifest.model;
+}
+
 rmSync(WWW, { recursive: true, force: true });
 mkdirSync(WWW, { recursive: true });
 
@@ -58,6 +76,9 @@ writeFileSync(androidIndex, entry);
 const bundled = [];
 if (WITH_BASE) {
   bundled.push(verifyAndCopyWhisperBase());
+}
+if (WITH_TINYASR) {
+  bundled.push(verifyAndCopyTinyasr());
 }
 
 writeFileSync(
