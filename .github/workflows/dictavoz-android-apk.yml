@@ -250,6 +250,15 @@ jobs:
           path: dist-prueba/*.apk
           retention-days: 14
 
+      # El mismo APK, sin .zip: desde el celular se baja e instala directo (hace falta la sesión de GitHub).
+      - name: Subir «DictaVoz Prueba» sin comprimir
+        uses: actions/upload-artifact@v7
+        with:
+          name: DictaVoz-Prueba-${{ github.run_number }}.apk
+          path: dist-prueba/DictaVoz-Prueba-${{ github.run_number }}.apk
+          archive: false
+          retention-days: 14
+
   probar-arranque-emulador:
     needs: compilar-apk
     runs-on: ubuntu-latest
