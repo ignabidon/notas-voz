@@ -53,6 +53,10 @@ test('Al toque: archivos fijados por commit y SHA-256, descargados y empaquetado
   const prep = read('scripts/prepare-android-web.mjs');
   assert.match(prep, /--with-tinyasr/);
   assert.match(prep, /SHA-256 inválido al empaquetar/);
+  // Android quita «.gz» de los activos: los modelos viajan como «.gzip.bin» y la app los pide con ese nombre.
+  assert.match(prep, /name\.replace\(\/\\\.gz\$\/, '\.gzip\.bin'\)/);
+  const app = read('js/app.js');
+  for (const f of ['silero_vad.onnx.gzip.bin', 'en-es-it-pt.tzf.gzip.bin', 'tinyasr-relaxed.wasm', 'tinyasr.wasm']) assert.ok(app.includes("altoqueAsset('" + f + "'"), f);
   const wf = read('.github/workflows/dictavoz-android-apk.yml');
   assert.match(wf, /node scripts\/fetch-tinyasr\.mjs/);
   assert.match(wf, /prepare-android-web\.mjs --with-whisper-base --with-tinyasr/);

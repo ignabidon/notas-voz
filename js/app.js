@@ -2064,8 +2064,8 @@ function makeAlToqueEngine(){
     return loading = (async () => {
       const [w1, vad, modelo] = await Promise.all([
         altoqueAsset('tinyasr-relaxed.wasm'),
-        altoqueAsset('silero_vad.onnx.gz'),
-        altoqueAsset('en-es-it-pt.tzf.gz', p => reply({type:'progress', progress: p * 100}))
+        altoqueAsset('silero_vad.onnx.gzip.bin'),
+        altoqueAsset('en-es-it-pt.tzf.gzip.bin', p => reply({type:'progress', progress: p * 100}))
       ]);
       const wasm = WebAssembly.validate(w1) ? w1 : await altoqueAsset('tinyasr.wasm');
       await ask({t: 'iniciar', wasm, vad, modelo}, [vad, modelo]);

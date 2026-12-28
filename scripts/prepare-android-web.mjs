@@ -50,7 +50,8 @@ function verifyAndCopyTinyasr() {
     if (buf.length !== expected.bytes || createHash('sha256').update(buf).digest('hex') !== expected.sha256) {
       throw new Error(`SHA-256 inválido al empaquetar ${name}`);
     }
-    writeFileSync(join(dst, name), buf);
+    // Android quita «.gz» de los nombres al empaquetar los activos (y el archivo deja de encontrarse): se guardan como «.gzip.bin».
+    writeFileSync(join(dst, name.replace(/\.gz$/, '.gzip.bin')), buf);
   }
   return manifest.model;
 }
