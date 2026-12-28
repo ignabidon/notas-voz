@@ -353,7 +353,8 @@ function loadCfg(){
     if (typeof c.listPreview === 'boolean') $('listPreview').checked = c.listPreview;
     if (typeof c.voseo === 'boolean') $('altoqueVoseo').checked = c.voseo;
     // Al toque pasa a ser el motor de entrada una sola vez (también al actualizar); después se respeta lo que se elija.
-    if (isBundledModel(ALTOQUE) && !c.altoque) { $('model').value = ALTOQUE; altoqueStart = true; }
+    // En una instalación sin ajustes no se guarda nada al abrir: así sigue contando como vacía para restaurar una copia.
+    if (isBundledModel(ALTOQUE) && !c.altoque) { $('model').value = ALTOQUE; altoqueStart = savedConfig !== null; }
     else if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
     else if (!c.model && isBundledModel('Xenova/whisper-base')) $('model').value = 'Xenova/whisper-base';
     else if (!c.model && matchMedia('(pointer:coarse)').matches) $('model').value = 'Xenova/whisper-base'; // en celulares, la opción rápida por defecto
@@ -368,7 +369,7 @@ function loadCfg(){
   ajRefresh();
   if (altoqueStart) saveCfg();
 }
-const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, voseo:$('altoqueVoseo').checked, ...(isBundledModel(ALTOQUE) ? {altoque: 1} : {}), listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
+const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, ...(isBundledModel(ALTOQUE) ? {voseo:$('altoqueVoseo').checked, altoque: 1} : {}), listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
 $('textSize').addEventListener('change', () => { applyTextSize($('textSize').value); if (!saveCfg()) flash('El tamaño se aplicó, pero este navegador no permitió guardar el ajuste.'); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(themePref()); if (!saveCfg()) flash('La apariencia se aplicó, pero este navegador no permitió guardar el ajuste.'); }));
 ['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto', 'altoqueVoseo'].forEach(id => $(id).addEventListener('change', saveCfg));

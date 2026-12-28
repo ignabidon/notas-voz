@@ -68,7 +68,8 @@ test('Al toque: motor local en su propio Worker, sin red y con el mismo contrato
   // La opción solo aparece donde el motor viene incluido (la app Android), y se elige una sola vez de entrada.
   assert.match(init, /if \(isBundledModel\(ALTOQUE\) && !hasOptEarly\(\$\('model'\), ALTOQUE\)\)/);
   assert.match(init, /if \(isBundledModel\(ALTOQUE\) && !c\.altoque\) \{ \$\('model'\)\.value = ALTOQUE;/);
-  assert.match(init, /voseo:\$\('altoqueVoseo'\)\.checked/);
+  assert.match(init, /\.\.\.\(isBundledModel\(ALTOQUE\) \? \{voseo:\$\('altoqueVoseo'\)\.checked, altoque: 1\} : \{\}\)/, 'en la web la configuración no suma campos');
+  assert.match(init, /altoqueStart = savedConfig !== null;/, 'una instalación vacía sigue vacía al abrir');
   assert.match(html, /<script src="js\/criollo\.js"><\/script>\n<script src="js\/bundled-models\.js"><\/script>/);
   assert.match(html, /id="altoqueVoseo"/);
 });
