@@ -1239,3 +1239,30 @@ body[data-view="grabacion"] .recrow .record-caption-label{line-height:1.35;font-
    (antes: 42 px de alto fijo con el editor ampliado). Solo tamaños; sin colores nuevos. */
 .studio-dock #flash{font-size:max(14px,calc(14px * var(--text-scale)));max-height:min(40vh,14em)}
 body.conv-editor-expanded .studio-dock #flash{max-height:min(30vh,12em)}
+
+/* Pulido visual (29/12/2026): solo jerarquía, alineación y aire usando variables del tema. */
+/* 1. Cabecera: «En este dispositivo» como etiqueta tranquila, sin aspecto de botón. */
+.top .pill{background:transparent;border:0;padding:4px 0;min-height:0;color:var(--mut);font-weight:600;font-size:13px}
+/* 2. Burbuja de nota: hora + «Copiar» + «⋯» en una sola fila compacta, protagonismo para el texto. */
+body[data-view="transcripcion"] .conv-meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:0;margin-bottom:8px;padding:0;border:0}
+body[data-view="transcripcion"] .conv-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-view="transcripcion"] .conv-meta .conv-actions{flex:0 0 auto;width:auto;margin:0 0 0 auto;gap:4px}
+body[data-view="transcripcion"] .conv-meta .conv-actions button{background:transparent;border:1px solid var(--line);color:var(--mut);min-height:48px;padding:0 10px;font-weight:600}
+body[data-view="transcripcion"] .conv-meta .conv-actions .conv-more{border-color:transparent;color:var(--ink)}
+body[data-view="transcripcion"] .conv-meta .conv-actions button:hover:not(:disabled),body[data-view="transcripcion"] .conv-meta .conv-actions button:focus-visible{background:var(--acc-soft);color:var(--acc);border-color:var(--line)}
+/* 3. Dictar: selector de destino en dos líneas limpias y píldora «Conservar audio» más liviana. */
+.dict-dest-toggle{padding:8px 14px;min-height:58px}
+.dict-dest-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.dict-dest-copy small{font-size:12px;color:var(--mut);font-weight:500}
+.dict-dest-copy b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:max(15px,calc(15px * var(--text-scale)))}
+#dictRetention{background:transparent;border:1px solid var(--line);color:var(--mut);font-weight:500;padding:8px 12px}
+#dictRetention b{color:var(--ink);font-weight:700}
+#dictRetention[aria-checked="true"]{background:var(--acc-soft);border-color:transparent;color:var(--acc)}
+#dictRetention[aria-checked="true"] b{color:var(--acc)}
+/* 4. Grabando: «Pausar» y «Marcar» simétricos en una línea. */
+body[data-view="grabacion"] .side button{white-space:nowrap;padding-inline:12px}
+/* 5. Ajustes: aire entre la tarjeta de protección y la lista siguiente + «Crear copia» como tarjeta coherente. */
+#ajHome .aj-status{margin-bottom:12px}
+#ajHome>.aj-copy-row{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px;border-bottom:1px solid var(--line)}
+#ajHome>.aj-copy-row #ajCopy{background:var(--acc-soft);border-color:transparent;color:var(--acc);font-weight:700}
+

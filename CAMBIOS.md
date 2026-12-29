@@ -1,3 +1,13 @@
+## 29/12/2026 · Antigravity · Pulido visual Hilos y Fichas (`antigravity/pulido-visual-hf`)
+
+- **Cabecera (`.top .pill`):** «En este dispositivo» pasa a etiqueta tranquila sin borde ni fondo de botón (contraste mejorado a **7,14:1** en claro y **8,75:1** en nocturno).
+- **Cuaderno abierto (`.conv-meta` / `.conv-actions`):** hora + «Copiar» + «⋯» alineados en **una sola fila compacta**, con «Copiar» más liviano y «⋯» sin borde para dar protagonismo al texto.
+- **Dictar:** selector de destino (`#dictDestToggle`) en dos líneas limpias («Se guarda en» arriba y nombre en una línea con elipsis abajo); píldora `#dictRetention` («Conservar audio») sin borde pesado.
+- **Grabando:** botón `#mark` acortado a «Marcar» (mantiene `aria-label` y `title` completos) para quedar simétrico con «Pausar» en una sola línea; texto de ayuda más breve («Agrega una marca de tiempo en la nota.»).
+- **Ajustes:** separación de 12 px entre la tarjeta de protección y la lista siguiente (`#ajHome .aj-status`), y fila «Crear copia» (`#ajHome > .aj-copy-row`) integrada como tarjeta coherente.
+- **Solo variables CSS existentes**, sin tocar lógica, almacenamiento ni cifrado.
+- **Tres niveles:** (a) código en `antigravity/pulido-visual-hf`; (b) `npm test` **253/253** y `dictavoz-ui-apariencia.mjs` **OK** en Chrome real (54 verificaciones de claro, nocturno, texto Grande y accesibilidad; capturas nuevas inspeccionadas visualmente); (c) **no probado en el Motorola G56 5G**.
+
 ## 29/12/2026 · Antigravity · Pantalla de inicio (splash) de Android con Monograma D + Onda (`antigravity/android-splash`)
 
 - **Reemplazado el `splash.png` por defecto de Capacitor** (la cruz azul) en las 11 resoluciones claras (`drawable/`, `drawable-{port,land}-{mdpi..xxxhdpi}/`) por el emblema **Monograma D + Onda** sobre fondo **Fichas** (`#FFFAF6`) con halo suave (`#D1ECDF`).
