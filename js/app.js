@@ -207,15 +207,35 @@ function convIcon(){   // U5: ícono decorativo del cuaderno (solo presentación
   return svg;
 }
 /* C3 (revisión 22/11): avatar con la inicial del cuaderno y uno de cuatro tonos de la paleta, fijo por id. Solo presentación. */
+function dvIllu(kind){
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 96'); svg.setAttribute('class', 'dv-illu dv-illu-' + kind);
+  svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+  const add = (tag, attrs) => { const el = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v))); svg.append(el); };
+  add('circle', {class:'dv-illu-halo', cx:60, cy:48, r:38});
+  if (kind === 'notebooks'){
+    add('rect', {class:'dv-illu-card-a', x:22, y:18, width:54, height:62, rx:10, transform:'rotate(-8 49 49)'});
+    add('rect', {class:'dv-illu-card-c', x:36, y:16, width:54, height:62, rx:10, transform:'rotate(6 63 47)'});
+    add('rect', {class:'dv-illu-sheet', x:30, y:16, width:56, height:64, rx:10});
+    add('rect', {class:'dv-illu-card-b', x:40, y:24, width:18, height:6, rx:3});
+    add('path', {class:'dv-illu-line', d:'M40 39h34M40 49h28M40 59h20'});
+    add('circle', {class:'dv-illu-badge', cx:88, cy:62, r:16});
+    add('path', {class:'dv-illu-accent', d:'M82 59v6M88 55v14M94 58v8'});
+  } else {
+    add('rect', {class:'dv-illu-sheet', x:27, y:16, width:66, height:64, rx:10});
+    add('rect', {class:'dv-illu-spine', x:27, y:16, width:11, height:64, rx:5});
+    add('path', {class:'dv-illu-line-dash', d:'M46 34h36M46 46h30M46 58h22'});
+    add('circle', {class:'dv-illu-badge', cx:87, cy:64, r:12});
+    add('path', {class:'dv-illu-accent', d:'M82.5 62v4M87 59v10M91.5 61.5v5'});
+  }
+  return svg;
+}
 function convEmptyState(){
   const w = document.createElement('div'); w.className = 'conv-empty';
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 64 64'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-  [['rect', {x: 14, y: 8, width: 36, height: 48, rx: 6}], ['path', {d: 'M22 22h20M22 30h20M22 38h12'}], ['circle', {cx: 46, cy: 46, r: 10}], ['path', {d: 'M46 41v6M43 46a3 3 0 0 0 6 0'}]].forEach(([tag, at]) => { const el = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => el.setAttribute(k, v)); svg.append(el); });
   const p = document.createElement('p'); p.textContent = 'Al guardar tu primera nota se crea el cuaderno.';
   const b = convButton('Grabar', () => document.querySelector('[data-delta-view="grabacion"]').click(), 'p');
   const write = convButton('Escribir una nota', () => $('convNewNote').click());
-  w.append(svg, p, b, write); return w;
+  w.append(dvIllu('notebooks'), p, b, write); return w;
 }
 function convAvatar(id, title){
   const a = document.createElement('span'); a.className = 'conv-ico conv-avatar'; a.setAttribute('aria-hidden', 'true');
@@ -316,7 +336,7 @@ function renderConv(){
       openMeta.textContent = es.length + (es.length === 1 ? ' nota' : ' notas') + (lastWhen ? ' · Última: ' + lastWhen : '');
     }
   }
-  if (!es.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Este cuaderno está vacío.'; box.append(p); }
+  if (!es.length) { const w = document.createElement('div'); w.className = 'conv-empty conv-empty-nb'; const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Este cuaderno está vacío.'; w.append(dvIllu('empty-nb'), p); box.append(w); }
   $('convNamePrompt').hidden = es.length !== 1 || es[0].savedAt === null || convTitleOf(convOpenId) !== convStamp(es[0].savedAt, es[0].tzOffsetMin);
   let previousDay;
   es.forEach(e => {

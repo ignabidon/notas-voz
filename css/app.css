@@ -1239,3 +1239,26 @@ body[data-view="grabacion"] .recrow .record-caption-label{line-height:1.35;font-
    (antes: 42 px de alto fijo con el editor ampliado). Solo tamaños; sin colores nuevos. */
 .studio-dock #flash{font-size:max(14px,calc(14px * var(--text-scale)));max-height:min(40vh,14em)}
 body.conv-editor-expanded .studio-dock #flash{max-height:min(30vh,12em)}
+
+/* Ilustraciones de estados vacíos (Hilos y Fichas, U22): solo variables del tema, sin colores fijos. */
+.dv-illu{display:block;width:128px;height:102px;margin:0 auto;overflow:visible}
+.conv-empty .dv-illu{width:136px;height:108px;stroke:none;stroke-width:0}
+.conv-empty.conv-empty-nb{padding:24px 12px 16px;gap:8px}
+.conv-empty.conv-empty-nb .dv-illu{width:120px;height:96px}
+.conv-empty.conv-empty-nb p{color:var(--mut);font-size:max(15px,calc(15px * var(--text-scale)))}
+#hfEmpty .hf-illu-wrap{display:flex;justify-content:center;margin:0 auto 14px}
+#hfEmpty .hf-illu-wrap svg{width:136px;height:108px}
+.dv-illu-halo{fill:var(--acc-soft);opacity:.65}
+.dv-illu-card-a{fill:var(--hf-a);stroke:var(--hf-edge);stroke-width:1.5}
+.dv-illu-card-b{fill:var(--hf-b);stroke:var(--hf-edge);stroke-width:1.5}
+.dv-illu-card-c{fill:var(--hf-c);stroke:var(--hf-edge);stroke-width:1.5}
+.dv-illu-sheet{fill:var(--card);stroke:var(--hf-edge);stroke-width:2}
+.dv-illu-line{stroke:var(--line);stroke-width:2.5;stroke-linecap:round;fill:none}
+.dv-illu-line-dash{stroke:var(--line);stroke-width:2;stroke-linecap:round;stroke-dasharray:4 5;fill:none}
+.dv-illu-spine{fill:var(--hf-b)}
+.dv-illu-pill-a{fill:var(--hf-c);stroke:var(--hf-edge);stroke-width:1.2}
+.dv-illu-pill-b{fill:var(--hf-b);stroke:var(--hf-edge);stroke-width:1.2}
+.dv-illu-badge{fill:var(--acc-soft);stroke:var(--acc);stroke-width:2}
+.dv-illu-accent{stroke:var(--acc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.dv-illu-dot{fill:var(--acc)}
+
