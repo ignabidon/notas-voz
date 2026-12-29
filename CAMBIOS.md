@@ -1,3 +1,12 @@
+## 29/12/2026 · Antigravity · Ilustraciones SVG de estados vacíos (`antigravity/ilustraciones-estados-vacios`)
+
+- **Tres estados vacíos con estilo Hilos y Fichas (`U22`):**
+  - **Sin cuadernos (`convEmptyState` en `js/app.js`):** ilustración de fichas apiladas con insignia de onda de voz (`dvIllu('notebooks')`).
+  - **Cuaderno sin notas (`renderConv` en `js/app.js`):** reemplaza el texto suelto por `.conv-empty.conv-empty-nb` con ilustración de hoja vacía (`dvIllu('empty-nb')`) conservando el texto «Este cuaderno está vacío.».
+  - **Anonimizar sin texto (`#hfEmpty` en `index.html`):** ilustración de ficha con datos enmascarados y escudo de protección.
+- **Sin colores fijos:** todas las ilustraciones usan únicamente variables CSS del tema (`--hf-a`, `--hf-b`, `--hf-c`, `--hf-edge`, `--acc`, `--acc-soft`, `--card`, `--line`), adaptándose solas entre *Fichas* (claro) e *Hilos* (nocturno). Sin dependencias ni recursos externos (`aria-hidden="true"`).
+- **Tres niveles:** (a) código en la rama `antigravity/ilustraciones-estados-vacios`; (b) pruebas Node y CI del PR (incluye `dictavoz-ui-apariencia.mjs`); (c) **no probado en el Motorola G56 5G**.
+
 ## 29/12/2026 · Antigravity · Revisión posterior al PR #124 y puesta al día documental (`antigravity/docs-post-pr124`)
 
 - **Revisión de la unión de PR #124 (`9d4849e`):** revisados `js/init.js` (`loadCfg`/`saveCfg`, `syncCompatOption`, `initBackdropClose`) y `tests/dictavoz-core.test.mjs`. En la web no se suman campos (`voseo`, `altoque`, `micRaw`); en instalación vacía con `Al toque` no se escribe configuración al abrir; en actualizaciones Android se migran y guardan ambos ajustes de forma limpia.
