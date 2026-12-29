@@ -304,9 +304,16 @@ document.querySelectorAll('.info-toggle').forEach(button => {
 const MODEL_HELP = {
   'Xenova/whisper-tiny': 'Tiny: más liviano y generalmente más rápido; puede omitir o confundir más palabras. Ideal para pruebas.',
   'Xenova/whisper-base': 'Base: equilibrio entre precisión y velocidad. Recomendado para uso cotidiano en el celular.',
-  'Xenova/whisper-small': 'Small: prioriza la precisión, pero puede tardar bastante y usar más memoria.'
+  'Xenova/whisper-small': 'Small: prioriza la precisión, pero puede tardar bastante y usar más memoria.',
+  [ALTOQUE]: 'Al toque: el motor de Telegram. Es el más rápido y el que mejor escribe el español argentino.'
 };
 const isBundledModel = id => Array.isArray(window.DICTAVOZ_BUNDLED_MODELS) && window.DICTAVOZ_BUNDLED_MODELS.includes(id);
+// Al toque (tinyasr) solo aparece donde viene incluido: la app Android. Va primero en la lista.
+if (isBundledModel(ALTOQUE) && !hasOptEarly($('model'), ALTOQUE)) {
+  const o = document.createElement('option'); o.value = ALTOQUE; o.textContent = 'Al toque · rápida y en español argentino';
+  $('model').prepend(o);
+}
+function hasOptEarly(sel, v){ return [...sel.options].some(o => o.value === v); }
 function updateModelHint(){
   const curModel = $('model').value;
   $('modelHint').textContent = (MODEL_HELP[curModel] || '') + (isBundledModel(curModel) ? ' Incluido en la app: funciona sin internet.' : '');
@@ -319,18 +326,27 @@ function updateModelHint(){
   if (quick) {
     const motor = document.querySelector('input[name="eng"]:checked');
     const modelo = $('model').selectedOptions[0]?.textContent.split(' · ')[0] || 'Small';
-    quick.textContent = motor?.value === 'native' ? 'Dictado local' : 'Whisper · ' + modelo;
+    quick.textContent = motor?.value === 'native' ? 'Dictado local' : $('model').value === ALTOQUE ? 'Al toque' : 'Whisper · ' + modelo;
   }
 }
 if (globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper')) {
   $('accel').querySelector('[value="auto"]').textContent = 'Automática';
   $('accel').querySelector('[value="cpu"]').textContent = 'Compatibilidad';
 }
+// En la app Android, «Compatibilidad» ('cpu') no se ofrece salvo que ya sea la elegida: sigue existiendo como plan B automático.
+const isAndroidApp = () => Boolean(globalThis.Capacitor?.isNativePlatform?.());
+function syncCompatOption(){
+  const cpu = $('accel').querySelector('[value="cpu"]');
+  if (cpu) cpu.hidden = isAndroidApp() && $('accel').value !== 'cpu';
+}
+$('accel').addEventListener('change', syncCompatOption);
 $('model').addEventListener('change', updateModelHint);
 const hasOpt = (sel, v) => [...sel.options].some(o => o.value === v);
 // Preferencia visual de este navegador. No forma parte de la biblioteca ni de sus copias.
 const WELCOME_SEEN = 'dictavoz.ui.bienvenida.v1';
 let firstVisit = false;
+let altoqueStart = false;   // primera vez con Al toque incluido: queda elegido y se guarda
+let cfgMicRaw = false;  // marca de la migración única: en Android, «Audio natural» pasa a ser el micrófono por defecto
 let cfgLastBackup = 0;   // U16: fecha de la última copia creada (milisegundos); único dato nuevo de Ajustes, sin datos de pacientes
 function loadCfg(){
   applyTextSize('normal'); applyTheme('light');
@@ -343,23 +359,35 @@ function loadCfg(){
     if (typeof c.pVolatile === 'boolean') $('pVolatile').checked = c.pVolatile;
     if (typeof c.learnAuto === 'boolean') $('learnAuto').checked = c.learnAuto;
     if (typeof c.listPreview === 'boolean') $('listPreview').checked = c.listPreview;
-    if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
+    if (typeof c.voseo === 'boolean') $('altoqueVoseo').checked = c.voseo;
+    // Al toque pasa a ser el motor de entrada una sola vez (también al actualizar); después se respeta lo que se elija.
+    // En una instalación sin ajustes no se guarda nada al abrir: así sigue contando como vacía para restaurar una copia.
+    if (isBundledModel(ALTOQUE) && !c.altoque) { $('model').value = ALTOQUE; altoqueStart = savedConfig !== null; }
+    else if (c.model && hasOpt($('model'), c.model)) $('model').value = c.model;
     else if (!c.model && isBundledModel('Xenova/whisper-base')) $('model').value = 'Xenova/whisper-base';
     else if (!c.model && matchMedia('(pointer:coarse)').matches) $('model').value = 'Xenova/whisper-base'; // en celulares, la opción rápida por defecto
     if (c.accel && hasOpt($('accel'), c.accel)) $('accel').value = c.accel;
     if (c.mic && hasOpt($('mic'), c.mic)) $('mic').value = c.mic;
+    cfgMicRaw = c.micRaw === true;
+    if (isAndroidApp()){
+      // Instalación nueva, o 'std' guardado antes de esta versión: se pasa a 'raw' una sola vez. Después manda lo que elija la persona.
+      if (!cfgMicRaw && (!c.mic || c.mic === 'std')) $('mic').value = 'raw';
+      cfgMicRaw = true;
+    }
     if (c.lockAfter && hasOpt($('lockAfter'), c.lockAfter)) $('lockAfter').value = c.lockAfter;
     if (c.eng) { const r = document.querySelector('input[name=eng][value=' + c.eng + ']'); if (r && !r.disabled) r.checked = true; }
     if (typeof c.replace === 'boolean') $('replace').checked = c.replace;
     if (typeof c.saveAudio === 'boolean') $('saveAudio').checked = c.saveAudio;
     if (Number.isFinite(c.lastBackupAt) && c.lastBackupAt > 0) cfgLastBackup = c.lastBackupAt;
   } catch (e) {}
+  syncCompatOption();
   ajRefresh();
+  if (altoqueStart) saveCfg();
 }
-const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, listPreview:$('listPreview').checked, ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
+const saveCfg = () => { if (typeof vault !== 'undefined' && vault.otherTab) return false; try { localStorage.setItem(CKEY, JSON.stringify({textSize:$('textSize').value, theme:(['light','dark','auto'].find(v => $('theme-' + v).checked) || 'light'), model:$('model').value, accel:$('accel').value, mic:$('mic').value, ...($('lockAfter').value !== 'exit' ? {lockAfter: $('lockAfter').value} : {}), eng:eng(), replace:$('replace').checked, saveAudio:$('saveAudio').checked, pVolatile:$('pVolatile').checked, learnAuto:$('learnAuto').checked, ...(isBundledModel(ALTOQUE) ? {voseo:$('altoqueVoseo').checked, altoque: 1} : {}), listPreview:$('listPreview').checked, ...(cfgMicRaw ? {micRaw:true} : {}), ...(cfgLastBackup ? {lastBackupAt: cfgLastBackup} : {})})); return true; } catch (e) { return false; } };
 $('textSize').addEventListener('change', () => { applyTextSize($('textSize').value); if (!saveCfg()) flash('El tamaño se aplicó, pero este navegador no permitió guardar el ajuste.'); });
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => { applyTheme(themePref()); if (!saveCfg()) flash('La apariencia se aplicó, pero este navegador no permitió guardar el ajuste.'); }));
-['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto'].forEach(id => $(id).addEventListener('change', saveCfg));
+['model', 'accel', 'mic', 'lockAfter', 'replace', 'saveAudio', 'pVolatile', 'learnAuto', 'altoqueVoseo'].forEach(id => $(id).addEventListener('change', saveCfg));
 $('listPreview').addEventListener('change', () => { saveCfg(); renderConv(); });   // B3: campo opcional de la configuración existente; solo cambia lo que se muestra
 document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { setStatus(''); saveCfg(); updateModelHint(); }));
 
@@ -532,6 +560,8 @@ $('text').addEventListener('input', updWC);
 setInterval(updWC, 300);
 initErgonomics(); loadCfg(); updateModelHint();
 if (androidModelPlugin()) androidCatalogReady = initAndroidModels();
+// Al toque: se prepara apenas abre la app (unos segundos), para que la primera grabación no espere al motor.
+if (isAlToque()) setTimeout(() => { if (!recording && !busy && isAlToque()) ensureModel().catch(() => {}); }, 2500);
 function finishWelcome(){
   if ($('firstWelcome').hidden) return;
   $('firstWelcome').hidden = true;
@@ -691,6 +721,7 @@ function correctionCanRemember(text,start,end){
       choices.replaceChildren();
       const options = theme ? document.querySelectorAll('input[name=theme]') : $(id).options;
       [...options].forEach((option,i) => {
+        if (option.hidden && !option.selected) return;   // «Compatibilidad» escondida en Android
         const b = document.createElement('button'), text = document.createElement('span');
         b.type = 'button';
         b.setAttribute('aria-pressed',String(theme ? option.checked : option.selected));
@@ -764,5 +795,32 @@ function correctionCanRemember(text,start,end){
     $('anon').addEventListener('click',commit,true);
     source.oninput = draw;
     draw();
+  }
+})();
+
+/* Hojas y diálogos comunes: tocar el fondo oscurecido equivale a cerrar o cancelar. Las preguntas donde se puede
+   perder algo (contraseñas, borrar, salir) no entran acá. La de corregir solo se cierra si no se escribió nada. */
+(function initBackdropClose(){
+  const closers = {hfSheet:'hfClose', convMoveDialog:'convMoveCancel', convOrigDialog:'convOrigClose',
+    convExportDialog:'convExportCancel', correctionDialog:'correctionCancel'};
+  let start = '';
+  const typed = () => [...$('correctionDialog').querySelectorAll('input,textarea')]
+    .map(el => el.type === 'checkbox' ? String(el.checked) : el.value).join('\u0000');
+  new MutationObserver(() => { if ($('correctionDialog').open) start = typed(); })
+    .observe($('correctionDialog'), {attributes:true, attributeFilter:['open']});
+  for (const [id, closer] of Object.entries(closers)){
+    const dlg = $(id);
+    const outside = ev => {
+      if (ev.target !== dlg) return false;
+      const r = dlg.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    let down = false;
+    dlg.addEventListener('pointerdown', ev => { down = outside(ev); });
+    dlg.addEventListener('click', ev => {
+      const close = down && outside(ev); down = false;
+      if (!close || (id === 'correctionDialog' && typed() !== start)) return;
+      $(closer).click();
+    });
   }
 })();

@@ -100,6 +100,29 @@ public class PrivateStorageTest {
                     metrics.putString("stream", "Whisper Android " + model + " " + status + "\n");
                     ins.sendStatus(1, metrics);
                 }
+                // Motor «Al toque» (tinyasr en WebAssembly): lee sus archivos del paquete y reconoce la misma voz.
+                js(view, "window.testAlToque=null;(async()=>{"
+                    + "const raw=Uint8Array.from(atob('" + speech + "'),c=>c.charCodeAt(0));"
+                    + "const audio=Float32Array.from(new Int16Array(raw.buffer),v=>v/32768);"
+                    + "if(!DICTAVOZ_BUNDLED_MODELS.includes(ALTOQUE))throw Error('no incluido');"
+                    + "$('model').value=ALTOQUE;await ensureModel();"
+                    + "const t=performance.now();const result=await call({type:'run',audio},[audio.buffer]);"
+                    + "if(!/buenos días|vamos a contar|cuatro|cinco|seis|siete|[4-7]/i.test(result.text))throw Error('voz no reconocida');"
+                    + "return 'ok '+Math.round(performance.now()-t)+' ms';"
+                    + "})().then(v=>window.testAlToque=v,e=>window.testAlToque='error '+e.message);");
+                String altoque = "";
+                for (int i = 0; i < 300; i++) {
+                    Object v = js(view, "window.testAlToque");
+                    if (v instanceof String) { altoque = (String)v; break; }
+                    SystemClock.sleep(1000);
+                }
+                if (!altoque.startsWith("ok ")) {
+                    throw new AssertionError("Al toque " + altoque + " " + js(view,
+                        "JSON.stringify(diagLines.filter(x=>x.includes('Al toque')))"));
+                }
+                Bundle metrics = new Bundle();
+                metrics.putString("stream", "Al toque Android " + altoque + "\n");
+                ins.sendStatus(1, metrics);
                 return;
             }
             if ("models".equals(args.getString("phase")) || "offline".equals(args.getString("phase"))) {

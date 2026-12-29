@@ -1010,7 +1010,7 @@ test('ergonomía: barra de Texto conserva acceso a Grabar y controles de grabaci
 test('ergonomía: guardar tamaño conserva configuración anterior y comunica fallo de persistencia',()=>{
   const line=html.match(/const saveCfg = \(\) => \{[^\n]+/)[0];let saved=null;
   const values={textSize:'large',model:'Xenova/whisper-small',accel:'cpu',mic:'raw'};
-  const make=storage=>new Function('localStorage','$','eng','CKEY','cfgLastBackup',line+';return saveCfg;')(storage,id=>({value:values[id],checked:true}),()=> 'whisper','notasvoz.gamma.cfg.v1',0);   // U16: saveCfg lee cfgLastBackup (fecha de la última copia)
+  const make=storage=>new Function('localStorage','$','eng','CKEY','cfgMicRaw','cfgLastBackup','isBundledModel','ALTOQUE',line+';return saveCfg;')(storage,id=>({value:values[id],checked:true}),()=> 'whisper','notasvoz.gamma.cfg.v1',false,0,()=>false,'tinyasr/es');   // U16: saveCfg lee cfgLastBackup (fecha de la última copia)
   const save=make({setItem:(key,value)=>{saved={key,cfg:JSON.parse(value)};}});assert.equal(save(),true);
   assert.equal(saved.key,'notasvoz.gamma.cfg.v1');assert.equal(saved.cfg.textSize,'large');assert.equal(saved.cfg.model,values.model);assert.equal(saved.cfg.accel,'cpu');assert.equal(saved.cfg.saveAudio,true);
   assert.equal(make({setItem(){throw Error('storage blocked');}})(),false);
@@ -1154,7 +1154,11 @@ test('seguridad: no hay ejecución dinámica de código ni escritura directa de 
 });
 
 test('seguridad: no se envían datos a internet por código propio', () => {
-  for (const f of ['fetch(', 'sendBeacon', 'XMLHttpRequest', 'WebSocket', 'EventSource']) assert.ok(!html.includes(f), 'uso de ' + f + ' (documentar en SEGURIDAD.md)');
+  // Única excepción (SEGURIDAD.md, «Al toque»): leer los archivos del motor incluidos en el propio paquete, con ruta relativa.
+  assert.equal(html.split('fetch(').length - 1, 1, 'una sola lectura con fetch');
+  assert.ok(html.includes("const r = await fetch(ALTOQUE_DIR + name);") && html.includes("const ALTOQUE_DIR = 'models/tinyasr/';"));
+  const rest = html.replace("const r = await fetch(ALTOQUE_DIR + name);", '');
+  for (const f of ['fetch(', 'sendBeacon', 'XMLHttpRequest', 'WebSocket', 'EventSource']) assert.ok(!rest.includes(f), 'uso de ' + f + ' (documentar en SEGURIDAD.md)');
 });
 
 test('seguridad: SEGURIDAD.md existe y las IA lo ven primero', () => {
@@ -2485,7 +2489,7 @@ test('B3 (revisión 22/11): la burbuja permite copiar directamente; Copiar, Edit
   assert.match(html, /\.conv-actions \.conv-more\{flex:0 0 56px;min-width:56px/, 'el botón del menú mide al menos 48 px');
   // El ajuste es un campo opcional de la configuración existente: sin claves nuevas.
   assert.ok(ids.includes('listPreview'));
-  assert.match(html, /listPreview:\$\('listPreview'\)\.checked, \.\.\.\(cfgLastBackup \? \{lastBackupAt: cfgLastBackup\} : \{\}\)\}\)\);/);   // U16: lastBackupAt es el único campo nuevo
+  assert.match(html, /listPreview:\$\('listPreview'\)\.checked, \.\.\.\(cfgMicRaw \? \{micRaw:true\} : \{\}\), \.\.\.\(cfgLastBackup \? \{lastBackupAt: cfgLastBackup\} : \{\}\)\}\)\);/);   // U16: lastBackupAt es el único campo nuevo
   assert.match(html, /if \(typeof c\.listPreview === 'boolean'\) \$\('listPreview'\)\.checked = c\.listPreview;/);
   assert.match(html, /id="listPreview" class="aj-sw" checked>/, 'activada por defecto');   // U16: ahora es un interruptor
 });
@@ -2764,11 +2768,12 @@ test('Android: el inicio de captura no prepara el motor nativo antes del primer 
   const start = html.match(/async function startWhisper\(\)\{[\s\S]*?\n\}/)[0];
   const block = start.slice(start.indexOf('  // En Android nativo'), start.indexOf('  timer = setInterval'));
   assert.ok(block.includes('Preparación nativa diferida'));
-  const check = new Function('globalThis', '$', 'ready', 'readyKey', 'ensureModel', 'logDiag', block);
-  for (const [native, plugin, accel, expected] of [[true,true,'auto',0],[true,true,'cpu',1],[true,false,'auto',1],[false,false,'auto',1]]) {
+  const check = new Function('globalThis', '$', 'ready', 'readyKey', 'ensureModel', 'logDiag', 'isAlToque', block);
+  // Al toque (28/12) se prepara al empezar: es WebAssembly en su propio Worker, no el motor nativo.
+  for (const [native, plugin, accel, expected, altoque] of [[true,true,'auto',0,false],[true,true,'cpu',1,false],[true,false,'auto',1,false],[false,false,'auto',1,false],[true,true,'auto',1,true]]) {
     let calls = 0, logs = 0;
     const cap = {isNativePlatform:()=>native, isPluginAvailable:()=>plugin};
-    check({Capacitor:cap}, id=>({value:id==='accel'?accel:'Xenova/whisper-base'}), null, '', ()=>{calls++;return Promise.resolve();}, ()=>{logs++;});
+    check({Capacitor:cap}, id=>({value:id==='accel'?accel:'Xenova/whisper-base'}), null, '', ()=>{calls++;return Promise.resolve();}, ()=>{logs++;}, ()=>altoque);
     assert.equal(calls, expected);
     assert.equal(logs, expected===0?1:0);
   }

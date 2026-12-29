@@ -1978,13 +1978,133 @@ function makeEngine(){
     }
   };
 }
+/* ---------- Motor «Al toque» (tinyasr de Telegram, GPL-3.0) ----------
+   Va incluido solo en la app Android (scripts/tinyasr-manifest.json). Corre en su propio Worker, transcribe cada parte
+   con la pasada de contexto completo del motor y responde igual que Whisper ({type:'ready'|'result'|'error'}), así el
+   resto de la app (partes, avisos, cancelar, reintentar, diccionario y anonimización) no cambia.
+   Lo que escribe el motor se pasa a voseo con js/criollo.js cuando «Escribir con voseo» está activado. */
+const ALTOQUE = 'tinyasr/es';
+const ALTOQUE_DIR = 'models/tinyasr/';
+const isAlToque = () => $('model').value === ALTOQUE;
+function altoqueWorkerBody(){
+  let x = null, M = 0;
+  const mem = () => new Uint8Array(x.memory.buffer);
+  const str = p => { if (!p) return null; const m = mem(); let e = p; while (m[e]) e++; return new TextDecoder().decode(m.slice(p, e)); };
+  const put = b => { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; };
+  const free = ([p, n]) => x.tinyasr_dealloc(p, n);
+  self.onmessage = ({data: m}) => {
+    try {
+      if (m.t === 'iniciar') {
+        x = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {env: {now: () => performance.now() / 1000}}).exports;
+        const a = put(new Uint8Array(m.modelo)), v = put(new Uint8Array(m.vad)), e = x.tinyasr_alloc(256); mem()[e] = 0;
+        M = x.tinyasr_load(a[0], a[1], v[0], v[1], e, 256); const t = str(e); free(a); free(v); x.tinyasr_dealloc(e, 256);
+        if (!M) throw new Error(t || 'no se pudo cargar el modelo');
+        self.postMessage({t: 'listo', id: m.id});
+      } else if (m.t === 'parte') {
+        const l = put(new TextEncoder().encode('es\0')), e = x.tinyasr_alloc(512); mem()[e] = 0;
+        const f = x.tinyasr_file_new(M, l[0], m.haz, e, 512), err = str(e); free(l); x.tinyasr_dealloc(e, 512);
+        if (!f) throw new Error(err || 'el motor no arrancó');
+        const words = [], T = m.x.length;
+        const sacar = () => { for (let r; (r = x.tinyasr_file_next(f));) for (const w of JSON.parse(str(r))) words.push(String(w.text || '').trim()); };
+        try {
+          for (let o = 0; o < T; o += 80000) {
+            const c = m.x.subarray(o, Math.min(T, o + 80000)), p = x.tinyasr_alloc(c.length * 4);
+            new Float32Array(x.memory.buffer, p, c.length).set(c);
+            try { x.tinyasr_file_push(f, p, c.length); } finally { x.tinyasr_dealloc(p, c.length * 4); }
+            sacar();
+          }
+          x.tinyasr_file_finish(f); sacar();
+        } finally { x.tinyasr_file_free(f); }
+        self.postMessage({t: 'texto', id: m.id, words: words.filter(Boolean)});
+      }
+    } catch (err) { self.postMessage({t: 'error', id: m.id, e: String(err && err.message || err)}); }
+  };
+}
+async function altoqueAsset(name, onProgress){
+  const r = await fetch(ALTOQUE_DIR + name);
+  if (!r.ok) throw new Error(name + ': ' + r.status);
+  const total = Number(r.headers.get('content-length')) || 0;
+  let buf;
+  if (onProgress && total && r.body && r.body.getReader) {
+    const rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(1, got / total)); }
+    buf = await new Blob(parts).arrayBuffer();
+  } else buf = await r.arrayBuffer();
+  const u = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+  // Los modelos vienen comprimidos (.gz). Si el servidor ya los descomprimió, se usan tal cual.
+  if (u[0] === 31 && u[1] === 139) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return buf;
+}
+/* Pasa a voseo lo que el motor escribe en español neutro («sabes» → «sabés»). Si la oración usa «tú», no la toca. */
+function altoqueText(words){
+  const voseo = $('altoqueVoseo').checked;
+  const list = voseo && globalThis.Criollo ? globalThis.Criollo.acriollar(words).map(w => w.t) : words;
+  return list.join(' ');
+}
+function makeAlToqueEngine(){
+  const url = URL.createObjectURL(new Blob(['(' + altoqueWorkerBody.toString() + ')()'], {type:'text/javascript'}));
+  let w;
+  try { w = new Worker(url); } finally { URL.revokeObjectURL(url); }
+  let active = true, loading = null;
+  const pending = new Map();
+  w.onmessage = ({data: m}) => {
+    if (!active) return;
+    const p = pending.get(m.id); if (!p) return;
+    pending.delete(m.id);
+    if (m.t === 'error') p.rej(new Error(m.e)); else p.res(m);
+  };
+  w.onerror = e => { e.preventDefault?.(); if (active) resetEngine(engineError('motor')); };
+  w.onmessageerror = () => { if (active) resetEngine(engineError('recepción de audio')); };
+  let n = 0;
+  const ask = (m, t) => new Promise((res, rej) => { const id = ++n; pending.set(id, {res, rej}); w.postMessage({...m, id}, t || []); });
+  const reply = m => { if (active) onMsg(m); };
+  function load(){
+    if (loading) return loading;
+    const t0 = Date.now();
+    return loading = (async () => {
+      const [w1, vad, modelo] = await Promise.all([
+        altoqueAsset('tinyasr-relaxed.wasm'),
+        altoqueAsset('silero_vad.onnx.gzip.bin'),
+        altoqueAsset('en-es-it-pt.tzf.gzip.bin', p => reply({type:'progress', progress: p * 100}))
+      ]);
+      const wasm = WebAssembly.validate(w1) ? w1 : await altoqueAsset('tinyasr.wasm');
+      await ask({t: 'iniciar', wasm, vad, modelo}, [vad, modelo]);
+      logDiag('Motor: Al toque (tinyasr, en el aparato) · ' + (wasm === w1 ? 'SIMD ampliado' : 'SIMD básico') + ' · preparado en ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+    })();
+  }
+  return {
+    kind: 'altoque',
+    post: (m, transfer) => {
+      if (m.type === 'load') {
+        load().then(() => reply({type:'ready', id:m.id, backend:'CPU'}),
+                    e => { loading = null; logDiag('Al toque no arrancó: ' + (e.message || e)); reply({type:'error', id:m.id, stage:'preparación del modelo'}); });
+      } else if (m.type === 'run') {
+        const celular = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        load().then(() => ask({t: 'parte', x: m.audio, haz: celular ? 1 : 4}, [m.audio.buffer]))
+          .then(r => reply({type:'result', id:m.id, text: altoqueText(r.words), backend:'CPU'}),
+                e => { logDiag('Al toque falló en una parte: ' + (e.message || e)); reply({type:'error', id:m.id, stage:'transcripción'}); });
+      }
+    },
+    terminate: () => { active = false; pending.clear(); w.terminate(); }
+  };
+}
 function call(msg, transfer){
   return new Promise((res, rej) => {
     const stage = msg.type === 'load' ? 'preparación del modelo' : 'transcripción';
     const id = ++seq;
     const timer = setTimeout(() => resetEngine(engineError(stage, true)), 300000);
     waiters.set(id, {res, rej, timer});
-    try { if (!engine) engine = makeEngine(); engine.post({...msg, id}, transfer); }
+    try {
+      const kind = isAlToque() ? 'altoque' : 'whisper';
+      // Cambio entre Whisper y Al toque: lo pendiente del motor anterior se cierra ya, sin esperar su plazo de 5 minutos.
+      if (engine && (engine.kind || 'whisper') !== kind) {
+        const old = engine; engine = null;
+        for (const [k, w] of waiters) if (k !== id) { waiters.delete(k); clearTimeout(w.timer); w.rej(engineError('cambio de motor')); }
+        old.terminate();
+      }
+      if (!engine) engine = kind === 'altoque' ? makeAlToqueEngine() : makeEngine();
+      engine.post({...msg, id}, transfer);
+    }
     catch (e) { resetEngine(engineError(stage)); }
   });
 }
@@ -2074,7 +2194,7 @@ async function initAndroidModels(){
   }
   function draw(){
     list.replaceChildren();
-    const items = [...catalog, ...(bundled.has(base) ? [{id:base}] : [])];
+    const items = [...catalog, ...(bundled.has(base) ? [{id:base}] : []), ...(bundled.has(ALTOQUE) ? [{id:ALTOQUE}] : [])];
     for (const [id,name] of names){
       const item = items.find(x => x.id === id);
       if (!item) continue;
@@ -2086,7 +2206,8 @@ async function initAndroidModels(){
       heading.textContent = name + (active && local ? ' · En uso' : local ? ' · Disponible' : '');
       const detail = document.createElement('span');
       detail.className = 'hint';
-      detail.textContent = id === base ? 'Incluida en la app. Equilibra velocidad y precisión.' :
+      detail.textContent = id === ALTOQUE ? 'Incluido en la app. El más rápido y el que mejor escribe el español argentino.' :
+        id === base ? 'Incluida en la app. Equilibra velocidad y precisión.' :
         (id.endsWith('tiny') ? 'Menor espera y consumo de memoria.' : 'Mayor precisión. Puede tardar más.') +
         (item.bytes ? ' · ' + mb(item.bytes) : '');
       card.append(heading,detail);
@@ -2532,7 +2653,7 @@ async function startWhisper(){
   startAudioSave(cap.stream); lockWake(); lockUI(true); prepareNew(); $('lv').style.display = 'block';
   // En Android nativo no competir con el arranque del micrófono: pump()
   // prepara el modelo al recibir el primer fragmento, también al detener.
-  if (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper') && $('accel').value === 'auto') {
+  if (!isAlToque() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor?.isPluginAvailable?.('DictaVozWhisper') && $('accel').value === 'auto') {
     if (!ready || readyKey !== $('model').value + '|' + $('accel').value) logDiag('Preparación nativa diferida hasta el primer fragmento de voz.');
   } else {
     ensureModel().catch(() => {}); // conservar la carga anticipada del motor anterior
