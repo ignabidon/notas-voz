@@ -1,3 +1,10 @@
+## 29/12/2026 · Antigravity · Pantalla de inicio (splash) de Android con Monograma D + Onda (`antigravity/android-splash`)
+
+- **Reemplazado el `splash.png` por defecto de Capacitor** (la cruz azul) en las 11 resoluciones claras (`drawable/`, `drawable-{port,land}-{mdpi..xxxhdpi}/`) por el emblema **Monograma D + Onda** sobre fondo **Fichas** (`#FFFAF6`) con halo suave (`#D1ECDF`).
+- **Agregada versión nocturna** en las 11 resoluciones equivalentes (`drawable-night/`, `drawable-{port,land}-night-{mdpi..xxxhdpi}/`) sobre fondo **Hilos** (`#171622`) con halo suave (`#213E49`) y borde `#454659`.
+- **Fondo de ventana nocturno:** agregado `android/app/src/main/res/values-night/colors.xml` con `dictavoz_bg = #171622` para evitar destello claro al abrir en modo oscuro.
+- **Tres niveles:** (a) activos y XML en la rama `antigravity/android-splash`; (b) `node --test tests/dictavoz-android-apk.test.mjs` 6/6 en verde localmente y CI del PR; (c) **no probado en el Motorola G56 5G** hasta compilar e instalar el próximo APK.
+
 ## 29/12/2026 · Antigravity · Revisión posterior al PR #124 y puesta al día documental (`antigravity/docs-post-pr124`)
 
 - **Revisión de la unión de PR #124 (`9d4849e`):** revisados `js/init.js` (`loadCfg`/`saveCfg`, `syncCompatOption`, `initBackdropClose`) y `tests/dictavoz-core.test.mjs`. En la web no se suman campos (`voseo`, `altoque`, `micRaw`); en instalación vacía con `Al toque` no se escribe configuración al abrir; en actualizaciones Android se migran y guardan ambos ajustes de forma limpia.
