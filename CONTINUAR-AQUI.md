@@ -1,7 +1,7 @@
 # CONTINUAR AQUÍ — DictaVoz
 
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
-> **Actualizado:** 15/12/2026 (`main` tras PRs #114–#118: cierre #63, hardening Android, anonimización, accesibilidad HTML/CSS/JS y verificación CSP en Firefox 162).
+> **Actualizado:** 18/12/2026 (`main` incluye `fix/volumen-bajo-y-reintento`, PR #120; en curso, sin unir: rama del Pedido A con micrófono por defecto en Android, «Compatibilidad» escondida y cierre de hojas al tocar el fondo).
 
 > **Uso experimental:** **no usar con datos reales de pacientes** hasta completar la validación física en el Motorola G56 5G (ver [SEGURIDAD.md](SEGURIDAD.md)).
 
