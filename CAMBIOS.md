@@ -1,3 +1,10 @@
+## 29/12/2026 · Antigravity · Pantalla de inicio (splash) de Android con Monograma D + Onda (`antigravity/android-splash`)
+
+- **Reemplazado el `splash.png` por defecto de Capacitor** (la cruz azul) en las 11 resoluciones claras (`drawable/`, `drawable-{port,land}-{mdpi..xxxhdpi}/`) por el emblema **Monograma D + Onda** sobre fondo **Fichas** (`#FFFAF6`) con halo suave (`#D1ECDF`).
+- **Agregada versión nocturna** en las 11 resoluciones equivalentes (`drawable-night/`, `drawable-{port,land}-night-{mdpi..xxxhdpi}/`) sobre fondo **Hilos** (`#171622`) con halo suave (`#213E49`) y borde `#454659`.
+- **Fondo de ventana nocturno:** agregado `android/app/src/main/res/values-night/colors.xml` con `dictavoz_bg = #171622` para evitar destello claro al abrir en modo oscuro.
+- **Tres niveles:** (a) activos y XML en la rama `antigravity/android-splash`; (b) `node --test tests/dictavoz-android-apk.test.mjs` 6/6 en verde localmente y CI del PR; (c) **no probado en el Motorola G56 5G** hasta compilar e instalar el próximo APK.
+
 ## 29/12/2026 · Claude · Al toque, Pedido A y Pedido B juntos para la versión oficial (`feat/motor-al-toque`, PR #124)
 
 - **Origen:** Ignacio probó Al toque en su Motorola con «DictaVoz Prueba» 110 («es mucho mejor que el otro») y pidió incorporarlo a la versión oficial; preguntado por los Pedidos A (#122) y B (#123), contestó «Si, sumalos».
