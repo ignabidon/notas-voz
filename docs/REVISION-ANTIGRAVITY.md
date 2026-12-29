@@ -12,11 +12,11 @@
 |---|---|---|
 | `main` | Versión oficial. Publica la página web (`https://ignabidon.github.io/notas-voz/`) y es la base del APK oficial. Último merge: PR #121 (APK más chico, segundo plano, bloqueo al salir, nivelador de voz baja). | Protegida, CI en verde |
 | `feat/motor-al-toque` | Motor **«Al toque»** (tinyasr, commit fijo `39021c5`) + corrector de voseo (`js/criollo.js`). Elegido de entrada en Android; Whisper sigue en Ajustes › Transcripción. La web no cambia (Al toque solo existe donde viene incluido). | CI y APK «DictaVoz Prueba» 110 en verde. **Ignacio lo probó en su Motorola el 29/12: «mucho mejor que el otro»**. Sin unir. |
-| `claude/friendly-ptolemy-ll9sea` (PR #122, Pedido A) | Ajustes de audio: «Audio natural» por defecto en Android, sin opción Compatibilidad, cierre de hojas. | Abierto, **sin revisión de Ignacio** |
-| `claude/notificacion-medios` (PR #123, Pedido B) | Notificación de reproducción con estilo de reproductor (MediaStyle). | Abierto, **sin revisión de Ignacio** |
+| `claude/friendly-ptolemy-ll9sea` (PR #122, Pedido A) | Ajustes de audio: «Audio natural» por defecto en Android, sin opción Compatibilidad, cierre de hojas. | **Ya sumado a `feat/motor-al-toque`** (29/12, con OK de Ignacio) |
+| `claude/notificacion-medios` (PR #123, Pedido B) | Notificación de reproducción con estilo de reproductor (MediaStyle). | **Ya sumado a `feat/motor-al-toque`** (29/12, con OK de Ignacio) |
 | `prueba/ajustes-y-medios`, `prueba/combinada`, `feat/seis-mejoras-moto`, `docs/mapa-de-ramas` | Ramas de prueba o ya absorbidas. | No unir. Candidatas a poda **solo con OK de Ignacio** |
 
-**Choques conocidos:** A y B, unidos encima de Al toque, chocan en `CAMBIOS.md` (los dos), `js/init.js` y `tests/dictavoz-core.test.mjs` (solo A). Son choques chicos (texto de bitácora, inicio de ajustes y una prueba), pero hay que resolverlos a mano y volver a correr todo el CI.
+**Choques resueltos (29/12):** A y B se sumaron a `feat/motor-al-toque` (PR #124). Chocaban en `CAMBIOS.md`, `CONTINUAR-AQUI.md`, `js/init.js` (`saveCfg` guarda ahora `voseo`/`altoque` y `micRaw`) y `tests/dictavoz-core.test.mjs`. Conviene revisar esa unión con atención.
 
 ---
 
@@ -48,12 +48,12 @@ node tests/dictavoz-ui-general.mjs         # una de las ~25 suites de Chrome (ve
 
 ## 4. Pendientes priorizados para pulir la app
 
-1. **Unir Al toque a `main`** (con OK de Ignacio) y decidir qué pasa con A (#122) y B (#123): unirlos después resolviendo los choques de §1, o cerrarlos.
+1. **Unir el PR #124 a `main`** (Al toque + A + B, con OK de Ignacio del 29/12) con el CI en verde, y después sacar un APK nuevo para probar la combinación en el Motorola.
 2. **Licencia (a decidir por Ignacio).** tinyasr y `js/criollo.js` son GPL-3.0 y el repositorio es **público y sin archivo `LICENSE`**. Para uso personal no hay problema; si la app se reparte o el repo sigue público con el motor, conviene agregar `LICENSE` GPL-3.0 (o pasar el repo a privado). No decidir por él.
 3. **Firma de «DictaVoz Prueba».** El workflow la firma con una clave nueva en cada corrida (`lab.p12`), así que cada Prueba nueva obliga a desinstalar la anterior (le pasó a Ignacio con la 105 → 110). Propuesta: clave fija en un secreto de GitHub solo para `.prueba`. La oficial ya usa una clave permanente (`DICTAVOZ_P12`).
 4. **Al toque en uso real** (necesita a Ignacio en el Motorola): dictados largos (10 y 30+ min), voz baja, pantalla apagada, modo avión, consumo de memoria y batería, y que el voseo no «corrija» citas textuales con «tú». Revisar que el APK pasó de ~79 MB a ~114 MB.
 5. **Validación física pendiente (Fase 4)**, ver [HOJA-DE-RUTA-APP-MOVIL.md](HOJA-DE-RUTA-APP-MOVIL.md): huella nativa, copia cifrada + desinstalar + restaurar (K2), exportación SAF, original recuperable (AO), paso 5 de anonimización y el nivelador de voz baja del 18/12. Hasta cerrarla, **no se usan datos reales**.
-6. **Documentación desactualizada:** `CONTINUAR-AQUI.md` todavía muestra `feat/apk-audio-seguridad` como «sin unir», pero ya está en `main` (PR #121); también hay conteos de pruebas viejos. Reescribir esa página al cerrar el merge.
+6. **Documentación:** `CONTINUAR-AQUI.md` quedó al día en el encabezado y las ramas, pero la tabla «Qué está en `main`» y los conteos de pruebas siguen del 15/12. Reescribirla al unir #124.
 7. **Seguridad menor abierta** (SEGURIDAD.md): acciones de GitHub fijadas por etiqueta y no por SHA (hallazgo 6); claves en memoria mientras suena audio en segundo plano (D14); textos de micrófono denegado en Firefox.
 8. **Diseño e imágenes** (ver §5).
 

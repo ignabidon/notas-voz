@@ -1,3 +1,11 @@
+## 29/12/2026 · Claude · Al toque, Pedido A y Pedido B juntos para la versión oficial (`feat/motor-al-toque`, PR #124)
+
+- **Origen:** Ignacio probó Al toque en su Motorola con «DictaVoz Prueba» 110 («es mucho mejor que el otro») y pidió incorporarlo a la versión oficial; preguntado por los Pedidos A (#122) y B (#123), contestó «Si, sumalos».
+- **Qué se juntó:** los tres en la misma rama, en este orden: Al toque, A y B. Choques resueltos a mano: `saveCfg` (`js/init.js`) guarda a la vez `voseo`/`altoque` (Al toque) y `micRaw` (A); la prueba de `saveCfg` en `tests/dictavoz-core.test.mjs` recibe los dos; `CAMBIOS.md` y `CONTINUAR-AQUI.md` conservan las tres entradas. Se quitaron `e3-360.png` y `e3-412.png` (capturas de prueba subidas por error en la rama de B, ya quitadas en la de A).
+- **Guía de revisión:** [docs/REVISION-ANTIGRAVITY.md](docs/REVISION-ANTIGRAVITY.md) para que Antigravity haga la revisión final (estado, cómo probar, pendientes priorizados, diseño e imágenes, qué no tocar).
+- **Pendiente a decidir por Ignacio:** licencia GPL-3.0 de tinyasr con el repositorio público y sin `LICENSE`.
+- **Tres niveles:** (a) código en la rama; (b) Node 259/259 local y CI del PR; (c) Al toque probado por Ignacio en el Motorola en uso corto; A y B solo en la Prueba 105 (sin respuesta) y la combinación de los tres **no probada en el Motorola**.
+
 ## 28/12/2026 · Claude · Motor «Al toque» (tinyasr) y corrector rioplatense en la app Android (`feat/motor-al-toque`, sin unir a `main`)
 
 - **Origen:** prototipo B «Al toque» (27/12, aparte del repositorio). Ignacio lo probó en su celular: «Funciona mucho mejor». Mediciones del prototipo con 200 frases argentinas en voz sintética: 14 % de palabras con error contra 30 % de Whisper Base; voseo bien escrito 83 % contra 12 %.
@@ -18,6 +26,13 @@
 - **A3 · Cierre al tocar el fondo (`js/init.js`, bloque «Hojas y diálogos comunes»):** portado **solo** ese bloque de `810de29` (`feat/seis-mejoras-moto`, sin tocar esa rama). Aplica a la hoja de Ajustes, mover, original, exportar y corregir; la de corregir solo se cierra si no se escribió nada. Quedan afuera las preguntas donde tocar afuera podría perder algo. No se portó `noteTools` porque en `main` es un `<details>`, no una hoja.
 - **Pruebas:** nuevo `tests/dictavoz-ui-ajustes-audio.mjs` (Chrome, Android simulado) agregado a `dictavoz-ci.yml`.
 - **Tres niveles:** (a) código en la rama; (b) pruebas Node y de Chrome del CI; (c) **no probado en el Motorola G56 5G**.
+
+## 19/12/2026 · Claude · Pedido B: notificación de reproducción con estilo de reproductor (`claude/notificacion-medios`, sin unir a `main`)
+
+- **Base:** `main` tras unir `feat/apk-audio-seguridad` (PR #121, con OK de Ignacio).
+- **`PlaybackService.java`:** la notificación pasa de una común con `addAction(...)` a `Notification.MediaStyle` con `setShowActionsInCompactView(0, 1)`: «Pausar/Reanudar» y «Detener» se ven **sin expandirla**. Se usan las clases de Android (`Notification.Builder`, sin `NotificationCompat`), así que no se suma ninguna librería. Sin cambios en el texto (no muestra título ni contenido de las notas), el canal, `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, `ACTION_AUDIO_BECOMING_NOISY` ni las acciones. `RecordingService.java` no se tocó.
+- **Prueba (`BackgroundTest.java`):** nueva comprobación en el emulador: la notificación del servicio es de estilo `MediaStyle` (`dumpsys notification`). Se mantienen las demás.
+- **Tres niveles:** (a) código en la rama; (b) CI de la PR con el emulador Android 15 (aquí no se pudo compilar el APK); (c) **no probado en el Motorola G56 5G**.
 
 ## 18/12/2026 · Claude · Audio flojo: realce de volumen y sin reintento lento tras un bucle (`fix/volumen-bajo-y-reintento`, sin unir a `main`)
 

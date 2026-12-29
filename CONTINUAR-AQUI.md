@@ -1,7 +1,7 @@
 # CONTINUAR AQUÍ — DictaVoz
 
 > **Una sola página, un solo estado.** Quien cierra un hito **reescribe esta página** (sin apilar carteles arriba). Si algo de acá contradice al código de `main`, manda el código; si contradice a [docs/DECISIONES.md](docs/DECISIONES.md), manda ese registro.
-> **Actualizado:** 18/12/2026 (`main` incluye `fix/volumen-bajo-y-reintento`, PR #120; en curso, sin unir: rama del Pedido A con micrófono por defecto en Android, «Compatibilidad» escondida y cierre de hojas al tocar el fondo).
+> **Actualizado:** 29/12/2026 (`main` incluye #120 y #121; PR #124 junta el motor «Al toque», el Pedido A y el Pedido B para la versión oficial. Guía para la revisión final: [docs/REVISION-ANTIGRAVITY.md](docs/REVISION-ANTIGRAVITY.md)).
 
 > **Uso experimental:** **no usar con datos reales de pacientes** hasta completar la validación física en el Motorola G56 5G (ver [SEGURIDAD.md](SEGURIDAD.md)).
 
@@ -47,13 +47,18 @@
 
 ---
 
-## Rama pendiente de prueba: `feat/apk-audio-seguridad` (17/12/2026, **sin unir a `main`**)
+## Ya en `main` desde el 17–19/12: `feat/apk-audio-seguridad` (PR #121)
 
-APK de ~78,8 MB (antes 140,9 MB; R8 y solo `arm64-v8a`), bloqueo al salir, audio en segundo plano, aviso de micrófono silenciado y limpieza de seguridad (detalle en [CAMBIOS.md](CAMBIOS.md), D14 en [docs/DECISIONES.md](docs/DECISIONES.md)). Se prueba en el Motorola con **«DictaVoz Prueba»** (artefacto `probar-en-el-celular` de la compilación del APK), que se instala al lado de la app actual, **sin desinstalarla** y solo con datos inventados. **Falta la validación física de Ignacio y su OK para unir.**
+APK de ~78,8 MB (R8 y solo `arm64-v8a`), bloqueo al salir, audio en segundo plano, aviso de micrófono silenciado y limpieza de seguridad (detalle en [CAMBIOS.md](CAMBIOS.md), D14 en [docs/DECISIONES.md](docs/DECISIONES.md)). Falta la validación física completa en el Motorola.
 
-## Rama pendiente de prueba: `feat/motor-al-toque` (28/12/2026, **sin unir a `main`**)
+## Para unir a `main`: PR #124 (`feat/motor-al-toque`, 29/12/2026)
 
-Motor **«Al toque»** (tinyasr de Telegram, el del prototipo B) y corrector de voseo dentro de la app Android, elegido de entrada; Whisper sigue disponible en Ajustes › Transcripción. APK **«DictaVoz Prueba» 110** (artefacto `DictaVoz-Prueba-110.apk`, sin .zip). En el emulador, la voz de prueba tardó 1,2 s con Al toque contra 4,1 s con Whisper Base. No incluye los Pedidos A y B (#122, #123). Licencia GPL-3.0 (ver SEGURIDAD.md). **Falta la prueba de Ignacio en el Motorola y su OK para unir.**
+Junta tres cosas con el OK de Ignacio («Si, sumalos»):
+- **Motor «Al toque»** (tinyasr, el del prototipo B) y corrector de voseo en la app Android, elegido de entrada; Whisper sigue en Ajustes › Transcripción. Ignacio lo probó con «DictaVoz Prueba» 110: «mucho mejor que el otro». En el emulador, 1,2 s contra 4,1 s de Whisper Base. Licencia GPL-3.0 (ver SEGURIDAD.md), **a decidir qué hacer con el repo público sin `LICENSE`**.
+- **Pedido A** (#122): «Audio natural» por defecto en Android, «Compatibilidad» escondida y cierre de hojas al tocar el fondo.
+- **Pedido B** (#123): notificación de reproducción con «Pausar» y «Detener» a la vista.
+
+Revisión final: [docs/REVISION-ANTIGRAVITY.md](docs/REVISION-ANTIGRAVITY.md).
 
 ## Próximos pasos
 

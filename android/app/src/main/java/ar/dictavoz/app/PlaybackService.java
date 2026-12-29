@@ -10,11 +10,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
-import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 
@@ -111,23 +111,30 @@ public final class PlaybackService extends Service {
 
     private Notification notification() {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Reproducción de audio", NotificationManager.IMPORTANCE_LOW));
+            builder = new Notification.Builder(this, CHANNEL);
+        } else {
+            builder = new Notification.Builder(this);
         }
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_dictavoz_monochrome)
+        builder.setSmallIcon(R.drawable.ic_dictavoz_monochrome)
                 .setContentTitle(paused ? "Audio en pausa" : "Reproduciendo un audio")
                 .setContentText("DictaVoz")
                 .setContentIntent(open)
-                .addAction(0, paused ? "Reanudar" : "Pausar", action(2, ACTION_TOGGLE))
-                .addAction(0, "Detener", action(3, ACTION_STOP))
+                // Estilo de reproductor: «Pausar/Reanudar» (0) y «Detener» (1) se ven sin expandir la notificación.
+                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_dictavoz_monochrome),
+                        paused ? "Reanudar" : "Pausar", action(2, ACTION_TOGGLE)).build())
+                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_dictavoz_monochrome),
+                        "Detener", action(3, ACTION_STOP)).build())
+                .setStyle(new Notification.MediaStyle().setShowActionsInCompactView(0, 1))
                 .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .build();
+                .setOnlyAlertOnce(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return builder.build();
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) { stopSelf(); }
