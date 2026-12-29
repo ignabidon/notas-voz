@@ -33,6 +33,7 @@
 | [historial/PLAN-RENOMBRADO-PRUEBAS.md](historial/PLAN-RENOMBRADO-PRUEBAS.md) | Mapa del renombrado de pruebas y CI bajo `dictavoz-*` (ya aplicado) | **Archivado** | Solo referencia histórica |
 | [PLAN-ALMACENAMIENTO-CIFRADO.md](PLAN-ALMACENAMIENTO-CIFRADO.md) | Tablero histórico y vigente de etapas técnicas (E1–E3, K1–K2, P1–P6, T diferido a app, AO) | **Vigente** | Al cambiar el estado de un hito |
 | [COORDINACION-IA.md](COORDINACION-IA.md) | Reglas prácticas para coordinar dos o más IA sobre `ignabidon/notas-voz` sin pisarse | **Vigente** | Si cambia el flujo de ramas o permisos |
+| [REVISION-ANTIGRAVITY.md](REVISION-ANTIGRAVITY.md) | Guía de revisión final (29/12/2026): estado de ramas, cómo probar, pendientes priorizados, encargos de diseño para Gemini y qué no tocar | **Vigente** | Al unir Al toque o cerrar un pendiente |
 | [PEDIDOS.md](PEDIDOS.md) | Plantillas de pedidos listas para copiar y pegar a cualquier IA | **Vigente** | Cuando cambia el foco de trabajo o las reglas |
 | [PRUEBA-CORTA-MOTOROLA.md](PRUEBA-CORTA-MOTOROLA.md) | Guía breve de verificación física en el Motorola G56 5G (solo datos inventados) | **Vigente** | Al cambiar algo visible o confirmar un paso en el teléfono |
 | [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Manual completo de uso diario de DictaVoz en español rioplatense | **Vigente** | Al cambiar flujos visibles o sumar herramientas de usuario |
