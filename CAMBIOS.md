@@ -1,3 +1,9 @@
+## 29/12/2026 · Antigravity · Estabilizar `BackgroundTest.waitReloadLocked` en emulador Android 15 (`antigravity/fix-background-test`)
+
+- **Causa:** cuando el bloqueo al salir ejecuta `location.reload()` con la WebView oculta (`hidden`), Chromium en el emulador Android 15 a veces frena la carga de scripts de la página nueva (`typeof vault === 'undefined'`), aunque la página vieja (`window.__viejo`) ya se haya descartado.
+- **Arreglo (`BackgroundTest.java`):** `waitReloadLocked` sigue exigiendo `!window.__viejo` en segundo plano; si tras 5 s `vault` todavía no cargó por estar oculta, trae la actividad al frente antes de verificar `vault.state === 'locked'` y `#vaultLock` visible. Se agrega `!!window.__viejo` al diagnóstico de `waitJs`. Sin cambios de seguridad ni de la app.
+- **Tres niveles:** (a) código en `antigravity/fix-background-test`; (b) CI del PR en emulador Android 15; (c) prueba solo de emulador (sin cambios en la app para el Motorola G56 5G).
+
 ## 29/12/2026 · Antigravity · Ilustraciones SVG de estados vacíos (`antigravity/ilustraciones-estados-vacios`)
 
 - **Tres estados vacíos con estilo Hilos y Fichas (`U22`):**
