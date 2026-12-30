@@ -43,7 +43,7 @@ public class BackgroundTest {
             if (Boolean.TRUE.equals(js("(()=>{try{return !!(" + condition + ")}catch(e){return false}})()"))) return;
             SystemClock.sleep(250);
         }
-        throw new AssertionError(message + " · " + js("JSON.stringify([document.visibilityState,typeof vault!=='undefined'&&vault.state,"
+        throw new AssertionError(message + " · " + js("JSON.stringify([document.visibilityState,typeof vault!=='undefined'&&vault.state,!!window.__viejo,"
                 + "typeof diagLines!=='undefined'?diagLines.slice(-8):[]])"));
     }
 
@@ -93,8 +93,17 @@ public class BackgroundTest {
         view = activity.getBridge().getWebView();
     }
 
-    /** El bloqueo completo termina recargando la página: esperar la página nueva, no solo el estado. */
+    /** El bloqueo completo termina recargando la página: primero exige que la página vieja se haya ido en segundo plano;
+     *  si Android frena la carga de scripts mientras está oculta, vuelve al frente para confirmar que quedó bloqueada. */
     private void waitReloadLocked(String message) throws Exception {
+        waitJs("!window.__viejo", message);
+        for (int i = 0; i < 20; i++) {
+            if (Boolean.TRUE.equals(js("(()=>{try{return !window.__viejo && vault.state==='locked' && !document.getElementById('vaultLock').hidden}catch(e){return false}})()"))) return;
+            SystemClock.sleep(250);
+        }
+        if ("hidden".equals(js("document.visibilityState")) && Boolean.FALSE.equals(js("typeof vault!=='undefined'"))) {
+            toFront();
+        }
         waitJs("!window.__viejo && vault.state==='locked' && !document.getElementById('vaultLock').hidden", message);
     }
 
