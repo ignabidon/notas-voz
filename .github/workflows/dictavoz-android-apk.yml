@@ -50,7 +50,7 @@ concurrency:
 
 env:
   TIPO_APK: ${{ inputs.tipo || 'experimental' }}
-  CON_BASE: 'true'
+  CON_BASE: 'false'
   PACKAGE: ${{ inputs.tipo == 'estable' && 'ar.dictavoz.app' || 'ar.dictavoz.app.exp' }}
   CERT: 4d5f5da3d107f5237ed944ba7341057ccea949624528b1693076613161bac510
 

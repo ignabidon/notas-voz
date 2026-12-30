@@ -58,8 +58,9 @@ test('Al toque: archivos fijados por commit y SHA-256, descargados y empaquetado
   const app = read('js/app.js');
   for (const f of ['silero_vad.onnx.gzip.bin', 'en-es-it-pt.tzf.gzip.bin', 'tinyasr-relaxed.wasm', 'tinyasr.wasm']) assert.ok(app.includes("altoqueAsset('" + f + "'"), f);
   const wf = read('.github/workflows/dictavoz-android-apk.yml');
+  assert.match(wf, /CON_BASE: 'false'/);
   assert.match(wf, /node scripts\/fetch-tinyasr\.mjs/);
-  assert.match(wf, /prepare-android-web\.mjs --with-whisper-base --with-tinyasr/);
+  assert.match(wf, /prepare-android-web\.mjs --with-tinyasr/);
 });
 
 test('Al toque: motor local en su propio Worker, sin red y con el mismo contrato que Whisper', () => {
