@@ -2152,7 +2152,7 @@ async function ensureModel(){
   const bundledModels = [...new Set([...(Array.isArray(globalThis.DICTAVOZ_BUNDLED_MODELS) ? globalThis.DICTAVOZ_BUNDLED_MODELS : []), ...androidLocalModels])];
   // M4: en Android impedir descargas silenciosas durante la transcripción si el modelo no está descargado.
   if (androidModelPlugin() && !bundledModels.includes(model)) {
-    modelErr = 'Este modelo no está descargado. Tocá «Descargar para usar sin internet» en Ajustes › Transcripción o elegí Whisper Base (incluido).';
+    modelErr = 'Este modelo no está descargado. Tocá «Descargar para usar sin internet» en Ajustes › Transcripción' + (bundledModels.includes(ALTOQUE) ? ' o elegí Al toque (incluido).' : bundledModels.includes('Xenova/whisper-base') ? ' o elegí Whisper Base (incluido).' : '.');
     logDiag('Modelo no descargado en Android: ' + model);
     return Promise.reject(new Error(modelErr));
   }

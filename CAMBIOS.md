@@ -1,3 +1,10 @@
+## 29/12/2026 · Antigravity · Quitar Whisper Base del APK Android para aligerarlo (`antigravity/apk-sin-whisper-base`)
+
+- **Workflow APK (`.github/workflows/dictavoz-android-apk.yml`):** `CON_BASE` pasa de `'true'` a `'false'`. El APK conserva **Al toque (`tinyasr`) 100 % offline** (`--with-tinyasr`) y deja de incluir los ~81 MB sin comprimir de Whisper Base. **La versión web no cambia.** Tiny y Small siguen descargables desde *Ajustes › Transcripción*.
+- **Mensaje de modelo no descargado (`js/app.js`):** cuando un modelo no está instalado en Android, sugiere elegir **Al toque (incluido)** si está empaquetado.
+- **Pruebas:** `tests/dictavoz-android-apk.test.mjs` verifica `CON_BASE: 'false'` y `--with-tinyasr`; `PrivateStorageTest.java` prueba `small`, `tiny` y `Al toque` sin exigir `base` incluido. `scripts/whisper-base-manifest.json` y `fetch-whisper-base.mjs` se conservan intactos por si se quiere volver a incluir `base`.
+- **Tres niveles:** (a) código en `antigravity/apk-sin-whisper-base`; (b) pruebas Node locales y CI del PR (incluye tamaño real del nuevo APK); (c) **pendiente de validar en el Motorola G56 5G**.
+
 ## 29/12/2026 · Antigravity · Pulido visual Hilos y Fichas (`antigravity/pulido-visual-hf`)
 
 - **Cabecera (`.top .pill`):** «En este dispositivo» pasa a etiqueta tranquila sin borde ni fondo de botón (contraste mejorado a **7,14:1** en claro y **8,75:1** en nocturno).

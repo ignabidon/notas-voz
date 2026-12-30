@@ -74,7 +74,7 @@ public class PrivateStorageTest {
                 try (java.io.InputStream in = ins.getContext().getAssets().open("voz.pcm")) {
                     speech = android.util.Base64.encodeToString(in.readAllBytes(), android.util.Base64.NO_WRAP);
                 }
-                for (String model : new String[]{"base", "small", "tiny"}) {
+                for (String model : new String[]{"small", "tiny"}) {
                     js(view, "window.testCpu=null;(async()=>{"
                         + "const raw=Uint8Array.from(atob('" + speech + "'),c=>c.charCodeAt(0));"
                         + "const audio=Float32Array.from(new Int16Array(raw.buffer),v=>v/32768);"
